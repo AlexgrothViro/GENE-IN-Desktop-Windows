@@ -10,9 +10,15 @@ test('WSL without distributions is a prepared Windows feature, not an error',asy
   const calls=[];const probe=await probeWsl(async(_file,args,options)=>{calls.push({args,options});return args[0]==='--version'?'WSL 2':'';});
   assert.equal(probe.wsl,true);assert.deepEqual(probe.names,[]);assert.deepEqual(calls[1].options.allowedCodes,[0,1]);
 });
-test('WSL list failure does not misreport the feature as absent',async()=>{
+test('WSL list failure allows guarded import rather than assuming an exit code',async()=>{
   const result=await probeWsl(async(_file,args)=>{if(args[0]==='--list')throw new Error('damaged');return '2';});
-  assert.equal(result.wsl,true);assert.equal(result.phase,'wsl-error');
+  assert.equal(result.wsl,true);assert.equal(result.listingUnknown,true);assert.deepEqual(result.names,[]);
+});
+test('dependency identity is independent of documentation and changes with a lock',()=>{
+  const {environmentIdentity}=require('../build-identity.cjs');
+  const a=environmentIdentity({'requirements.lock.txt':'pinned','environment.linux-64.explicit.txt':'tools'},'base');
+  assert.equal(a,environmentIdentity({'environment.linux-64.explicit.txt':'tools','requirements.lock.txt':'pinned'},'base'));
+  assert.notEqual(a,environmentIdentity({'requirements.lock.txt':'changed','environment.linux-64.explicit.txt':'tools'},'base'));
 });
 test('UTF16 Portuguese diagnostics and UTF8 accents are decoded',()=>{
   for(const encoding of ['utf16le','utf8'])assert.equal(decode(Buffer.from('Permissão negada',encoding)),'Permissão negada');

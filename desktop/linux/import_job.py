@@ -10,6 +10,54 @@ import signal
 import subprocess
 import sys
 import tempfile
+import uuid
+
+
+def committed(manifest, transaction_id):
+    try:
+        return json.loads(manifest.read_text()).get('transaction_id') == transaction_id
+    except (OSError, ValueError):
+        return False
+
+
+def recover_imports(root):
+    """Reap only unlocked staging, unlinking only outputs with the same inode."""
+    raw = Path(root) / 'data/raw'
+    recovered = []
+    if not raw.exists():
+        return recovered
+    for stage in raw.glob('.desktop-import-*'):
+        if stage.is_symlink() or not stage.is_dir():
+            continue
+        with (stage/'.lock').open('a') as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                continue
+            try:
+                transaction = json.loads((stage/'.transaction.json').read_text())
+                sample, token = transaction['sample_id'], transaction['transaction_id']
+                if Path(sample).name != sample or not token:
+                    raise ValueError('Invalid transaction')
+                keep = committed(raw / (sample+'.desktop-import.json'), token)
+            except (OSError, ValueError, KeyError, TypeError):
+                # Legacy stages never wrote a transaction marker. Preserve every
+                # published inode; quarantine only the temporary storage for review.
+                if any(stage.glob('*.fastq.gz')):
+                    recovered.append({'stage': stage.name, 'status': 'legacy-staging-needs-review'})
+                    continue
+                keep = True
+            if not keep:
+                for temporary in stage.glob('*.fastq.gz'):
+                    target = raw / temporary.name
+                    try:
+                        if target.is_file() and os.path.samefile(temporary, target):
+                            target.unlink()
+                    except OSError:
+                        pass
+            shutil.rmtree(stage)
+            recovered.append({'stage': stage.name, 'status': 'staging-recovered'})
+    return recovered
 
 
 def digest(path, decompress=False):
@@ -34,6 +82,7 @@ def import_sample(root, sample, sources):
     lock = (locks / (sample+'.lock')).open('w')
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        recover_imports(root)
         return _import_locked(root, raw, sample, sources)
     finally:
         lock.close()
@@ -53,14 +102,21 @@ def _import_locked(root, raw, sample, sources):
     subprocess.run(command, check=True)
     published = []
     stage = Path(tempfile.mkdtemp(prefix='.desktop-import-', dir=raw))
+    transaction_id = uuid.uuid4().hex
+    stage_lock = (stage/'.lock').open('w')
+    fcntl.flock(stage_lock, fcntl.LOCK_EX)
+    manifest = raw / (sample+'.desktop-import.json')
     try:
+        marker = stage/'.transaction.tmp'
+        marker.write_text(json.dumps({'sample_id': sample, 'transaction_id': transaction_id}), encoding='utf8')
+        marker.replace(stage/'.transaction.json')
         records = []
         for index, source in enumerate(sources):
             before = source.stat()
             target = stage / targets[index].name
             source_hash = hashlib.sha256()
             done = 0
-            opener = open if source.name.lower().endswith('.gz') else gzip.open
+            opener = open if source.name.lower().endswith('.gz') else lambda file, mode: gzip.open(file, mode, compresslevel=6)
             with source.open('rb') as reader, opener(target, 'wb') as writer:
                 for block in iter(lambda: reader.read(4*1024**2), b''):
                     writer.write(block)
@@ -78,16 +134,19 @@ def _import_locked(root, raw, sample, sources):
             # Exclusive hard-link creation never overwrites an older destination.
             os.link(stage / target.name, target)
             published.append(target)
-        manifest = raw / (sample+'.desktop-import.json')
-        with manifest.open('x', encoding='utf8') as writer:
-            json.dump({'sample_id': sample, 'files': records}, writer, indent=2)
+        staged_manifest = stage/'manifest.json'
+        staged_manifest.write_text(json.dumps({'sample_id': sample, 'transaction_id': transaction_id, 'files': records}, indent=2), encoding='utf8')
+        os.link(staged_manifest, manifest)
         print('Importação concluída e verificada.', flush=True)
     except BaseException:
+        if committed(manifest, transaction_id):
+            return
         for target in published:
             target.unlink(missing_ok=True)
         raise
     finally:
         shutil.rmtree(stage)
+        stage_lock.close()
 
 
 def main():

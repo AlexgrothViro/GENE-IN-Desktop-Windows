@@ -3,6 +3,7 @@ set -euo pipefail
 source_dir="$1"
 bundle_dir="$2"
 ready_file="$3"
+export HOME=/home/genein
 for name in data results blastdb db logs; do
   mountpoint -q "$source_dir/$name" || { echo "Montagem de dados ausente: $name" >&2; exit 2; }
 done
@@ -15,4 +16,4 @@ export TMPDIR="$GENEIN_WORK_ROOT/tmp"
 export PATH="$bundle_dir/env/bin:$PATH"
 export PYTHONPATH="$source_dir/src:$source_dir/scripts:$source_dir/scripts/lib:$source_dir/scripts/evidence:$source_dir/scripts/pipeline"
 cd "$source_dir"
-exec "$bundle_dir/env/bin/python" "$source_dir/desktop/linux/server.py" --ready-file "$ready_file"
+exec "$bundle_dir/env/bin/python" "$source_dir/desktop/linux/server.py" --ready-file "$ready_file" "${@:4}"

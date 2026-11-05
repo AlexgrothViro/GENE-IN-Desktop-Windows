@@ -4,6 +4,7 @@ const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const {createHash}=require('node:crypto');
 const {append}=require('../tar-utils.cjs');
+const {environmentIdentity}=require('../build-identity.cjs');
 const root=path.resolve(__dirname,'../..');
 const git=(...args)=>execFileSync('git',['-C',root,...args],{maxBuffer:64*1024*1024});
 if(git('status','--porcelain','--untracked-files=no').toString().trim())throw new Error('Construa somente de um commit limpo. Registre as correções antes de gerar o instalador.');
@@ -15,7 +16,9 @@ const entries=['scripts','src','config','dashboard','bundle','docs','Makefile','
   'environment.yml','environment.lock.yml','environment.linux-64.explicit.txt','requirements.lock.txt',
   'LICENSE','THIRD_PARTY_NOTICES.md','VERSION','RELEASE.json','README.md','desktop/BASE.json','desktop/linux'];
 let archive=git('archive','--format=tar','HEAD','--',...entries);
-const build={desktop_commit:commit,desktop_version:version,upstream_commit:base.commit,epoch};
+const locks={};
+for(const name of ['environment.linux-64.explicit.txt','requirements.lock.txt','pyproject.toml'])locks[name]=git('show','HEAD:'+name);
+const build={desktop_commit:commit,desktop_version:version,upstream_commit:base.commit,epoch,environment_id:environmentIdentity(locks,base.commit),data_schema:1,session_protocol:2};
 archive=append(archive,[['SOURCE_COMMIT',base.commit+'\n'],['DESKTOP_BUILD.json',JSON.stringify(build,null,2)+'\n']],epoch);
 const output=path.join(root,'desktop/generated');fs.mkdirSync(output,{recursive:true});
 fs.writeFileSync(path.join(output,'source.tar'),archive);

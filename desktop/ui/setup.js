@@ -1,9 +1,10 @@
 const $=id=>document.getElementById(id);
-let busy=false,currentImport=null;
-async function refresh(){const state=await window.genein.status();$('status').textContent=state.message;$('open').disabled=!state.ready;$('enable').hidden=Boolean(state.wsl);$('version').textContent=`Gene-In Desktop ${state.version} · processamento local em WSL2`;$('log').textContent=state.log;}
-async function action(id,fn){if(busy)return;busy=true;document.querySelectorAll('button').forEach(x=>x.disabled=true);try{const result=await fn();if(result?.message)$('status').textContent=result.message;}catch(error){$('status').textContent=error.message;}finally{busy=false;document.querySelectorAll('button').forEach(x=>x.disabled=false);}}
+let busy=false,currentImport=null,preparing=false,stateReady=false;
+function buttons(){document.querySelectorAll('button').forEach(x=>x.disabled=busy);$('open').disabled=busy||!stateReady;$('cancel-import').disabled=!currentImport;$('cancel-prepare').disabled=!preparing;}
+async function refresh(showMessage=true){const state=await window.genein.status();stateReady=state.ready;if(showMessage)$('status').textContent=state.message;$('enable').hidden=Boolean(state.wsl);$('version').textContent=`Gene-In Desktop ${state.version} · processamento local em WSL2`;$('log').textContent=state.log;buttons();}
+async function action(id,fn){if(busy)return;busy=true;buttons();try{const result=await fn();if(result?.message)$('status').textContent=result.message;}catch(error){$('status').textContent=error.message;}finally{busy=false;await refresh(false).catch(()=>{});buttons();}}
 $('enable').onclick=()=>action('enable',async()=>{const result=await window.genein.installWsl();await refresh();return result;});
-$('prepare').onclick=()=>action('prepare',async()=>{const request=window.genein.prepare();$('cancel-prepare').disabled=false;try{const state=await request;$('status').textContent=state.message;$('open').disabled=!state.ready;}finally{$('cancel-prepare').disabled=true;}});
+$('prepare').onclick=()=>action('prepare',async()=>{preparing=true;buttons();try{const state=await window.genein.prepare();$('status').textContent=state.message;stateReady=state.ready;}finally{preparing=false;buttons();}});
 $('cancel-prepare').onclick=()=>window.genein.cancelPrepare().then(result=>{$('status').textContent=result.message;}).catch(error=>{$('status').textContent=error.message;});
 $('open').onclick=()=>action('open',()=>window.genein.open());
 $('stop-panel').onclick=()=>action('stop-panel',()=>window.genein.stopPanel());

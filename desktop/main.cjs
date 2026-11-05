@@ -42,6 +42,7 @@ async function api(route,body) {
 async function openPanel() {
   if(main&&!main.isDestroyed()){main.show();return;}
   await ensureBackend();
+  if(!backend)throw new Error('O ambiente encerrou durante a abertura. Tente abrir novamente.');
   main=secureWindow({webPreferences:{partition:'genein-desktop'}});
   const origin=new URL(backend.url).origin;
   const session=main.webContents.session;
@@ -61,16 +62,26 @@ async function ensureBackend(){
   if(backend)return;
   if(opening)return opening;
   opening=(async()=>{
-  backend=await runtime.launch();
-  const health=await api('api/desktop/health');
-  if(health.interrupted?.length)await dialog.showMessageBox({type:'warning',message:`Foram identificados ${health.interrupted.length} trabalhos interrompidos.`,detail:'Os grupos registrados foram reconciliados. Os dados parciais foram preservados; inicie uma execução nova para repetir o processamento.'});
-  clearInterval(heartbeat);
-  heartbeat=setInterval(()=>api('api/desktop/health').catch(error=>log(error.message+'\n')),10000);
-  backend.child.once('close',()=>{
+  const started=await runtime.launch();backend=started;
+  started.child.once('close',()=>{
+    if(backend!==started)return;
     clearInterval(heartbeat);
     backend=null;
     if(!quitting){log('O ambiente de processamento encerrou. Os arquivos foram preservados.\n');if(main&&!main.isDestroyed())main.destroy();main=null;showSetup();}
   });
+  try{
+    const health=await api('api/desktop/health');
+    if(health.interrupted?.length){
+      await dialog.showMessageBox({type:'warning',message:`Foram identificados ${health.interrupted.length} trabalhos interrompidos.`,detail:'Os grupos registrados foram reconciliados. Os dados parciais foram preservados; inicie uma execução nova para repetir o processamento.'});
+      await api('api/desktop/ack-interrupted',{});
+    }
+    if(backend!==started||started.child.exitCode!==null)throw new Error('O ambiente encerrou durante a abertura.');
+    clearInterval(heartbeat);
+    heartbeat=setInterval(()=>api('api/desktop/health').catch(error=>log(error.message+'\n')),10000);
+  }catch(error){
+    started.child.stdin.end();if(backend===started)backend=null;
+    throw error;
+  }
   })();
   try{await opening;}finally{opening=null;}
 }
@@ -105,6 +116,10 @@ else {
     const archive=app.isPackaged?path.join(process.resourcesPath,'source.tar'):path.join(__dirname,'generated/source.tar');
     runtime=new WslRuntime(runtimeDir(),archive,path.join(__dirname,'linux'),log);
     await runtime.load();
+    if(process.argv.includes('--resume-setup')&&runtime.state.phase==='windows-prepared'){
+      runtime.state.phase='windows-resumed';await runtime.save();
+      log('Preparação do Windows retomada após o logon. Continue em Preparar Gene-In.\n');
+    }
     log('Dados do ambiente: '+runtime.dir+'\n');
     tray=new Tray(appIcon());tray.setToolTip('Gene-In Desktop');
     tray.setContextMenu(Menu.buildFromTemplate([{label:'Mostrar Gene-In',click:()=>openPanel().catch(e=>dialog.showErrorBox('Gene-In',e.message))},{label:'Ambiente e importação',click:showSetup},{label:'Encerrar',click:requestQuit}]));
@@ -112,13 +127,22 @@ else {
     powerMonitor.on('resume',()=>{if(backend)api('api/desktop/health',{}).catch(e=>log(e.message+'\n'));});
     for(const [channel,handler] of Object.entries({
       status:async()=>({...await runtime.status(),log:logBuffer,version:app.getVersion()}),
-      prepare:async()=>{if(backend)throw new Error('Feche o painel antes de reparar o ambiente.');return runtime.prepare();},
+      prepare:async()=>{
+        if(backend)throw new Error('Feche o painel antes de reparar o ambiente.');
+        const status=await runtime.prepare();
+        await run('reg.exe',['delete','HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce','/v','GeneInDesktopResume','/f'],{allowedCodes:[0,1]}).catch(error=>log('Retomada Windows: '+error.message+'\n'));
+        return status;
+      },
       'cancel-prepare':async()=>runtime.cancelPrepare(),
       'stop-panel':async()=>{await stopBackend();return {message:'Painel encerrado. Os dados foram preservados.'};},
       backup:async()=>{
         const pick=await dialog.showSaveDialog(setup,{title:'Exportar backup dos dados',defaultPath:'Gene-In-backup-'+new Date().toISOString().slice(0,10)+'.tar',filters:[{name:'Backup TAR',extensions:['tar']}]});
         if(pick.canceled)return {cancelled:true};
-        await stopBackend();return runtime.backup(pick.filePath);
+        const choice=await dialog.showMessageBox(setup,{type:'question',message:'O que incluir no backup?',detail:'Projetos e resultados incluem data, results, config e logs. Se os bancos tiverem referências próprias sem outra cópia, inclua-os também.',buttons:['Projetos e resultados','Incluir bancos também','Cancelar'],cancelId:2});
+        if(choice.response===2)return {cancelled:true};
+        const includeBanks=choice.response===1;
+        await runtime.validateBackupDestination(pick.filePath,includeBanks);
+        await stopBackend();return runtime.backup(pick.filePath,includeBanks);
       },
       open:async()=>{await openPanel();return {ok:true};},
       'install-wsl':async()=>{

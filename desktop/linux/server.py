@@ -18,6 +18,7 @@ from http.server import ThreadingHTTPServer
 from urllib.parse import urlsplit, quote, parse_qs
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from registry import Registry
+from import_job import recover_imports
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -109,12 +110,17 @@ class DesktopHandler(DashboardHandler):
             return
         if self.path == '/api/desktop/health':
             self.server.last_seen = time.monotonic()
-            return json_response(self, 200, {'protocol': 1, 'active': active_jobs(), 'interrupted': RECOVERED})
+            return json_response(self, 200, {'protocol': 1, 'active': active_jobs(), 'interrupted': RECOVERED, 'home': str(Path.home())})
         return super().do_GET()
 
     def do_POST(self):
         if not self.guard():
             return
+        if self.path == '/api/desktop/ack-interrupted':
+            if REGISTRY:
+                REGISTRY.acknowledge()
+            RECOVERED.clear()
+            return json_response(self, 200, {'ok': True})
         if self.path == '/api/desktop/health':
             self.server.last_seen = time.monotonic()
             return json_response(self, 200, {'ok': True})
@@ -207,7 +213,7 @@ def graph_worker(job_id, command):
         code = process.wait()
         with jobs_lock:
             cancelled = jobs[job_id].get('cancel_requested')
-            jobs[job_id].update(status='cancelled' if cancelled else ('done' if code == 0 else 'failed'), returncode=code, process=None)
+            jobs[job_id].update(status='done' if code == 0 else ('cancelled' if cancelled else 'failed'), returncode=code, process=None)
     except Exception as error:
         with jobs_lock:
             jobs[job_id].update(status='failed', output=[str(error)], process=None)
@@ -215,6 +221,10 @@ def graph_worker(job_id, command):
 
 def watch_session(server, stop):
     while not stop.wait(5):
+        if getattr(server, 'owner_eof', None) is not None and server.owner_eof.is_set():
+            stop_jobs()
+            server.shutdown()
+            return
         if time.monotonic() - server.last_seen < 60:
             continue
         if owner_alive(server) is not False:
@@ -227,6 +237,8 @@ def watch_session(server, stop):
 
 
 def owner_alive(server):
+    if getattr(server, 'owner_eof', None) is not None:
+        return not server.owner_eof.is_set()
     if not str(getattr(server, 'owner_pid', '')).isdigit() or not getattr(server, 'owner_ticks', ''):
         return None
     command = "$p=Get-Process -Id " + server.owner_pid + " -ErrorAction SilentlyContinue; if($p){$p.StartTime.ToUniversalTime().Ticks}else{'gone'}"
@@ -285,8 +297,9 @@ def main():
     global REGISTRY, RECOVERED, launch_claimed_job
     parser = argparse.ArgumentParser()
     parser.add_argument('--ready-file', required=True)
+    parser.add_argument('--session-stdin', action='store_true')
     args = parser.parse_args()
-    token = os.environ.pop('GENEIN_DESKTOP_TOKEN', '')
+    token = sys.stdin.readline().strip() if args.session_stdin else os.environ.pop('GENEIN_DESKTOP_TOKEN', '')
     if len(token) != 64:
         raise SystemExit('Sessão desktop ausente.')
     work = Path(os.environ['GENEIN_WORK_ROOT'])
@@ -300,8 +313,15 @@ def main():
     REGISTRY = Registry(work / 'desktop', identity)
     (work / 'desktop/build.json').write_text(json.dumps(identity, indent=2), encoding='utf8')
     RECOVERED = REGISTRY.reconcile()
+    import_recovery = recover_imports(ROOT)
+    RECOVERED.extend({'id': value['stage'], 'status': value['status'], 'command': ['native-import']} for value in import_recovery)
     for record in RECOVERED:
-        upstream_jobs.force_evidence_state_terminal(record['id'], 'failed', 'Processamento interrompido; nenhuma retomada foi presumida.', 'PROCESS_TERMINATED')
+        if record['command'] == ['native-import']:
+            continue
+        try:
+            upstream_jobs.force_evidence_state_terminal(record['id'], 'failed', 'Processamento interrompido; nenhuma retomada foi presumida.', 'PROCESS_TERMINATED')
+        except Exception as error:
+            record['warning'] = str(error)
     original_launch = upstream_jobs.launch_claimed_job
     launch_claimed_job = lambda job_id, command, env: REGISTRY.launch(original_launch, job_id, command, env)
     upstream_jobs.launch_claimed_job = launch_claimed_job
@@ -327,6 +347,13 @@ def main():
     server.last_seen = time.monotonic()
     server.owner_pid = os.environ.pop('GENEIN_DESKTOP_OWNER_PID', '')
     server.owner_ticks = os.environ.pop('GENEIN_DESKTOP_OWNER_TICKS', '')
+    server.owner_eof = threading.Event() if args.session_stdin else None
+    if server.owner_eof is not None:
+        def watch_owner_pipe():
+            while sys.stdin.buffer.read(1):
+                pass
+            server.owner_eof.set()
+        threading.Thread(target=watch_owner_pipe, daemon=True).start()
     def terminate(*_):
         threading.Thread(target=lambda: (stop_jobs(), server.shutdown()), daemon=True).start()
     signal.signal(signal.SIGTERM, terminate)

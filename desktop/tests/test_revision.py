@@ -9,12 +9,13 @@ import subprocess
 import sys
 import tempfile
 import time
+import threading
 import unittest
 from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE/'linux'))
-from import_job import import_sample
+from import_job import import_sample, recover_imports
 from registry import Registry
 spec = importlib.util.spec_from_file_location('server_revision', HERE/'linux/server.py')
 server = importlib.util.module_from_spec(spec)
@@ -22,6 +23,81 @@ spec.loader.exec_module(server)
 
 
 class RevisionTests(unittest.TestCase):
+    def test_recovery_notice_is_acknowledged_and_unchanged_records_are_not_rewritten(self):
+        with tempfile.TemporaryDirectory() as directory:
+            registry = Registry(directory)
+            registry.records['old'] = {'token': 'nonexistent-test-token', 'status': 'running'}
+            registry.save()
+            self.assertEqual(len(registry.reconcile()), 1)
+            registry.acknowledge()
+            self.assertEqual(registry.reconcile(), [])
+            stamp = registry.file.stat().st_mtime_ns
+            registry.completed({})
+            self.assertEqual(stamp, registry.file.stat().st_mtime_ns)
+
+    def test_partial_pair_is_recovered_without_touching_other_samples(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            raw = root/'data/raw'
+            stage = raw/'.desktop-import-test'
+            stage.mkdir(parents=True)
+            (stage/'.transaction.json').write_text(json.dumps({'sample_id': 'partial', 'transaction_id': 'test'}))
+            (stage/'partial_R1.fastq.gz').write_bytes(b'partial')
+            os.link(stage/'partial_R1.fastq.gz', raw/'partial_R1.fastq.gz')
+            (raw/'other_R1.fastq.gz').write_bytes(b'preserve')
+            recovered = recover_imports(root)
+            self.assertTrue(recovered)
+            self.assertFalse((raw/'partial_R1.fastq.gz').exists())
+            self.assertEqual((raw/'other_R1.fastq.gz').read_bytes(), b'preserve')
+            self.assertFalse(stage.exists())
+
+    def test_committed_import_is_preserved_during_recovery(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            raw = root/'data/raw'
+            stage = raw/'.desktop-import-test'
+            stage.mkdir(parents=True)
+            record = {'sample_id': 'done', 'transaction_id': 'test'}
+            (stage/'.transaction.json').write_text(json.dumps(record))
+            (stage/'done.fastq.gz').write_bytes(b'complete')
+            os.link(stage/'done.fastq.gz', raw/'done.fastq.gz')
+            (raw/'done.desktop-import.json').write_text(json.dumps(record))
+            recover_imports(root)
+            self.assertEqual((raw/'done.fastq.gz').read_bytes(), b'complete')
+            self.assertFalse(stage.exists())
+
+    def test_stdin_liveness_does_not_require_powershell(self):
+        class Backend:
+            owner_eof = threading.Event()
+        with patch.object(server.subprocess, 'run', side_effect=AssertionError('PowerShell must not be queried')):
+            backend = Backend()
+            self.assertTrue(server.owner_alive(backend))
+            backend.owner_eof.set()
+            self.assertFalse(server.owner_alive(backend))
+
+    def test_sigkill_import_staging_is_reaped(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root/'scripts/lib').mkdir(parents=True)
+            (root/'scripts/lib/input_validation.py').symlink_to(HERE.parent/'scripts/lib/input_validation.py')
+            source = root/'large.fastq'
+            record = b'@artificial\n'+b'A'*1000+b'\n+\n'+b'I'*1000+b'\n'
+            with source.open('wb') as writer:
+                for _ in range(32000):
+                    writer.write(record)
+            with subprocess.Popen([sys.executable, str(HERE/'linux/import_job.py'), str(root), 'killed', str(source)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as child:
+                while True:
+                    line = child.stdout.readline()
+                    if line.startswith('R1:'):
+                        child.kill()
+                        break
+                    if not line:
+                        self.fail('Worker ended before copy progress')
+                child.communicate(timeout=10)
+            self.assertTrue(recover_imports(root))
+            self.assertFalse(list((root/'data/raw').glob('.desktop-import-*')))
+            self.assertFalse((root/'data/raw/killed.fastq.gz').exists())
+
     def test_non_ascii_secret_is_rejected(self):
         self.assertFalse(server.authorized({'X-GeneIn-Session': 'é'*64}, 'a'*64, 'http://127.0.0.1:1'))
 

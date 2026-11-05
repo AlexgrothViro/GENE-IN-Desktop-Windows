@@ -13,7 +13,15 @@ assert.equal(build.desktop_commit,execFileSync('git',['-C',root,'rev-parse','HEA
 assert.equal(fs.existsSync(path.join(resources,'windows/enable-wsl.ps1')),true);
 assert.equal(fs.existsSync(path.join(resources,'genein.ico')),true);
 const archive=path.join(resources,'app.asar');
-for(const file of ['main.cjs','wsl.cjs','locations.cjs','preload.cjs','ui/setup.js']){
-  assert.deepEqual(asar.extractFile(archive,file),execFileSync('git',['-C',root,'show','HEAD:desktop/'+file]));
+const paths=execFileSync('git',['-C',root,'ls-tree','-r','--name-only','HEAD','desktop']).toString().trim().split('\n');
+for(const tracked of paths.filter(name=>/^desktop\/[^/]+\.cjs$/.test(name)||/^desktop\/(ui|linux)\//.test(name)||/^desktop\/(BASE|rootfs)\.json$/.test(name))){
+  const file=tracked.slice('desktop/'.length);
+  assert.deepEqual(asar.extractFile(archive,file),execFileSync('git',['-C',root,'show','HEAD:'+tracked]),file);
 }
-console.log('PASS packaged code, desktop commit, source hash, external Windows bootstrap and icon');
+assert.deepEqual(fs.readFileSync(path.join(resources,'windows/enable-wsl.ps1')),execFileSync('git',['-C',root,'show','HEAD:desktop/windows/enable-wsl.ps1']));
+const {getCurrentFuseWire,FuseV1Options}=require('@electron/fuses');
+getCurrentFuseWire(path.join(root,'desktop/dist/win-unpacked/Gene-In Desktop.exe')).then(wire=>{
+  for(const name of ['RunAsNode','EnableNodeOptionsEnvironmentVariable','EnableNodeCliInspectArguments','GrantFileProtocolExtraPrivileges'])assert.equal(wire[FuseV1Options[name]],48,name);
+  for(const name of ['EnableEmbeddedAsarIntegrityValidation','OnlyLoadAppFromAsar'])assert.equal(wire[FuseV1Options[name]],49,name);
+  console.log('PASS all packaged code, external bootstrap, desktop commit, source hash, icon and fuses');
+}).catch(error=>{console.error(error);process.exitCode=1;});

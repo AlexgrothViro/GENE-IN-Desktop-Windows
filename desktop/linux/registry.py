@@ -15,6 +15,7 @@ class Registry:
         self.directory.mkdir(parents=True, exist_ok=True)
         self.file = self.directory / 'processes.json'
         self.lock = threading.RLock()
+        self._written = None
         self.records = None
         damaged = False
         for candidate in (self.file, self.file.with_suffix('.bak')):
@@ -34,13 +35,17 @@ class Registry:
             self.records = {}
 
     def save(self):
+        serialized = json.dumps(self.records, indent=2)
+        if serialized == self._written:
+            return
         temp = self.file.with_suffix('.tmp')
-        temp.write_text(json.dumps(self.records, indent=2), encoding='utf8')
+        temp.write_text(serialized, encoding='utf8')
         os.chmod(temp, 0o600)
         temp.replace(self.file)
         backup = self.file.with_suffix('.bak')
-        backup.write_text(json.dumps(self.records, indent=2), encoding='utf8')
+        backup.write_text(serialized, encoding='utf8')
         os.chmod(backup, 0o600)
+        self._written = serialized
 
     def launch(self, original, job_id, command, env):
         token = uuid.uuid4().hex
@@ -91,9 +96,17 @@ class Registry:
                     except ProcessLookupError:
                         pass
             record['status'] = 'interrupted'
+            record['acknowledged'] = False
             recovered.append({'id': job_id, 'status': 'interrupted', 'command': record.get('command')})
         self.save()
-        return [{'id': key, 'status': 'interrupted', 'command': value.get('command')} for key, value in self.records.items() if value.get('status') == 'interrupted']
+        return [{'id': key, 'status': 'interrupted', 'command': value.get('command')} for key, value in self.records.items() if value.get('status') == 'interrupted' and not value.get('acknowledged')]
+
+    def acknowledge(self):
+        with self.lock:
+            for value in self.records.values():
+                if value.get('status') == 'interrupted':
+                    value['acknowledged'] = True
+            self.save()
 
     def completed(self, job_states):
         with self.lock:
@@ -101,4 +114,9 @@ class Registry:
                 status = job_states.get(job_id, {}).get('status')
                 if status and status not in {'queued', 'starting', 'running', 'cancelling'}:
                     record['status'] = status
+            terminal = [key for key, value in self.records.items() if value.get('status') not in {'starting', 'running'} and not (value.get('status') == 'interrupted' and not value.get('acknowledged'))]
+            if len(terminal) > 100:
+                with (self.directory / 'processes-archive.jsonl').open('a', encoding='utf8') as archive:
+                    for key in terminal[:-100]:
+                        archive.write(json.dumps({'id': key, **self.records.pop(key)})+'\n')
             self.save()
