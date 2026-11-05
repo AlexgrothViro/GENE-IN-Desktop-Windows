@@ -1,20 +1,23 @@
 'use strict';
-const {app,BrowserWindow,ipcMain,dialog,Menu,shell} = require('electron');
+const {app,BrowserWindow,ipcMain,dialog,Menu,shell,Tray,powerMonitor} = require('electron');
 const path=require('node:path');
 const fs=require('node:fs/promises');
 const {WslRuntime,run}=require('./wsl.cjs');
 const {sameOrigin,linuxPath}=require('./policy.cjs');
+const {userDataDir,runtimeDir,windowsScript}=require('./locations.cjs');
 let main,setup,runtime,backend,quitting=false,logBuffer='';
-let heartbeat;
+let heartbeat,tray,opening;
 const uiFile=path.join(__dirname,'ui','setup.html');
 app.setName('Gene-In Desktop');
+app.setPath('userData',userDataDir());
+const appIcon=()=>app.isPackaged?path.join(process.resourcesPath,'genein.ico'):path.join(__dirname,'../genein.ico');
 function log(text) {
   logBuffer=(logBuffer+text).slice(-120000);
   if(setup&&!setup.isDestroyed())setup.webContents.send('setup-log',text);
 }
 function secureWindow(options={}) {
   const win=new BrowserWindow({width:1280,height:900,minWidth:880,minHeight:650,title:'Gene-In Desktop',
-    icon:path.join(__dirname,'../genein.ico'),...options,
+    icon:appIcon(),...options,
     webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,...options.webPreferences}});
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   win.webContents.session.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));
@@ -38,9 +41,7 @@ async function api(route,body) {
 }
 async function openPanel() {
   if(main&&!main.isDestroyed()){main.show();return;}
-  if(!backend)backend=await runtime.launch();
-  clearInterval(heartbeat);
-  heartbeat=setInterval(()=>api('api/desktop/health').catch(error=>log(error.message+'\n')),10000);
+  await ensureBackend();
   main=secureWindow({webPreferences:{partition:'genein-desktop'}});
   const origin=new URL(backend.url).origin;
   const session=main.webContents.session;
@@ -49,20 +50,33 @@ async function openPanel() {
     callback({requestHeaders:{...details.requestHeaders,'X-GeneIn-Session':backend.token}});
   });
   main.webContents.on('will-navigate',(event,url)=>{if(!sameOrigin(url,origin))event.preventDefault();});
+  session.removeAllListeners('will-download');
   session.on('will-download',(_event,item)=>{
     item.setSaveDialogOptions({title:'Salvar resultado Gene-In',defaultPath:path.join(app.getPath('downloads'),path.basename(item.getFilename()))});
   });
   main.on('close',event=>{if(!quitting){event.preventDefault();requestQuit();}});
+  await main.loadURL(backend.url);
+}
+async function ensureBackend(){
+  if(backend)return;
+  if(opening)return opening;
+  opening=(async()=>{
+  backend=await runtime.launch();
+  const health=await api('api/desktop/health');
+  if(health.interrupted?.length)await dialog.showMessageBox({type:'warning',message:`Foram identificados ${health.interrupted.length} trabalhos interrompidos.`,detail:'Os grupos registrados foram reconciliados. Os dados parciais foram preservados; inicie uma execução nova para repetir o processamento.'});
+  clearInterval(heartbeat);
+  heartbeat=setInterval(()=>api('api/desktop/health').catch(error=>log(error.message+'\n')),10000);
   backend.child.once('close',()=>{
     clearInterval(heartbeat);
     backend=null;
     if(!quitting){log('O ambiente de processamento encerrou. Os arquivos foram preservados.\n');if(main&&!main.isDestroyed())main.destroy();main=null;showSetup();}
   });
-  await main.loadURL(backend.url);
+  })();
+  try{await opening;}finally{opening=null;}
 }
 async function requestQuit() {
   if(quitting)return;
-  if(runtime?.busy){await dialog.showMessageBox({message:'A preparação está em andamento. Aguarde sua conclusão antes de fechar.',type:'info'});return;}
+  if(runtime?.busy){const choice=await dialog.showMessageBox({message:'Há uma preparação ou backup em andamento.',buttons:['Aguardar','Solicitar cancelamento da preparação'],cancelId:0});if(choice.response===1)await runtime.cancelPrepare();return;}
   try {
     if(backend){
       const health=await api('api/desktop/health');
@@ -75,6 +89,13 @@ async function requestQuit() {
     quitting=true;app.quit();
   } catch(error) {await dialog.showMessageBox({type:'error',message:'Não foi possível confirmar o encerramento.',detail:error.message+'\nOs processos não serão encerrados à força.'});}
 }
+async function stopBackend(){
+  if(!backend)return;
+  const child=backend.child;
+  const exited=new Promise(resolve=>child.once('close',resolve));
+  await api('api/desktop/shutdown',{});
+  if(child.exitCode===null)await exited;
+}
 if(!app.requestSingleInstanceLock())app.quit();
 else {
   app.on('second-instance',()=>{if(main&&!main.isDestroyed()){main.show();main.focus();}else showSetup();});
@@ -82,24 +103,48 @@ else {
   app.on('window-all-closed',()=>{if(!backend&&!runtime?.busy){quitting=true;app.quit();}});
   app.whenReady().then(async()=>{
     const archive=app.isPackaged?path.join(process.resourcesPath,'source.tar'):path.join(__dirname,'generated/source.tar');
-    runtime=new WslRuntime(path.join(app.getPath('userData'),'runtime'),archive,path.join(__dirname,'linux'),log);
+    runtime=new WslRuntime(runtimeDir(),archive,path.join(__dirname,'linux'),log);
     await runtime.load();
+    log('Dados do ambiente: '+runtime.dir+'\n');
+    tray=new Tray(appIcon());tray.setToolTip('Gene-In Desktop');
+    tray.setContextMenu(Menu.buildFromTemplate([{label:'Mostrar Gene-In',click:()=>openPanel().catch(e=>dialog.showErrorBox('Gene-In',e.message))},{label:'Ambiente e importação',click:showSetup},{label:'Encerrar',click:requestQuit}]));
+    tray.on('double-click',()=>{if(main&&!main.isDestroyed())main.show();else showSetup();});
+    powerMonitor.on('resume',()=>{if(backend)api('api/desktop/health',{}).catch(e=>log(e.message+'\n'));});
     for(const [channel,handler] of Object.entries({
       status:async()=>({...await runtime.status(),log:logBuffer,version:app.getVersion()}),
       prepare:async()=>{if(backend)throw new Error('Feche o painel antes de reparar o ambiente.');return runtime.prepare();},
+      'cancel-prepare':async()=>runtime.cancelPrepare(),
+      'stop-panel':async()=>{await stopBackend();return {message:'Painel encerrado. Os dados foram preservados.'};},
+      backup:async()=>{
+        const pick=await dialog.showSaveDialog(setup,{title:'Exportar backup dos dados',defaultPath:'Gene-In-backup-'+new Date().toISOString().slice(0,10)+'.tar',filters:[{name:'Backup TAR',extensions:['tar']}]});
+        if(pick.canceled)return {cancelled:true};
+        await stopBackend();return runtime.backup(pick.filePath);
+      },
       open:async()=>{await openPanel();return {ok:true};},
       'install-wsl':async()=>{
         // Elevate only the official Windows WSL feature installation.
-        await run('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path.join(__dirname,'windows','enable-wsl.ps1')],{onLog:log});
-        return {message:'Se o Windows solicitar reinicialização, reinicie e abra o Gene-In novamente. A preparação será retomada ao clicar em Preparar.'};
+        const output=await run('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',windowsScript(process.resourcesPath,__dirname,app.isPackaged),...(app.isPackaged?['-ResumeExe',process.execPath]:[])],{onLog:log});
+        runtime.state.phase='windows-prepared';await runtime.save();
+        return {message:output||'Preparação solicitada. Reinicie o Windows e abra o Gene-In para continuar.'};
       },
-      import:async(_event,sample)=>{
+      import:async(_event,sample,single=false)=>{
         if(typeof sample!=='string'||!/^[-A-Za-z0-9_]{1,80}$/.test(sample))throw new Error('Use um identificador com letras, números, _ ou hífen.');
-        if(!backend)await openPanel();
+        await ensureBackend();
         const pick=async(title)=>dialog.showOpenDialog(setup,{title,properties:['openFile'],filters:[{name:'FASTQ',extensions:['fastq','fq','gz']}]});
         const r1=await pick('Selecione o FASTQ R1');if(r1.canceled)return {cancelled:true};
-        const r2=await pick('Selecione o FASTQ R2');if(r2.canceled)return {cancelled:true};
-        return api('api/desktop/import',{sample,r1:linuxPath(r1.filePaths[0]),r2:linuxPath(r2.filePaths[0])});
+        const r2=single?null:await pick('Selecione o FASTQ R2');if(r2?.canceled)return {cancelled:true};
+        const files=[await fs.realpath(r1.filePaths[0])];if(r2)files.push(await fs.realpath(r2.filePaths[0]));
+        if(files.length===2&&files[0].toLowerCase()===files[1].toLowerCase())throw new Error('R1 e R2 precisam ser arquivos diferentes.');
+        if(files.some(file=>! /\.(fastq|fq)(\.gz)?$/i.test(file)))throw new Error('Selecione arquivos .fastq, .fq, .fastq.gz ou .fq.gz.');
+        for(const file of files){
+          try{const input=await fs.open(file,'r');try{await input.read(Buffer.alloc(1),0,1,0);}finally{await input.close();}}
+          catch{throw new Error('Não foi possível ler o arquivo no Windows. Se estiver na nuvem, marque-o como disponível neste dispositivo.');}
+          await runtime.ensureDrive(file);
+        }
+        const total=(await Promise.all(files.map(file=>fs.stat(file)))).reduce((sum,item)=>sum+item.size,0);
+        const volume=await fs.statfs(runtime.state.installLocation||runtime.dir);const hostFree=volume.bavail*volume.bsize;
+        if(hostFree<total*2.1+2*1024**3)throw new Error('Espaço insuficiente no disco Windows que armazena o ambiente.');
+        return api('api/desktop/import',{sample,r1:linuxPath(files[0]),r2:r2?linuxPath(files[1]):null,single:Boolean(single),host_free_bytes:hostFree});
       },
       graph:async()=>{
         if(!backend)await openPanel();
@@ -115,6 +160,7 @@ else {
         if(!/^[a-f0-9]{32}$/.test(id))throw new Error('Trabalho inválido.');
         return api('api/job/'+id);
       },
+      cancel:async(_event,id)=>{if(!/^[a-f0-9]{32}$/.test(id))throw new Error('Trabalho inválido.');return api('api/job/'+id+'/cancel',{});},
       'open-data':async()=>{
         await runtime.owned();
         const error=await shell.openPath('\\\\wsl.localhost\\'+runtime.state.distro+'\\home\\genein\\work');

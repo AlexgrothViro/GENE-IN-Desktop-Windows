@@ -1,6 +1,6 @@
 # Gene-In Desktop — Windows e WSL2
 
-Aplicação desktop em desenvolvimento sobre Gene-In 2.0.2, base d3aab5742683a80a74c31f4f3d7786b400ec945b. Interface Electron 45.2.3 e motor original Linux. REA/Bancada/Geneious e Builder separado não integram este produto.
+Aplicação desktop em desenvolvimento 0.1.1 sobre Gene-In 2.0.2, base d3aab5742683a80a74c31f4f3d7786b400ec945b. Interface Electron 45.2.3 e motor original Linux. REA/Bancada/Geneious e Builder separado não integram este produto.
 
 ## Uso
 
@@ -18,7 +18,7 @@ A distribuição tem nome GeneIn-Desktop seguido de identificador aleatório, co
 
 Código: /home/genein/apps/<hash-do-pacote>. Ambiente científico: /home/genein/runtimes/<commit-base>. Dados: /home/genein/work. Os diretórios de dados são montados dentro de cada versão para preservar contratos de caminhos do núcleo. Configuração de usuário e temporários também ficam em work.
 
-O fechamento normal recusa abandonar trabalhos ativos: a janela pode continuar aberta ou ser ocultada. Reabrir pelo atalho recupera a janela. Sem o aplicativo responder ao heartbeat por 60 segundos, o backend solicita o encerramento dos próprios trabalhos, preservando registros. Isso não equivale a retomada de montagem interrompida.
+O fechamento normal recusa abandonar trabalhos ativos: a janela pode continuar aberta ou ser ocultada, com acesso pela bandeja. A falta de heartbeat exige conferir a identidade do processo Windows antes de cancelar: falha de rede ou suspensão não é presumida como morte do aplicativo. Isso não equivale a retomada de montagem interrompida.
 
 O histórico adicional registra interrupções em work/desktop. Queda abrupta do próprio backend/WSL e recuperação de processos órfãos ainda exigem ensaio específico; não há promessa de checkpoint universal.
 
@@ -26,7 +26,7 @@ O histórico adicional registra interrupções em work/desktop. Queda abrupta do
 
 Instalar uma nova versão do aplicativo preserva seus dados de usuário e a distribuição. A preparação confere o novo pacote antes de adotar a versão e mantém o caminho anterior no recibo. **Rollback automático de schemas ainda não está implementado**; não use esta candidata para migrar uma única cópia de dados insubstituíveis.
 
-Para repetir a preparação, encerre o painel e abra novamente o aplicativo. A janela de preparação oferece diagnóstico e exportação do log. A desinstalação Windows remove o aplicativo, preservando ambiente/dados; não executa unregister da distribuição.
+Para repetir a preparação, clique em Encerrar painel e em Preparar / reparar Gene-In. A janela oferece cancelamento da preparação e exportação do diagnóstico. Antes de atualizar um ambiente com dados, exporte um backup TAR verificado pelo botão Exportar backup. A desinstalação Windows remove o aplicativo, preservando ambiente/dados; não executa unregister da distribuição.
 
 ## Desenvolvimento e pacote
 
@@ -36,6 +36,6 @@ O arquivo fonte do motor inclui apenas diretórios e arquivos explicitamente enu
 
 ## Alcance da candidata
 
-Esta é uma candidata de engenharia 0.1.0. A existência do instalador não comprova instalação em Windows sem WSL, compatibilidade universal, todos os percursos científicos, equivalência biológica, recuperação de falhas de sistema ou verificação completa de segurança. Consulte [os resultados](../desenvolvimento/desktop/RESULTADOS.md) para o que foi realmente executado.
+Esta é uma candidata de engenharia 0.1.1. A existência do instalador não comprova instalação em Windows sem WSL, compatibilidade universal, todos os percursos científicos, equivalência biológica, recuperação de falhas de sistema ou verificação completa de segurança. Consulte [a resposta à revisão](../desenvolvimento/desktop/REVISAO_0_1_1.md) e [os ensaios da 0.1.0](../desenvolvimento/desktop/RESULTADOS.md).
 
 Pendências: instalação em Windows realmente limpo/reboot, política completa de rollback e backup e ensaio integral de cada percurso acessório. A rota desktop de arquivos estáticos/resultados transmite em blocos; endpoints JSON de relatórios ainda precisam de ensaio de volume. Downloads Ubuntu retomam quando o servidor aceita Range, e a integridade é verificada antes da importação.

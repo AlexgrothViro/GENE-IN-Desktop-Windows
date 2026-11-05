@@ -24,6 +24,7 @@ Makefile text eol=lf
 
 # git archive preenche o commit. O ZIP de build_release.py grava o mesmo arquivo por cima.
 SOURCE_COMMIT export-subst
+docs/desenvolvimento/desktop/CANDIDATO.json export-ignore
 
 # Binarios: nunca normalizar, nunca diferenciar como texto.
 *.ico  binary

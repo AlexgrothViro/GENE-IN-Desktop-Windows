@@ -8,6 +8,9 @@ import urllib.request
 import urllib.error
 import tempfile
 import io
+import json
+import hmac
+import hashlib
 from http.server import ThreadingHTTPServer
 
 spec = importlib.util.spec_from_file_location('desktop_server', Path(__file__).parents[1] / 'linux/server.py')
@@ -39,6 +42,13 @@ class SecurityTests(unittest.TestCase):
         with self.request('/api/desktop/health', **{'X-GeneIn-Session': 'a'*64}) as response:
             self.assertEqual(response.status, 200)
             self.assertIn('frame-ancestors', response.headers['Content-Security-Policy'])
+
+    def test_challenge_proves_the_server_without_receiving_the_secret(self):
+        nonce = 'b'*64
+        with self.request('/api/desktop/challenge?nonce='+nonce) as response:
+            proof = json.load(response)['proof']
+        expected = hmac.new(('a'*64).encode(), ('genein-desktop-v1:'+nonce).encode(), hashlib.sha256).hexdigest()
+        self.assertEqual(proof, expected)
 
     def test_foreign_origin_and_host_are_forbidden(self):
         for extra in ({'Origin': 'https://attacker.invalid'}, {'Host': 'attacker.invalid'}, {'Sec-Fetch-Site': 'cross-site'}):

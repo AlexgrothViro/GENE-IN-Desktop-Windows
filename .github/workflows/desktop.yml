@@ -14,7 +14,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install jsonschema
-      - run: python desktop/tests/test_security.py
+      - run: python -m unittest discover -s desktop/tests -p 'test_*.py' -v
       - run: bash -n desktop/linux/prepare.sh desktop/linux/launch.sh desktop/linux/mount-data.sh
   windows:
     runs-on: windows-latest
@@ -36,4 +36,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Gene-In-Desktop-Windows-candidate
-          path: desktop/dist/*.exe
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/CANDIDATO.json
+            desktop/generated/build.json

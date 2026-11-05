@@ -3,6 +3,9 @@ set -euo pipefail
 source_dir="$1"
 bundle_dir="$2"
 ready_file="$3"
+for name in data results blastdb db logs; do
+  mountpoint -q "$source_dir/$name" || { echo "Montagem de dados ausente: $name" >&2; exit 2; }
+done
 export GENEIN_WORK_ROOT=/home/genein/work
 export GENEIN_CONFIG_FILE="$GENEIN_WORK_ROOT/config/picornavirus.env"
 export GENEIN_ENV_BIN="$bundle_dir/env/bin"

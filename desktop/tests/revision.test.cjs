@@ -1,0 +1,49 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+const os=require('node:os');
+const path=require('node:path');
+const {probeWsl,decode,WslRuntime,authenticateBackend}=require('../wsl.cjs');
+const {runtimeDir,userDataDir,windowsScript}=require('../locations.cjs');
+const {append,endOffset}=require('../tar-utils.cjs');
+test('WSL without distributions is a prepared Windows feature, not an error',async()=>{
+  const calls=[];const probe=await probeWsl(async(_file,args,options)=>{calls.push({args,options});return args[0]==='--version'?'WSL 2':'';});
+  assert.equal(probe.wsl,true);assert.deepEqual(probe.names,[]);assert.deepEqual(calls[1].options.allowedCodes,[0,1]);
+});
+test('WSL list failure does not misreport the feature as absent',async()=>{
+  const result=await probeWsl(async(_file,args)=>{if(args[0]==='--list')throw new Error('damaged');return '2';});
+  assert.equal(result.wsl,true);assert.equal(result.phase,'wsl-error');
+});
+test('UTF16 Portuguese diagnostics and UTF8 accents are decoded',()=>{
+  for(const encoding of ['utf16le','utf8'])assert.equal(decode(Buffer.from('Permissão negada',encoding)),'Permissão negada');
+});
+test('installed Windows bootstrap resolves to an external resource',()=>{
+  assert.equal(windowsScript('resources','app.asar',true),path.join('resources','windows','enable-wsl.ps1'));
+});
+test('developer and installed runtime locator preserve a legacy identity',()=>{
+  const env={APPDATA:'roaming',LOCALAPPDATA:'local'};
+  assert.equal(userDataDir(env),path.join('local','Gene-In Desktop'));
+  assert.equal(runtimeDir(env,()=>false),path.join('local','Gene-In Desktop','runtime'));
+  assert.equal(runtimeDir(env,file=>file.startsWith('roaming')),path.join('roaming','Gene-In Desktop','runtime'));
+});
+test('corrupt runtime state recovers its existing owner from backup',async()=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'genein-state-'));
+  try{
+    const runtime=new WslRuntime(dir,'archive','scripts');await runtime.load();const owner=runtime.state.owner;
+    await fs.writeFile(path.join(dir,'runtime.json'),'{broken');
+    const retry=new WslRuntime(dir,'archive','scripts');await retry.load();assert.equal(retry.state.owner,owner);
+  }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
+test('a fake backend is rejected before receiving any credential',async()=>{
+  const calls=[];
+  await assert.rejects(authenticateBackend('http://127.0.0.1:1/','a'.repeat(64),async(url,options)=>{
+    calls.push({url,options});return {ok:true,json:async()=>({protocol:1,proof:'00'.repeat(32)})};
+  }),/identidade/);
+  assert.equal(calls.length,1);assert.equal(calls[0].options.headers,undefined);
+  assert.equal(calls[0].url.includes('a'.repeat(64)),false);
+});
+test('tar metadata is deterministic and ends on a block boundary',()=>{
+  const a=append(Buffer.alloc(1024),[['DESKTOP_BUILD.json','{"commit":"123"}']],123);
+  assert.deepEqual(a,append(Buffer.alloc(1024),[['DESKTOP_BUILD.json','{"commit":"123"}']],123));
+  assert.equal(endOffset(a),1024);assert.equal(a.length%512,0);
+});

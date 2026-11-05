@@ -1,12 +1,16 @@
 const $=id=>document.getElementById(id);
-let busy=false;
+let busy=false,currentImport=null;
 async function refresh(){const state=await window.genein.status();$('status').textContent=state.message;$('open').disabled=!state.ready;$('enable').hidden=Boolean(state.wsl);$('version').textContent=`Gene-In Desktop ${state.version} · processamento local em WSL2`;$('log').textContent=state.log;}
 async function action(id,fn){if(busy)return;busy=true;document.querySelectorAll('button').forEach(x=>x.disabled=true);try{const result=await fn();if(result?.message)$('status').textContent=result.message;}catch(error){$('status').textContent=error.message;}finally{busy=false;document.querySelectorAll('button').forEach(x=>x.disabled=false);}}
-$('enable').onclick=()=>action('enable',()=>window.genein.installWsl());
-$('prepare').onclick=()=>action('prepare',async()=>{const state=await window.genein.prepare();$('status').textContent=state.message;$('open').disabled=!state.ready;});
+$('enable').onclick=()=>action('enable',async()=>{const result=await window.genein.installWsl();await refresh();return result;});
+$('prepare').onclick=()=>action('prepare',async()=>{const request=window.genein.prepare();$('cancel-prepare').disabled=false;try{const state=await request;$('status').textContent=state.message;$('open').disabled=!state.ready;}finally{$('cancel-prepare').disabled=true;}});
+$('cancel-prepare').onclick=()=>window.genein.cancelPrepare().then(result=>{$('status').textContent=result.message;}).catch(error=>{$('status').textContent=error.message;});
 $('open').onclick=()=>action('open',()=>window.genein.open());
+$('stop-panel').onclick=()=>action('stop-panel',()=>window.genein.stopPanel());
+$('backup').onclick=()=>action('backup',()=>window.genein.backup());
 async function follow(id,target){for(;;){const job=await window.genein.job(id);$(target).textContent=`${job.status}: ${(job.output||'').slice(-1200)}`;if(!['queued','starting','running','cancelling'].includes(job.status))return job;await new Promise(r=>setTimeout(r,1500));}}
-$('import').onclick=()=>action('import',async()=>{const result=await window.genein.importPair($('sample').value.trim());if(result.cancelled){$('import-status').textContent='Seleção cancelada.';return;}await follow(result.job_id,'import-status');});
+$('import').onclick=()=>action('import',async()=>{const result=await window.genein.importPair($('sample').value.trim(),$('single').checked);if(result.cancelled){$('import-status').textContent='Seleção cancelada.';return;}currentImport=result.job_id;$('cancel-import').disabled=false;try{await follow(result.job_id,'import-status');}finally{currentImport=null;$('cancel-import').disabled=true;}});
+$('cancel-import').onclick=()=>{if(currentImport)window.genein.cancel(currentImport).catch(error=>{$('import-status').textContent=error.message;});};
 $('save').onclick=()=>window.genein.saveLog();
 $('graph').onclick=()=>action('graph',async()=>{const result=await window.genein.graph();if(result.cancelled){$('graph-status').textContent='Seleção cancelada.';return;}await follow(result.job_id,'graph-status');});
 $('data').onclick=()=>action('data',()=>window.genein.openData());

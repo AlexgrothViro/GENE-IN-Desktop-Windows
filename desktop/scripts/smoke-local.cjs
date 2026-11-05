@@ -1,7 +1,7 @@
 const path=require('node:path');
 const assert=require('node:assert/strict');
 const {WslRuntime}=require('../wsl.cjs');
-const runtime=new WslRuntime(path.join(process.env.APPDATA,'Gene-In Desktop','runtime'),path.resolve(__dirname,'../generated/source.tar'),path.resolve(__dirname,'../linux'));
+const runtime=new WslRuntime(require('../locations.cjs').runtimeDir(),path.resolve(__dirname,'../generated/source.tar'),path.resolve(__dirname,'../linux'));
 (async()=>{
   await runtime.load();
   const backend=await runtime.launch();
