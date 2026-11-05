@@ -72,7 +72,8 @@ async function ensureBackend(){
   try{
     const health=await api('api/desktop/health');
     if(health.interrupted?.length){
-      await dialog.showMessageBox({type:'warning',message:`Foram identificados ${health.interrupted.length} trabalhos interrompidos.`,detail:'Os grupos registrados foram reconciliados. Os dados parciais foram preservados; inicie uma execução nova para repetir o processamento.'});
+      const warnings=health.interrupted.filter(record=>record.warning).map(record=>record.warning).join('\n');
+      await dialog.showMessageBox({type:'warning',message:`Foram identificados ${health.interrupted.length} registros de recuperação.`,detail:'Os dados parciais foram preservados. Importações antigas sem marcador exigem revisão na pasta de dados. Inicie uma execução nova para repetir processamento interrompido.'+(warnings?'\n'+warnings:'')});
       await api('api/desktop/ack-interrupted',{});
     }
     if(backend!==started||started.child.exitCode!==null)throw new Error('O ambiente encerrou durante a abertura.');

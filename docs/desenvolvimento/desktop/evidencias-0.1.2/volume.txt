@@ -1,0 +1,2 @@
+270000
+{"status": "PASS", "artificial_fastq_bytes": 544320000, "output_bytes": 1554456, "integrity": "verified", "remaining_staging": false}

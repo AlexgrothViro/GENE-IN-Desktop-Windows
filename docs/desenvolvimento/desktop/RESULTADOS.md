@@ -1,30 +1,39 @@
-# Verificações da candidata desktop — 05/11/2026
+# Verificações da candidata desktop 0.1.2 — 05/11/2026
 
-## Executado
+Estado: candidata de engenharia, com correções após a revisão independente da 0.1.1 (`4954fb4`). Não representa aceite do produto completo ou equivalência científica.
 
-- Base GitHub reconferida: d3aab5742683a80a74c31f4f3d7786b400ec945b.
-- Construção do aplicativo Windows e instalador NSIS x64, sem assinatura de código.
-- Quatro testes Node de política: endereço backend, credencial, origem e conversão de caminhos com espaços/acentos.
-- Testes HTTP Python: credencial ausente recusada, sessão válida aceita, origem/Host/site alheios recusados; transmissão de arquivo artificial preserva bytes e nome Unicode.
-- Verificação de sintaxe dos scripts Bash e módulos JavaScript desktop.
-- Instalação real em nova distribuição WSL2 dedicada, criada a partir de Ubuntu Base 24.04.3 com SHA-256 fixado. Preparação das dependências pelos locks originais, pip check aprovado.
-- Início do backend com o Python do novo ambiente; painel, health, preflight, histórico e configuração de ambiente responderam HTTP 200 autenticado. Pedidos sem sessão e com origem alheia retornaram 403. Encerramento autenticado sem trabalhos aprovado.
-- Auditoria npm de dependências de produção: zero vulnerabilidades reportadas naquele comando. Não equivale a auditoria completa do Electron, do sistema Linux ou das dependências de construção.
+## Executado e registrado
 
-Não foram usadas sequências biológicas nesses ensaios nem executada análise científica. Fonte científica em src/, scripts/, config/ e locks permanece sem alterações em relação à base. O adaptador desktop fica inteiramente em desktop/.
+| Verificação | Resultado e alcance | Evidência |
+|---|---|---|
+| Node | 13 testes aprovados: políticas, descoberta WSL, identidade de dependências, estado, autenticação e empacotamento TAR. | [node.txt](evidencias-0.1.2/node.txt) |
+| Python | 17 testes aprovados, incluindo sessão HTTP, recuperação de importação após SIGKILL, manifesto já concluído, reconhecimento de avisos, canal stdin e cancelamento de grupo com neto sem atingir grupo alheio. | [python-shell-docs.txt](evidencias-0.1.2/python-shell-docs.txt) |
+| Shell e documentação | ShellCheck dos scripts desktop sem avisos; três testes de links de documentação aprovados. | [python-shell-docs.txt](evidencias-0.1.2/python-shell-docs.txt) |
+| Distribuição WSL realmente nova | Ubuntu Base 24.04.5, imagem com checksum fixado e marcador inserido antes da importação real. Preparação completa, 167 identidades Conda conferidas, pip check aprovado, `/home/genein` pertencente a genein e backend autenticado com HOME correto. | [fresh-distro.txt](evidencias-0.1.2/fresh-distro.txt) |
+| Reinício da distribuição | Após fechamento normal do backend, somente a distribuição de teste foi terminada e aberta novamente. Remontagem e health aprovados; encerramento por EOF de stdin retornou código zero. | [fresh-distro.txt](evidencias-0.1.2/fresh-distro.txt) |
+| Importação artificial | 544.320.000 bytes FASTQ, compressão nível 6, integridade conferida e nenhum staging restante. Não é um ensaio de dezenas de GB ou dados científicos. | [volume.txt](evidencias-0.1.2/volume.txt) |
+| Inventário Linux | Pacotes de sistema efetivamente instalados na distribuição nova. O inventário não equivale a um lock reproduzível de apt nem a uma SBOM completa. | [system-packages.tsv](evidencias-0.1.2/system-packages.tsv) |
 
-## Limites da evidência
+O primeiro ensaio em uma outra distribuição nova encontrou falha fatal do Python ao encerrar com uma thread bloqueada no leitor bufferizado de stdin. Seu [log foi preservado](evidencias-0.1.2/primeiro-ensaio-falhou.txt); os rótulos PASS emitidos por aquela primeira versão do verificador não constituem aceite. O leitor passou a usar `os.read`, o verificador passou a exigir código de saída zero e todo o percurso foi repetido em outra distribuição nova. O log `fresh-distro.txt` é a repetição aprovada.
 
-O Windows deste computador já tinha WSL2 e outras distribuições. Uma distribuição nova com dependências novas não comprova habilitação de WSL num Windows limpo. Não foram ensaiados reinicialização, elevação negada, bloqueio institucional, instalação manual do NSIS em máquina vazia, uso visual integral ou compatibilidade universal.
+Os ensaios completos de distribuição nova foram feitos no código `57212c8965fa7476ccae48055f272f1ad457f8b0`. Os testes de grupo com neto e o detalhe do aviso de recuperação foram acrescentados depois; os logs unitários já incluem essas alterações. O recibo externo `CANDIDATO.json` identifica o commit exato do instalador entregue, seus bytes e SHA-256. Construções finais executam conferência de todos os arquivos de código distribuídos, fonte, recursos externos e fuses do Electron; a identidade científica permanece em `desktop/BASE.json`.
 
-Não foram conferidos integralmente análise, lote, filogenia, construção de bancos/índices, importação real de FASTQ grande, exportação de relatórios volumosos, cancelamento com descendentes reais e equivalência científica. Os testes existentes da base são evidência histórica, não reexecutada integralmente nesta entrega.
+## Como repetir
 
-## Próximos aceites
+- `npm --prefix desktop test`
+- Em Linux: `python3 -W error::ResourceWarning -m unittest discover -s desktop/tests -p 'test_*.py' -v`
+- Em Linux: `shellcheck --severity=warning desktop/linux/*.sh`
+- Em Linux: `python3 -m pytest scripts/tests/test_repository_links.py -q`
+- Em Linux: `python3 desktop/scripts/verify-volume.py` (dados artificiais; veja opções no script).
+- Em Windows com WSL2: `npm --prefix desktop run prepare:source` e `node desktop/scripts/verify-fresh.cjs`. **Esse ensaio cria e preserva uma distribuição dedicada de teste e consome espaço/rede.** `--reuse` usa o perfil gravado em `desktop/generated/fresh-state.json`, confere reutilização das dependências e repete abertura/reinício/EOF.
+- `npm --prefix desktop run dist` exige árvore Git limpa e gera recibo junto do instalador.
 
-1. Revisão independente da candidata pelo Claude, concentrada em desktop/, instalação, sessão, caminhos, processos e dados.
-2. Exercício visual do instalador e aplicativo; máquinas com Windows sem WSL e com WSL existente.
-3. Ensaios artificiais de importação/volume, cancelamento e falhas; preservar todos os dados anteriores.
-4. Percursos integrais e comparação com a base segundo critérios definidos antes dos ensaios.
-5. Implementar/validar backup, rollback de formatos e recuperação após queda abrupta do backend antes de anunciar distribuição estável.
+## Limites e aceites pendentes
 
-Estado: candidata de engenharia; instalação universal e todos os aceites do produto completo ainda não aprovados.
+Este computador já possuía WSL2. Uma distribuição nova não comprova habilitação do WSL num Windows limpo. Permanecem pendentes instalação NSIS e uso visual do aplicativo instalado, UAC/reinicialização do Windows/retomada, UAC negado e ambientes institucionais. Windows 11 x64 é a decisão técnica de suporte desta candidata; Windows 10 e ARM não foram validados.
+
+Os testes automatizados de grupos e SIGKILL não comprovam todas as combinações de queda de Electron, backend, wsl.exe, suspensão física ou reinício da máquina. Também não foram aprovados disco cheio, OneDrive, unidade removível, proxy/VPN ou importação de dezenas de GB. O ensaio com 544 MB usa dados repetitivos e compressíveis.
+
+Backup exportável existe, com bancos opcionais; restauração, rollback de schemas e remoção segura da distribuição não estão implementados como percursos completos. Catálogo/gestão unificada de bancos, assinatura, SBOM completa e rastreabilidade desktop em todas as saídas continuam necessários para o produto completo.
+
+Não foram executadas análises biológicas nem aprovados todos os percursos de análise/lote/filogenia/bancos/exportação ou a equivalência científica. Fonte científica em `src/`, `scripts/`, `config/` e locks continua preservada em relação à base; adaptadores e testes novos ficam em `desktop/`.

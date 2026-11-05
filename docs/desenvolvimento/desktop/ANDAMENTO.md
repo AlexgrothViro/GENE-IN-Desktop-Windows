@@ -28,3 +28,11 @@ Base: Gene-In 2.0.2, commit d3aab5742683a80a74c31f4f3d7786b400ec945b.
 - Assinatura do instalador e decisão de distribuição pública, se desejadas.
 
 Não declarar conclusão das 30 tarefas do plano nem equivalência científica com base nesta construção. Os resultados realmente executados estão em RESULTADOS.md.
+
+## Correções posteriores às revisões — candidata 0.1.2
+
+As revisões independentes da 0.1.0 e 0.1.1 foram recebidas e levaram a correções no adaptador. Na 0.1.2: propriedade da home após useradd, listagem WSL sem distribuições, vida da sessão por stdin, recuperação transacional de importações, reconhecimento de interrupções, registro gravado só quando muda e ambientes reutilizados por identidade dos locks/base. Bancos passam a ser opcionais no backup; a preparação Windows trata retomada e não grava RunOnce se a elevação falhar.
+
+Foram aprovados 13 testes Node, 17 Python, ShellCheck, três testes de documentação, importação artificial de 544 MB e preparação/abertura/reinício/EOF em uma distribuição WSL nova. O primeiro ensaio revelou uma falha de encerramento Python, corrigida e repetida em outra distribuição nova; ambos os logs estão preservados. Ver RESULTADOS.md e REVISAO_0_1_2.md para alcance, evidências e pendências.
+
+Revisão externa não equivale a teste instalado. Continuam pendentes os aceites de Windows limpo, interface instalada, suspensão, redes/armazenamentos especiais, restauração/rollback e percursos científicos integrais. Nenhum algoritmo ou limiar científico foi alterado.

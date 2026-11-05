@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import signal
 import sys
 import tempfile
 import time
@@ -159,6 +160,34 @@ class RevisionTests(unittest.TestCase):
                     own.kill()
                 unrelated.terminate()
                 unrelated.wait()
+
+    def test_recovery_terminates_grandchildren_and_preserves_an_unrelated_group(self):
+        with tempfile.TemporaryDirectory() as directory:
+            pid_file = Path(directory)/'grandchild.pid'
+            token = 'owned-grandchild-test-'+str(os.getpid())
+            code = "import subprocess,sys,time; from pathlib import Path; child=subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)']); Path(sys.argv[1]).write_text(str(child.pid)); time.sleep(60)"
+            parent = subprocess.Popen([sys.executable, '-c', code, str(pid_file)], env={**os.environ, 'GENEIN_DESKTOP_JOB_ID': token}, start_new_session=True)
+            other = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], start_new_session=True)
+            try:
+                deadline = time.monotonic()+5
+                while not pid_file.exists() and time.monotonic() < deadline:
+                    time.sleep(.02)
+                self.assertTrue(pid_file.exists())
+                grandchild = int(pid_file.read_text())
+                registry = Registry(Path(directory)/'registry')
+                registry.records['parent'] = {'token': token, 'status': 'running', 'pid': parent.pid}
+                registry.save()
+                registry.reconcile()
+                parent.wait(timeout=5)
+                stat = Path(f'/proc/{grandchild}/stat')
+                self.assertTrue(not stat.exists() or stat.read_text().split(') ', 1)[1].startswith('Z'))
+                self.assertIsNone(other.poll())
+            finally:
+                if parent.poll() is None:
+                    os.killpg(parent.pid, signal.SIGKILL)
+                    parent.wait()
+                other.terminate()
+                other.wait()
 
     def test_network_gap_does_not_cancel_a_living_owner(self):
         class Stop:
