@@ -4,7 +4,17 @@
 
 23 testes Node e 32 Python aprovados, com ShellCheck. Os novos testes Windows usam arquivos reais e transporte WSL simulado para verificar falha de publicação, divergência de checksum, cleanup do parcial, preservação de parcial antigo, destino alheio e parcial substituído. Também há testes de reconhecimento por estágio, recibo de movimentação com falha de fsync, .new-* com conteúdo, guarda de receita e prazo de encerramento.
 
-Correções e limites em REVISAO_0_1_5.md. A evidência antiga da 0.1.4 tinha campos declarativos em verify-recovery; esses valores não são uma medição independente da falha de reconhecimento. O verificador desta rodada tenta efetivamente escrever/acessar os diretórios e exige, no diagnóstico do Electron, a falha de movimentação correspondente ao cenário. As provas operacionais serão registradas após execução.
+Correções e limites em REVISAO_0_1_5.md. A evidência antiga da 0.1.4 tinha campos declarativos em verify-recovery; esses valores não são uma medição independente da falha de reconhecimento. O verificador desta rodada tenta efetivamente escrever/acessar os diretórios e exige, no diagnóstico do Electron, a falha de movimentação correspondente ao cenário.
+
+| Prova 0.1.5 | Resultado | Evidência |
+|---|---|---|
+| Node/Windows | 23 testes aprovados, incluindo cinco casos de falha do backup com arquivos Windows reais. | [Node](evidencias-0.1.5/node.txt) |
+| Python/Shell | 32 testes aprovados e ShellCheck sem avisos. | [Python/Shell](evidencias-0.1.5/python-shell.txt) |
+| WSL | Mesmo prefixo da 0.1.4 reutilizado, pip check e 167 identidades aprovados, abertura/reinício/remontagem/EOF aprovados. | [Runtime](evidencias-0.1.5/runtime.txt) |
+| Permissão e reconhecimento pelo Electron | UID 1000, modo do diretório de revisão 0500 e estágio 0000; tentativas efetivas de escrita/acesso negadas. Diagnóstico contém o erro de rename para import-review e seu identificador exclusivo. Painel/importação e lock liberado conferidos. | [Recuperação medida](evidencias-0.1.5/recovery-measured.txt), [diagnóstico](evidencias-0.1.5/diagnostic.txt) |
+| Backup normal | Exportação Windows/WSL e checksum aprovados; conteúdo externo de link presente como arquivo regular no TAR. | [Backup](evidencias-0.1.5/backup.txt) |
+
+Essas provas usaram o código em `a56a1dc715df1dabaf9cddf43a012555a140417a`. A candidata final acrescenta estas evidências/documentação; recibo e checks identificam o commit exato, com logs finais de repetição junto do instalador. Três testes de documentação foram aprovados. O pacote de teste tem entrada e diálogos automatizados, não é NSIS instalado. Os cenários de disco cheio real, Windows limpo, suspensão e análise científica/lotes continuam sem aceite nesta rodada.
 
 ## Rodada anterior: candidata 0.1.4
 
