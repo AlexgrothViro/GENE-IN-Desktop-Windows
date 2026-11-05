@@ -23,4 +23,15 @@ async function closeFailedSession(session,log=()=>{},options={}){
   catch(error){log('Encerramento após falha de abertura: '+error.message+'\n');}
   finally{session.child.stdin.end();}
 }
-module.exports={request,acknowledge,closeFailedSession};
+async function stop(session,{exitTimeoutMs=60000}={}){
+  const child=session.child;
+  if(child.exitCode!==null&&child.exitCode!==undefined||child.signalCode)return;
+  let timer,onClose;
+  const closed=new Promise((resolve,reject)=>{
+    onClose=resolve;child.once('close',onClose);
+    timer=setTimeout(()=>reject(new Error('O ambiente ainda não confirmou o encerramento. Aguarde e confira o diagnóstico antes de reparar ou tentar novamente.')),exitTimeoutMs);
+  });
+  try{await Promise.all([request(session,'api/desktop/shutdown',{}),closed]);}
+  finally{clearTimeout(timer);child.removeListener('close',onClose);}
+}
+module.exports={request,acknowledge,closeFailedSession,stop};

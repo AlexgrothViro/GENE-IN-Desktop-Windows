@@ -126,11 +126,40 @@ assert eof.wait(5); thread.join(); print('OWNER_EOF',flush=True)
                     (raw/(name+'.desktop-import.json')).write_text('{')
             notices = recover_imports(root)
             self.assertEqual({notice['status'] for notice in notices}, {'manifest-needs-review','legacy-staging-needs-review'})
-            self.assertEqual(len(acknowledge_import_reviews(root)), 2)
+            self.assertEqual(len(acknowledge_import_reviews(root)['review_directories']), 2)
             self.assertEqual(recover_imports(root), [])
             self.assertEqual((raw/'corrupt.fastq.gz').read_bytes(), b'preserve')
             self.assertEqual((raw/'legacy.fastq.gz').read_bytes(), b'preserve')
             self.assertEqual(len(list((root/'data/import-review').iterdir())), 2)
+
+    def test_ack_continues_after_one_failed_stage_and_reports_already_moved_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);raw=root/'data/raw'
+            for name in ['good','bad','later']:
+                stage=raw/('.desktop-import-'+name);stage.mkdir(parents=True)
+                (stage/'artificial.fastq.gz').write_bytes(name.encode())
+            hidden=raw/'.new-desktop-import-content';hidden.mkdir();(hidden/'unknown.txt').write_bytes(b'preserve unknown')
+            original=Path.rename
+            def fail_one(path,target):
+                if path.name=='.desktop-import-bad': raise PermissionError('artificial denied')
+                return original(path,target)
+            with patch.object(Path,'rename',fail_one):
+                report=acknowledge_import_reviews(root)
+            self.assertEqual(len(report['review_directories']),3)
+            self.assertEqual(len(report['warnings']),1)
+            self.assertEqual((raw/'.desktop-import-bad/artificial.fastq.gz').read_bytes(),b'bad')
+            self.assertFalse(hidden.exists())
+            self.assertEqual(len(list((root/'data/import-review').glob('*/unknown.txt'))),1)
+
+    def test_ack_keeps_move_receipt_if_directory_flush_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);stage=root/'data/raw/.desktop-import-legacy';stage.mkdir(parents=True)
+            (stage/'artificial.fastq.gz').write_bytes(b'preserve')
+            with patch('import_job.sync_directory',side_effect=OSError('artificial fsync failure')):
+                report=acknowledge_import_reviews(root)
+            self.assertEqual(len(report['review_directories']),1)
+            self.assertEqual(len(report['warnings']),1)
+            self.assertTrue(Path(report['review_directories'][0]).is_dir())
 
     def test_manifest_collision_fails_before_format_validation_or_copy(self):
         with tempfile.TemporaryDirectory() as directory:

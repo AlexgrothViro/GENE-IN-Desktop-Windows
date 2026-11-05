@@ -154,6 +154,7 @@ class WslRuntime {
     if(this.busy)throw new Error('Aguarde a preparação.');
     this.busy=true;
     let partialIdentity;
+    let publishedIdentity, checksumVerified=false;
     try{
       await this.owned();
       const dirs=await this.validateBackupDestination(destination,includeBanks);
@@ -163,16 +164,19 @@ class WslRuntime {
       const stagedHash=await hash(destination+'.partial');
       try{await fs.link(destination+'.partial',destination);}
       catch(error){if(!['ENOTSUP','EOPNOTSUPP','EPERM'].includes(error.code))throw error;await fs.copyFile(destination+'.partial',destination,constants.COPYFILE_EXCL);}
+      publishedIdentity=await fs.lstat(destination,{bigint:true});
       const checksum=await hash(destination);
       if(checksum!==stagedHash)throw new Error('O backup não passou na verificação de integridade.');
+      checksumVerified=true;
       await fs.unlink(destination+'.partial');
       this.state.lastBackup={path:destination,sha256:checksum,sourceHash:this.state.sourceHash,includesBanks:includeBanks,createdAt:new Date().toISOString()};await this.save();
       await fs.writeFile(destination+'.sha256',checksum+'  '+path.basename(destination)+'\n');
       return {message:'Backup exportado e verificado: '+destination};
     }finally{
-      if(partialIdentity){
-        try{const current=await fs.lstat(destination+'.partial',{bigint:true});if(current.dev===partialIdentity.dev&&current.ino===partialIdentity.ino&&!current.isSymbolicLink())await fs.unlink(destination+'.partial');}
-        catch(error){if(error.code!=='ENOENT')this.log('Não foi possível limpar o parcial do backup: '+error.message+'\n');}
+      for(const [file,identity] of [[destination+'.partial',partialIdentity],[destination,checksumVerified?null:publishedIdentity]]){
+        if(!identity)continue;
+        try{const current=await fs.lstat(file,{bigint:true});if(current.dev===identity.dev&&current.ino===identity.ino&&!current.isSymbolicLink())await fs.unlink(file);}
+        catch(error){if(error.code!=='ENOENT')this.log('Não foi possível limpar o arquivo incompleto do backup '+file+': '+error.message+'\n');}
       }
       this.busy=false;
     }

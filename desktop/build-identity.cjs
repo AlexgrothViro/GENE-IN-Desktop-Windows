@@ -7,4 +7,11 @@ function environmentIdentity(files,baseCommit,recipeVersion=1){
   }
   return hash.digest('hex');
 }
-module.exports={environmentIdentity};
+const recipeSources=['desktop/linux/prepare.sh','bundle/install_wsl.sh','bundle/install_environment.sh','bundle/verify_environment.py'];
+function verifyRecipe(recipe,read){
+  for(const name of recipeSources){
+    const actual=createHash('sha256').update(read(name)).digest('hex');
+    if(recipe.sources?.[name]!==actual)throw new Error('Receita alterada sem reconhecimento: '+name+'. Confira a mudança, atualize o hash e incremente version se a instalação/validação das dependências mudou.');
+  }
+}
+module.exports={environmentIdentity,verifyRecipe,recipeSources};

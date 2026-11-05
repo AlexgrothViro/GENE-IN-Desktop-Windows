@@ -44,3 +44,7 @@ Corrigidos os achados de canal stdin herdado, EOF sem corroboração, reconhecim
 ## Revisão da 0.1.3 e candidata 0.1.4
 
 Prazo curto nos controles de sessão, falhas de recuperação/ack convertidas em avisos, cleanup do parcial próprio de backup, receita com versão explícita, normalização da listagem asar e recuperação segura de .new-* órfãos. Ver REVISAO_0_1_4.md e RESULTADOS.md para evidências e limites. O aceite completo do produto e a equivalência científica continuam pendentes.
+
+## Correções restantes da revisão da 0.1.4 — candidata 0.1.5
+
+Autor pediu tratar também as melhorias menores: reconhecimento por estágio com recibos preservados, mensuração real no verificador de recuperação, revisão de .new-* com conteúdo, guarda de hashes da receita, testes de falha do backup Windows, remoção do destino próprio com checksum divergente e prazo finito de encerramento. Detalhes em REVISAO_0_1_5.md. A receita científica não mudou; version permanece 1. Aceites operacionais e científicos continuam separados das correções.

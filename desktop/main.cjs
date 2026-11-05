@@ -104,10 +104,7 @@ async function requestQuit() {
 }
 async function stopBackend(){
   if(!backend)return;
-  const child=backend.child;
-  const exited=new Promise(resolve=>child.once('close',resolve));
-  await api('api/desktop/shutdown',{});
-  if(child.exitCode===null)await exited;
+  await sessionApi.stop(backend);
 }
 if(!app.requestSingleInstanceLock())app.quit();
 else {

@@ -120,7 +120,9 @@ class DesktopHandler(DashboardHandler):
             warnings = []
             reviews = []
             try:
-                reviews = acknowledge_import_reviews(ROOT)
+                acknowledged = acknowledge_import_reviews(ROOT)
+                reviews = acknowledged['review_directories']
+                warnings.extend(acknowledged['warnings'])
             except (OSError, ValueError) as error:
                 warnings.append('Os arquivos para revisão foram preservados no local original: '+str(error))
             try:

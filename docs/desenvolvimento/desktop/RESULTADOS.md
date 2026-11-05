@@ -1,6 +1,14 @@
-# Verificações da candidata desktop 0.1.4 — 05/11/2026
+# Verificações da candidata desktop 0.1.5 — 05/11/2026
 
-## Rodada atual: revisão da 0.1.3
+## Rodada atual: correções restantes do parecer da 0.1.4
+
+23 testes Node e 32 Python aprovados, com ShellCheck. Os novos testes Windows usam arquivos reais e transporte WSL simulado para verificar falha de publicação, divergência de checksum, cleanup do parcial, preservação de parcial antigo, destino alheio e parcial substituído. Também há testes de reconhecimento por estágio, recibo de movimentação com falha de fsync, .new-* com conteúdo, guarda de receita e prazo de encerramento.
+
+Correções e limites em REVISAO_0_1_5.md. A evidência antiga da 0.1.4 tinha campos declarativos em verify-recovery; esses valores não são uma medição independente da falha de reconhecimento. O verificador desta rodada tenta efetivamente escrever/acessar os diretórios e exige, no diagnóstico do Electron, a falha de movimentação correspondente ao cenário. As provas operacionais serão registradas após execução.
+
+## Rodada anterior: candidata 0.1.4
+
+### Revisão da 0.1.3
 
 16 testes Node e 30 Python aprovados, com ShellCheck e três testes de documentação. Incluem conexão HTTP aceita sem resposta, timeout/fechamento de stdin, recuperação com erro por estágio, ack sem permissão com health disponível, parcial anterior preservado, TAR interrompido com limpeza, ciclo de link e recuperação de .new-* sem atingir criador vivo.
 

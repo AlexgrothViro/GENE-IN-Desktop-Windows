@@ -1,7 +1,8 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const http=require('node:http');
-const {request,acknowledge,closeFailedSession}=require('../session-api.cjs');
+const {EventEmitter}=require('node:events');
+const {request,acknowledge,closeFailedSession,stop}=require('../session-api.cjs');
 
 test('legacy acknowledgement is optional and other failures become a visible warning',async()=>{
   let broken=false;const calls=[];
@@ -39,4 +40,18 @@ test('failed opening always closes its pipe even if the shutdown endpoint fails'
   let ended=false;const warnings=[];
   await closeFailedSession({url:'http://127.0.0.1:1/',token:'test',child:{stdin:{end(){ended=true;}}}},text=>warnings.push(text));
   assert.equal(ended,true);assert.equal(warnings.length,1);
+});
+
+test('stopping a child has a finite deadline and releases listeners without force-killing',async()=>{
+  const server=http.createServer((_req,res)=>res.end('{"ok":true}'));
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const child=new EventEmitter();child.exitCode=null;
+  const session={url:`http://127.0.0.1:${server.address().port}/`,token:'a'.repeat(64),child};
+  try{
+    await assert.rejects(stop(session,{exitTimeoutMs:100}),/ainda não confirmou/);
+    assert.equal(child.listenerCount('close'),0);
+    const stopped=stop(session,{exitTimeoutMs:1000});
+    setTimeout(()=>{child.exitCode=0;child.emit('close',0);},20);
+    await stopped;assert.equal(child.listenerCount('close'),0);
+  }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 });

@@ -52,6 +52,13 @@ app.on('browser-window-created',(_event,window)=>{
         const health=await panel.webContents.executeJavaScript("fetch('/api/desktop/health').then(response=>{if(!response.ok)throw Error('HTTP '+response.status);return response.json();})");
         assert.equal(health.protocol,1);
         if(settings.expectRecovery)assert.ok(messages.some(value=>value.message?.includes('registros de recuperação')),'O cenário legado precisa incluir o aviso de interrupção.');
+        if(settings.recoveryTag){
+          await window.webContents.executeJavaScript('window.genein.saveLog()');
+          const diagnostic=await fs.readFile(settings.diagnostic,'utf8');
+          const lines=diagnostic.split(/\r?\n/).filter(line=>line.includes('Revisão de arquivos:')&&line.includes(settings.recoveryTag));
+          messages.push({ack_warning_lines:lines});
+          assert.ok(lines.some(line=>line.includes('import-review')),'A falha real de movimentação deve estar registrada no diagnóstico.');
+        }
         await until(()=>window.webContents.executeJavaScript("!document.getElementById('import').disabled"));
         await window.webContents.executeJavaScript(`document.getElementById('sample').value=${JSON.stringify(settings.sample)};document.getElementById('single').checked=true;document.getElementById('import').click()`);
         await until(async()=>{

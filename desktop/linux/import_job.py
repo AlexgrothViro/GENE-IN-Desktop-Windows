@@ -114,34 +114,39 @@ def recover_imports(root):
 
 
 def acknowledge_import_reviews(root):
-    """Preserve ambiguous storage in a visible review folder, outside recovery scans."""
+    """Report each move/failure independently, preserving ambiguous storage."""
     data = Path(root)/'data'
     raw = data/'raw'
     review = data/'import-review'
-    moved = []
-    for stage in raw.glob('.desktop-import-*'):
-        if stage.is_symlink() or not stage.is_dir():
-            continue
+    moved, warnings = [], []
+    stages = list(raw.glob('.desktop-import-*'))+list(raw.glob('.new-desktop-import-*'))
+    for stage in stages:
         try:
-            lock = (stage/'.lock').open('a')
+            if stage.is_symlink() or not stage.is_dir():
+                continue
+            with (stage/'.lock').open('a') as lock:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    continue
+                if stage.name.startswith('.new-'):
+                    if not any(child.name != '.lock' for child in stage.iterdir()):
+                        continue
+                elif not stage_status(stage, raw).endswith('needs-review'):
+                    continue
+                review.mkdir(mode=0o700, exist_ok=True)
+                review.resolve().relative_to(data.resolve())
+                target = review/(stage.name+'-'+uuid.uuid4().hex)
+                stage.rename(target)
+                # Retain the receipt even if flushing a directory fails afterwards.
+                moved.append(str(target))
+                sync_directory(review)
+                sync_directory(raw)
         except FileNotFoundError:
             continue
-        with lock:
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                continue
-            status = stage_status(stage, raw)
-            if not status.endswith('needs-review'):
-                continue
-            review.mkdir(mode=0o700, exist_ok=True)
-            review.resolve().relative_to(data.resolve())
-            target = review/(stage.name+'-'+uuid.uuid4().hex[:8])
-            stage.rename(target)
-            sync_directory(review)
-            sync_directory(raw)
-            moved.append(str(target))
-    return moved
+        except (OSError, ValueError) as error:
+            warnings.append(str(stage)+': '+str(error))
+    return {'review_directories': moved, 'warnings': warnings}
 
 
 def digest(path, decompress=False):

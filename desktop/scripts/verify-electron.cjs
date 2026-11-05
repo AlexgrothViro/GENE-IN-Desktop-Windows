@@ -37,7 +37,7 @@ function execute(file,args,options={}){
     const target=path.join(local,'Gene-In Desktop/runtime');
     await fs.mkdir(target,{recursive:true});await fs.copyFile(path.join(record.directory,'runtime.json'),path.join(target,'runtime.json'));
   }
-  const settings={withRuntime,expectRecovery:process.env.GENEIN_SMOKE_EXPECT_RECOVERY==='1',sample:'ui_smoke_'+Date.now(),report:path.join(profile,'report.json'),diagnostic:path.join(profile,'diagnostic.txt'),fixture:path.join(profile,'artificial.fastq'),screenshot:path.join(profile,'setup.png')};
+  const settings={withRuntime,expectRecovery:process.env.GENEIN_SMOKE_EXPECT_RECOVERY==='1',recoveryTag:process.env.GENEIN_SMOKE_RECOVERY_TAG,sample:'ui_smoke_'+Date.now(),report:path.join(profile,'report.json'),diagnostic:path.join(profile,'diagnostic.txt'),fixture:path.join(profile,'artificial.fastq'),screenshot:path.join(profile,'setup.png')};
   await fs.writeFile(settings.fixture,'@artificial\nACGTACGTACGT\n+\nIIIIIIIIIIII\n');
   const settingsFile=path.join(profile,'settings.json');await fs.writeFile(settingsFile,JSON.stringify(settings));
   let failure;

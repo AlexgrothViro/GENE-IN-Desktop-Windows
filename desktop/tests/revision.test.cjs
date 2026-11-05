@@ -22,6 +22,20 @@ test('dependency identity is independent of documentation and changes with a loc
   assert.notEqual(environmentIdentity({'lock':'same'},'base',1),environmentIdentity({'lock':'same'},'base',2));
   assert.throws(()=>environmentIdentity({'lock':'same'},'base',0),/receita/);
 });
+
+test('recipe source guard detects unacknowledged edits while keeping identity versioned',()=>{
+  const {createHash}=require('node:crypto');
+  const {verifyRecipe,recipeSources,environmentIdentity}=require('../build-identity.cjs');
+  const files=Object.fromEntries(recipeSources.map(name=>[name,Buffer.from('original recipe '+name)]));
+  const recipe={version:1,sources:Object.fromEntries(recipeSources.map(name=>[name,createHash('sha256').update(files[name]).digest('hex')]))};
+  verifyRecipe(recipe,name=>files[name]);
+  files[recipeSources[0]]=Buffer.from('unacknowledged edit');
+  assert.throws(()=>verifyRecipe(recipe,name=>files[name]),/Receita alterada/);
+  const id=environmentIdentity({'lock':'pinned'},'base',recipe.version);
+  recipe.sources[recipeSources[0]]=createHash('sha256').update(files[recipeSources[0]]).digest('hex');
+  verifyRecipe(recipe,name=>files[name]);
+  assert.equal(id,environmentIdentity({'lock':'pinned'},'base',recipe.version));
+});
 test('UTF16 Portuguese diagnostics and UTF8 accents are decoded',()=>{
   for(const encoding of ['utf16le','utf8'])assert.equal(decode(Buffer.from('Permissão negada',encoding)),'Permissão negada');
 });
