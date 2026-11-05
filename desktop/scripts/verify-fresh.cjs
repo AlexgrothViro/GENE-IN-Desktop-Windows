@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const {WslRuntime,run}=require('../wsl.cjs');
 const {userDataDir}=require('../locations.cjs');
 const here=path.resolve(__dirname,'..');
-function closed(child){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('O backend não encerrou após EOF.')),20000);child.once('close',()=>{clearTimeout(timer);resolve();});});}
+function closed(child){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('O backend não encerrou após EOF.')),20000);child.once('close',code=>{clearTimeout(timer);code===0?resolve():reject(new Error('Backend encerrou com código '+code));});});}
 (async()=>{
   const reuse=process.argv.includes('--reuse');
   const record=path.join(here,'generated/fresh-state.json');

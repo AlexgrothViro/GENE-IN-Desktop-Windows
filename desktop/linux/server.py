@@ -350,9 +350,12 @@ def main():
     server.owner_eof = threading.Event() if args.session_stdin else None
     if server.owner_eof is not None:
         def watch_owner_pipe():
-            while sys.stdin.buffer.read(1):
-                pass
-            server.owner_eof.set()
+            try:
+                # A daemon must not hold BufferedReader's lock at interpreter exit.
+                while os.read(sys.stdin.fileno(), 1):
+                    pass
+            finally:
+                server.owner_eof.set()
         threading.Thread(target=watch_owner_pipe, daemon=True).start()
     def terminate(*_):
         threading.Thread(target=lambda: (stop_jobs(), server.shutdown()), daemon=True).start()
