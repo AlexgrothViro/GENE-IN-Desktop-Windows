@@ -12,6 +12,7 @@ const entries = ['scripts','src','config','dashboard','bundle','docs','Makefile'
   'desktop/linux'];
 execFileSync('tar', ['--exclude=__pycache__','--exclude=*.pyc','--exclude=bundle/cache',
   '--exclude=config/picornavirus.env','--exclude=config.env',
+  '--exclude=docs/desenvolvimento/desktop/CANDIDATO.json',
   '-cf', path.join(output,'source.tar'), '-C', root, ...entries]);
 // Core is byte-for-byte upstream; stamp its identity even without .git in WSL.
 fs.writeFileSync(path.join(output,'SOURCE_COMMIT'),require('../BASE.json').commit+'\n');

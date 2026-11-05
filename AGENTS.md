@@ -6,7 +6,7 @@ As instruções atuais do autor prevalecem. A implementação e a criação de r
 
 Use modelos simples em tarefas delimitadas. Modelos Astra, Argon e Fable são proibidos em qualquer papel. Não ativar serviços pagos ou créditos adicionais.
 
-Antes de alterar, ler componentes envolvidos e definir verificação proporcional. Não declarar funcionamento integral sem evidência. Registrar verificações e limitações em docs/desktop/RESULTADOS.md.
+Antes de alterar, ler componentes envolvidos e definir verificação proporcional. Não declarar funcionamento integral sem evidência. Registrar verificações e limitações em docs/desenvolvimento/desktop/RESULTADOS.md.
 
 Não apagar resultados, bancos ou distribuições existentes. Nenhum encerramento global de WSL. Não incluir credenciais, caches privados, dados de usuários ou ambientes em commits/pacotes.
 

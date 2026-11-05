@@ -36,6 +36,6 @@ O arquivo fonte do motor inclui apenas diretórios e arquivos explicitamente enu
 
 ## Alcance da candidata
 
-Esta é uma candidata de engenharia 0.1.0. A existência do instalador não comprova instalação em Windows sem WSL, compatibilidade universal, todos os percursos científicos, equivalência biológica, recuperação de falhas de sistema ou auditoria completa de segurança. Consulte RESULTADOS.md para o que foi realmente executado.
+Esta é uma candidata de engenharia 0.1.0. A existência do instalador não comprova instalação em Windows sem WSL, compatibilidade universal, todos os percursos científicos, equivalência biológica, recuperação de falhas de sistema ou verificação completa de segurança. Consulte [os resultados](../desenvolvimento/desktop/RESULTADOS.md) para o que foi realmente executado.
 
 Pendências: instalação em Windows realmente limpo/reboot, política completa de rollback e backup e ensaio integral de cada percurso acessório. A rota desktop de arquivos estáticos/resultados transmite em blocos; endpoints JSON de relatórios ainda precisam de ensaio de volume. Downloads Ubuntu retomam quando o servidor aceita Range, e a integridade é verificada antes da importação.

@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 set -euo pipefail
 source_dir="$1"
 bundle_dir="$2"
