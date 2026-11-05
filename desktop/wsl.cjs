@@ -153,11 +153,13 @@ class WslRuntime {
   async backup(destination,includeBanks=false){
     if(this.busy)throw new Error('Aguarde a preparação.');
     this.busy=true;
+    let partialIdentity;
     try{
       await this.owned();
       const dirs=await this.validateBackupDestination(destination,includeBanks);
       const script=await fs.readFile(path.join(this.scripts,'backup.sh'),'utf8');
       await this.exec(['bash','-s','--','create','/home/genein/work',linuxPath(destination),...dirs],{input:script});
+      partialIdentity=await fs.stat(destination+'.partial',{bigint:true});
       const stagedHash=await hash(destination+'.partial');
       try{await fs.link(destination+'.partial',destination);}
       catch(error){if(!['ENOTSUP','EOPNOTSUPP','EPERM'].includes(error.code))throw error;await fs.copyFile(destination+'.partial',destination,constants.COPYFILE_EXCL);}
@@ -167,7 +169,13 @@ class WslRuntime {
       this.state.lastBackup={path:destination,sha256:checksum,sourceHash:this.state.sourceHash,includesBanks:includeBanks,createdAt:new Date().toISOString()};await this.save();
       await fs.writeFile(destination+'.sha256',checksum+'  '+path.basename(destination)+'\n');
       return {message:'Backup exportado e verificado: '+destination};
-    }finally{this.busy=false;}
+    }finally{
+      if(partialIdentity){
+        try{const current=await fs.lstat(destination+'.partial',{bigint:true});if(current.dev===partialIdentity.dev&&current.ino===partialIdentity.ino&&!current.isSymbolicLink())await fs.unlink(destination+'.partial');}
+        catch(error){if(error.code!=='ENOENT')this.log('Não foi possível limpar o parcial do backup: '+error.message+'\n');}
+      }
+      this.busy=false;
+    }
   }
   async cancelPrepare(){
     if(!this.busy||!this.state.prepareOperation)return {message:'Não há preparação ativa.'};

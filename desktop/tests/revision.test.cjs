@@ -19,7 +19,8 @@ test('dependency identity is independent of documentation and changes with a loc
   const a=environmentIdentity({'requirements.lock.txt':'pinned','environment.linux-64.explicit.txt':'tools'},'base');
   assert.equal(a,environmentIdentity({'environment.linux-64.explicit.txt':'tools','requirements.lock.txt':'pinned'},'base'));
   assert.notEqual(a,environmentIdentity({'requirements.lock.txt':'changed','environment.linux-64.explicit.txt':'tools'},'base'));
-  assert.notEqual(environmentIdentity({'lock':'same','desktop/linux/prepare.sh':'recipe-a'},'base'),environmentIdentity({'lock':'same','desktop/linux/prepare.sh':'recipe-b'},'base'));
+  assert.notEqual(environmentIdentity({'lock':'same'},'base',1),environmentIdentity({'lock':'same'},'base',2));
+  assert.throws(()=>environmentIdentity({'lock':'same'},'base',0),/receita/);
 });
 test('UTF16 Portuguese diagnostics and UTF8 accents are decoded',()=>{
   for(const encoding of ['utf16le','utf8'])assert.equal(decode(Buffer.from('Permissão negada',encoding)),'Permissão negada');

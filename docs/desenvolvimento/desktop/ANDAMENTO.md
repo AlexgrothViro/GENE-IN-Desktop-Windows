@@ -40,3 +40,7 @@ Revisão externa não equivale a teste instalado. Continuam pendentes os aceites
 ## Revisão da 0.1.2 e candidata 0.1.3
 
 Corrigidos os achados de canal stdin herdado, EOF sem corroboração, reconhecimento de avisos no backend legado, durabilidade e corrida de importações, avisos legados repetidos, identidade sem receita e backup contendo apenas links. O teste Electron revelou falha real de carregamento file://; a preparação passou a usar protocolo próprio sem relaxar os fuses. A resposta detalhada está em REVISAO_0_1_3.md e os resultados atuais em RESULTADOS.md.
+
+## Revisão da 0.1.3 e candidata 0.1.4
+
+Prazo curto nos controles de sessão, falhas de recuperação/ack convertidas em avisos, cleanup do parcial próprio de backup, receita com versão explícita, normalização da listagem asar e recuperação segura de .new-* órfãos. Ver REVISAO_0_1_4.md e RESULTADOS.md para evidências e limites. O aceite completo do produto e a equivalência científica continuam pendentes.

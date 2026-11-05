@@ -11,11 +11,24 @@ case "$mode" in
     destination="$1"; shift
     exec 9>.desktop.lock
     flock -n 9 || { echo 'Encerre o painel antes do backup.' >&2; exit 2; }
-    du --summarize --bytes --dereference --count-links -- "$@" >/dev/null
     # A dangling link is not a self-contained backup and must not be silently kept.
     broken="$(find -L "$@" -type l -print -quit)"
-    [[ -z "$broken" ]] || { echo 'Há um link sem destino; corrija-o antes de exportar o backup.' >&2; exit 2; }
+    [[ -z "$broken" ]] || { printf 'Há um link sem destino; corrija-o antes de exportar o backup: %s\n' "$broken" >&2; exit 2; }
+    du --summarize --bytes --dereference --count-links -- "$@" >/dev/null
+    partial="$destination.partial"
+    identity=''
+    cleanup() {
+      result=$?
+      trap - EXIT
+      if (( result != 0 )) && [[ -n "$identity" && ! -L "$partial" && "$(stat -c '%d:%i' -- "$partial" 2>/dev/null || true)" == "$identity" ]]; then
+        rm -f -- "$partial" || printf 'Não foi possível remover o parcial desta execução: %s\n' "$partial" >&2
+      fi
+      exit "$result"
+    }
+    trap cleanup EXIT
+    trap 'exit 130' INT TERM
     (set -o noclobber; : > "$destination.partial")
+    identity="$(stat -c '%d:%i' -- "$partial")"
     tar --dereference -cf "$destination.partial" -- "$@"
     ;;
   *) exit 2 ;;

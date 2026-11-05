@@ -50,38 +50,66 @@ def stage_status(stage, raw):
         return 'legacy-staging-needs-review' if any(stage.glob('*.fastq.gz')) else 'empty'
 
 
-def recover_imports(root):
-    """Reap only unlocked staging, unlinking only outputs with the same inode."""
-    raw = Path(root) / 'data/raw'
-    recovered = []
-    if not raw.exists():
-        return recovered
-    for stage in raw.glob('.desktop-import-*'):
-        if stage.is_symlink() or not stage.is_dir():
-            continue
+def creation_lock(raw):
+    locks = raw.parent/'.import-locks'
+    locks.mkdir(parents=True, exist_ok=True)
+    return (locks/'staging.lock').open('a')
+
+
+def recover_stage(stage, raw, hidden=False):
+    if stage.is_symlink() or not stage.is_dir():
+        return None
+    try:
+        lock = (stage/'.lock').open('a')
+    except FileNotFoundError:
+        return None
+    with lock:
         try:
-            lock = (stage/'.lock').open('a')
-        except FileNotFoundError:
-            continue
-        with lock:
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                continue
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return None
+        if hidden:
+            if any(child.name != '.lock' for child in stage.iterdir()):
+                return {'stage': stage.name, 'status': 'recovery-warning', 'warning': 'Temporário de preparação contém arquivos; preservado para revisão.'}
+        else:
             status = stage_status(stage, raw)
             if status.endswith('needs-review'):
-                recovered.append({'stage': stage.name, 'status': status})
-                continue
+                return {'stage': stage.name, 'status': status}
             if status == 'uncommitted':
                 for temporary in stage.glob('*.fastq.gz'):
                     target = raw / temporary.name
-                    try:
-                        if target.is_file() and os.path.samefile(temporary, target):
-                            target.unlink()
-                    except OSError:
-                        pass
-            shutil.rmtree(stage)
-            recovered.append({'stage': stage.name, 'status': 'staging-recovered'})
+                    if target.is_file() and os.path.samefile(temporary, target):
+                        target.unlink()
+        shutil.rmtree(stage)
+        return {'stage': stage.name, 'status': 'staging-recovered'}
+
+
+def recover_imports(root):
+    """A cleanup error is an actionable warning, never a reason to hide the panel."""
+    raw = Path(root)/'data/raw'
+    recovered = []
+    def inspect(stage, hidden=False):
+        try:
+            record = recover_stage(stage, raw, hidden)
+            if record:
+                recovered.append(record)
+        except OSError as error:
+            recovered.append({'stage': stage.name, 'status': 'recovery-warning', 'warning': str(error)})
+    try:
+        if not raw.exists():
+            return recovered
+        with creation_lock(raw) as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                pass  # A creator may be between mkdir and its stage lock/rename.
+            else:
+                for stage in raw.glob('.new-desktop-import-*'):
+                    inspect(stage, hidden=True)
+        for stage in raw.glob('.desktop-import-*'):
+            inspect(stage)
+    except OSError as error:
+        recovered.append({'stage': 'data/raw', 'status': 'recovery-warning', 'warning': str(error)})
     return recovered
 
 
@@ -158,16 +186,20 @@ def _import_locked(root, raw, sample, sources):
     subprocess.run(command, check=True)
     published = []
     # Recovery does not see this directory until its lock is already held.
-    stage = Path(tempfile.mkdtemp(prefix='.new-desktop-import-', dir=raw))
+    stage = None
     transaction_id = uuid.uuid4().hex
-    stage_lock = (stage/'.lock').open('w')
-    fcntl.flock(stage_lock, fcntl.LOCK_EX)
+    stage_lock = None
     manifest = raw / (sample+'.desktop-import.json')
     durable_commit = False
     try:
-        visible = raw/('.desktop-import-'+transaction_id)
-        stage.rename(visible)
-        stage = visible
+        with creation_lock(raw) as creator:
+            fcntl.flock(creator, fcntl.LOCK_EX)
+            stage = Path(tempfile.mkdtemp(prefix='.new-desktop-import-', dir=raw))
+            stage_lock = (stage/'.lock').open('w')
+            fcntl.flock(stage_lock, fcntl.LOCK_EX)
+            visible = raw/('.desktop-import-'+transaction_id)
+            stage.rename(visible)
+            stage = visible
         marker = stage/'.transaction.tmp'
         marker.write_text(json.dumps({'sample_id': sample, 'transaction_id': transaction_id}), encoding='utf8')
         sync_file(marker)
@@ -217,8 +249,12 @@ def _import_locked(root, raw, sample, sources):
             target.unlink(missing_ok=True)
         raise
     finally:
-        shutil.rmtree(stage)
-        stage_lock.close()
+        try:
+            if stage is not None:
+                shutil.rmtree(stage)
+        finally:
+            if stage_lock is not None:
+                stage_lock.close()
 
 
 def main():

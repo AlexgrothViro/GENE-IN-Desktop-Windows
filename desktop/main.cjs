@@ -74,8 +74,8 @@ async function ensureBackend(){
     const health=await api('api/desktop/health');
     if(health.interrupted?.length){
       const warnings=health.interrupted.filter(record=>record.warning).map(record=>record.warning).join('\n');
-      await dialog.showMessageBox({type:'warning',message:`Foram identificados ${health.interrupted.length} registros de recuperação.`,detail:'Os dados parciais foram preservados. Ao reconhecer este aviso, importações ambíguas ficam em data/import-review, na pasta de dados, para revisão manual. Inicie uma execução nova para repetir processamento interrompido.'+(warnings?'\n'+warnings:'')});
-      await sessionApi.acknowledge(started);
+      await dialog.showMessageBox({type:'warning',message:`Foram identificados ${health.interrupted.length} registros de recuperação.`,detail:'Os dados parciais foram preservados. Quando possível, importações ambíguas serão movidas para data/import-review para revisão manual. Se isso falhar, permanecerão no local original e haverá um aviso no diagnóstico. Inicie uma execução nova para repetir processamento interrompido.'+(warnings?'\n'+warnings:'')});
+      await sessionApi.acknowledge(started,log);
     }
     if(backend!==started||started.child.exitCode!==null)throw new Error('O ambiente encerrou durante a abertura.');
     clearInterval(heartbeat);

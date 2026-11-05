@@ -117,14 +117,20 @@ class DesktopHandler(DashboardHandler):
         if not self.guard():
             return
         if self.path == '/api/desktop/ack-interrupted':
+            warnings = []
+            reviews = []
             try:
                 reviews = acknowledge_import_reviews(ROOT)
+            except (OSError, ValueError) as error:
+                warnings.append('Os arquivos para revisão foram preservados no local original: '+str(error))
+            try:
                 if REGISTRY:
                     REGISTRY.acknowledge()
-                RECOVERED.clear()
-                return json_response(self, 200, {'ok': True, 'review_directories': reviews})
             except (OSError, ValueError) as error:
-                return json_response(self, 409, {'error': 'Não foi possível preservar os arquivos para revisão: '+str(error)})
+                warnings.append('Não foi possível salvar o reconhecimento de interrupções: '+str(error))
+            RECOVERED.clear()
+            RECOVERED.extend({'id': 'recovery-warning-'+str(index), 'command': ['native-import'], 'status': 'recovery-warning', 'warning': warning} for index, warning in enumerate(warnings))
+            return json_response(self, 200, {'ok': True, 'review_directories': reviews, 'warnings': warnings})
         if self.path == '/api/desktop/health':
             self.server.last_seen = time.monotonic()
             return json_response(self, 200, {'ok': True})
@@ -204,6 +210,14 @@ class DesktopHandler(DashboardHandler):
 
 def active_jobs_unlocked():
     return any(value.get('status') in ACTIVE_JOB_STATES for value in jobs.values())
+
+
+def import_recovery_records(root):
+    try:
+        recovery = recover_imports(root)
+    except (OSError, ValueError) as error:
+        recovery = [{'stage': 'data/raw', 'status': 'recovery-warning', 'warning': str(error)}]
+    return [{'id': value['stage'], 'status': value['status'], 'command': ['native-import'], **({'warning': value['warning']} if value.get('warning') else {})} for value in recovery]
 
 
 def graph_worker(job_id, command):
@@ -343,8 +357,7 @@ def main():
     REGISTRY = Registry(work / 'desktop', identity)
     (work / 'desktop/build.json').write_text(json.dumps(identity, indent=2), encoding='utf8')
     RECOVERED = REGISTRY.reconcile()
-    import_recovery = recover_imports(ROOT)
-    RECOVERED.extend({'id': value['stage'], 'status': value['status'], 'command': ['native-import']} for value in import_recovery)
+    RECOVERED.extend(import_recovery_records(ROOT))
     for record in RECOVERED:
         if record['command'] == ['native-import']:
             continue

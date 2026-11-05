@@ -66,6 +66,16 @@ class SecurityTests(unittest.TestCase):
                 self.assertEqual(len(result['review_directories']), 1)
                 self.assertEqual((Path(result['review_directories'][0])/'legacy.fastq.gz').read_bytes(), b'preserve')
 
+    def test_ack_permission_failure_is_a_warning_and_health_stays_available(self):
+        with patch.object(module,'acknowledge_import_reviews',side_effect=PermissionError('review folder is read-only')),patch.object(module,'RECOVERED',[{'id':'old'}]):
+            request=urllib.request.Request(self.server.origin+'/api/desktop/ack-interrupted',data=b'{}',headers={'X-GeneIn-Session':'a'*64},method='POST')
+            with urllib.request.urlopen(request) as response:
+                result=json.load(response)
+            self.assertTrue(result['ok']);self.assertEqual(len(result['warnings']),1)
+            with self.request('/api/desktop/health',**{'X-GeneIn-Session':'a'*64}) as response:
+                health=json.load(response)
+            self.assertIn('warning',health['interrupted'][0])
+
     def test_foreign_origin_and_host_are_forbidden(self):
         for extra in ({'Origin': 'https://attacker.invalid'}, {'Host': 'attacker.invalid'}, {'Sec-Fetch-Site': 'cross-site'}):
             with self.assertRaises(urllib.error.HTTPError) as error:

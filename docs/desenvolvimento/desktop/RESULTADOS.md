@@ -1,6 +1,14 @@
-# Verificações da candidata desktop 0.1.3 — 05/11/2026
+# Verificações da candidata desktop 0.1.4 — 05/11/2026
 
-## Rodada atual: revisão da 0.1.2
+## Rodada atual: revisão da 0.1.3
+
+16 testes Node e 30 Python aprovados, com ShellCheck. Incluem conexão HTTP aceita sem resposta, timeout/fechamento de stdin, recuperação com erro por estágio, ack sem permissão com health disponível, parcial anterior preservado, TAR interrompido com limpeza, ciclo de link e recuperação de .new-* sem atingir criador vivo. Três testes de documentação serão repetidos após o registro das evidências.
+
+Correções por achado e limites em REVISAO_0_1_4.md. A receita agora tem versão explícita; a adoção desse identificador pode criar um prefixo novo uma vez. O prefixo anterior é preservado. Ensaios WSL/Electron, falha real de permissão, backup e construção/CI são registrados depois da execução; testes unitários não são apresentados como instalação do produto.
+
+## Rodada anterior: candidata 0.1.3
+
+### Revisão da 0.1.2
 
 15 testes Node e 26 Python aprovados, além de ShellCheck dos scripts desktop. Incluem stdin privado/EOF para ferramentas, watchdog com duas provas de ausência, compatibilidade HTTP com backend antigo, manifesto truncado, corrida de staging, fsync com falha, reconhecimento persistente de avisos, arquivamento de registros e backup real com alvo de symlink.
 

@@ -14,11 +14,12 @@ const version=JSON.parse(git('show','HEAD:desktop/package.json')).version;
 const base=JSON.parse(git('show','HEAD:desktop/BASE.json'));
 const entries=['scripts','src','config','dashboard','bundle','docs','Makefile','pyproject.toml',
   'environment.yml','environment.lock.yml','environment.linux-64.explicit.txt','requirements.lock.txt',
-  'LICENSE','THIRD_PARTY_NOTICES.md','VERSION','RELEASE.json','README.md','desktop/BASE.json','desktop/linux'];
+  'LICENSE','THIRD_PARTY_NOTICES.md','VERSION','RELEASE.json','README.md','desktop/BASE.json','desktop/environment-recipe.json','desktop/linux'];
 let archive=git('archive','--format=tar','HEAD','--',...entries);
 const locks={};
-for(const name of ['environment.linux-64.explicit.txt','requirements.lock.txt','pyproject.toml','desktop/linux/prepare.sh'])locks[name]=git('show','HEAD:'+name);
-const build={desktop_commit:commit,desktop_version:version,upstream_commit:base.commit,epoch,environment_id:environmentIdentity(locks,base.commit),data_schema:1,session_protocol:2};
+for(const name of ['environment.linux-64.explicit.txt','requirements.lock.txt','pyproject.toml'])locks[name]=git('show','HEAD:'+name);
+const recipe=JSON.parse(git('show','HEAD:desktop/environment-recipe.json'));
+const build={desktop_commit:commit,desktop_version:version,upstream_commit:base.commit,epoch,environment_id:environmentIdentity(locks,base.commit,recipe.version),environment_recipe_version:recipe.version,data_schema:1,session_protocol:2};
 archive=append(archive,[['SOURCE_COMMIT',base.commit+'\n'],['DESKTOP_BUILD.json',JSON.stringify(build,null,2)+'\n']],epoch);
 const output=path.join(root,'desktop/generated');fs.mkdirSync(output,{recursive:true});
 fs.writeFileSync(path.join(output,'source.tar'),archive);

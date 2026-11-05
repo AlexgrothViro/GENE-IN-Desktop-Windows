@@ -1,6 +1,6 @@
 {
   "name": "gene-in-desktop",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "productName": "Gene-In Desktop",
   "description": "Gene-In Desktop para Windows com WSL2",
   "author": "Alexsander Groth",
@@ -18,7 +18,7 @@
     "appId": "org.genein.desktop",
     "productName": "Gene-In Desktop",
     "directories": { "output": "dist" },
-    "files": ["*.cjs", "ui/**/*", "linux/**/*", "windows/**/*", "BASE.json", "rootfs.json"],
+    "files": ["*.cjs", "ui/**/*", "linux/**/*", "windows/**/*", "BASE.json", "rootfs.json", "environment-recipe.json"],
     "extraResources": [{ "from": "generated/source.tar", "to": "source.tar" }, { "from": "generated/build.json", "to": "build.json" }, { "from": "windows", "to": "windows" }, { "from": "../genein.ico", "to": "genein.ico" }],
     "win": { "icon": "../genein.ico", "target": "nsis", "signExecutable": false },
     "electronFuses": { "runAsNode": false, "enableNodeOptionsEnvironmentVariable": false, "enableNodeCliInspectArguments": false, "enableEmbeddedAsarIntegrityValidation": true, "onlyLoadAppFromAsar": true, "grantFileProtocolExtraPrivileges": false },

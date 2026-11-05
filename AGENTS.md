@@ -10,4 +10,6 @@ Antes de alterar, ler componentes envolvidos e definir verificação proporciona
 
 Não apagar resultados, bancos ou distribuições existentes. Nenhum encerramento global de WSL. Não incluir credenciais, caches privados, dados de usuários ou ambientes em commits/pacotes.
 
+A identidade das dependências usa locks, base e version de desktop/environment-recipe.json. Ao alterar a instalação/validação do ambiente (pacotes, instalação do núcleo, migração de prefixo), incremente essa versão. Mudanças só em usuário, montagem, mensagens ou interface não exigem prefixo novo.
+
 Rotinas desktop ficam em desktop/. Documentação em docs/desktop/. O plano local do instalável permanece na pasta superior como planejamento; instruções de não implementação anteriores foram superadas pela autorização atual.

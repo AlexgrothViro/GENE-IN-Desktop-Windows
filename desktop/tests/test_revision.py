@@ -25,6 +25,55 @@ spec.loader.exec_module(server)
 
 
 class RevisionTests(unittest.TestCase):
+    def test_cleanup_failure_warns_and_does_not_stop_other_recoveries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);raw=root/'data/raw'
+            for name in ['bad','good']:
+                (raw/('.desktop-import-'+name)).mkdir(parents=True)
+            original=__import__('shutil').rmtree
+            def fail_one(path,*args,**kwargs):
+                if Path(path).name=='.desktop-import-bad': raise PermissionError('artificial access denied')
+                return original(path,*args,**kwargs)
+            with patch('import_job.shutil.rmtree',fail_one):
+                records=recover_imports(root)
+            self.assertTrue(any(value.get('warning') for value in records))
+            self.assertTrue((raw/'.desktop-import-bad').exists())
+            self.assertFalse((raw/'.desktop-import-good').exists())
+        with patch.object(server,'recover_imports',side_effect=PermissionError('access denied')):
+            self.assertIn('warning',server.import_recovery_records('/unused')[0])
+
+    def test_hidden_orphan_is_recovered_but_a_live_creator_is_preserved(self):
+        from import_job import creation_lock
+        import fcntl
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);raw=root/'data/raw';raw.mkdir(parents=True)
+            hidden=raw/'.new-desktop-import-orphan';hidden.mkdir()
+            with creation_lock(raw) as creator:
+                fcntl.flock(creator,fcntl.LOCK_EX)
+                self.assertEqual(recover_imports(root),[])
+                self.assertTrue(hidden.exists())
+            self.assertTrue(recover_imports(root))
+            self.assertFalse(hidden.exists())
+
+    def test_backup_keeps_previous_partial_and_cleans_only_its_failed_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)/'work';(root/'data').mkdir(parents=True)
+            (root/'data/input').write_bytes(b'artificial')
+            output=Path(directory)/'backup.tar';partial=Path(str(output)+'.partial')
+            command=['bash',str(HERE/'linux/backup.sh'),'create',str(root),str(output),'data']
+            partial.write_bytes(b'preserve old partial')
+            first=subprocess.run(command,capture_output=True)
+            self.assertNotEqual(first.returncode,0);self.assertEqual(partial.read_bytes(),b'preserve old partial')
+            partial.unlink()
+            fake=Path(directory)/'bin';fake.mkdir()
+            (fake/'tar').write_text('#!/bin/sh\nprintf interrupted > "$3"\nexit 2\n')
+            (fake/'tar').chmod(0o755)
+            failed=subprocess.run(command,capture_output=True,env={**os.environ,'PATH':str(fake)+':'+os.environ['PATH']})
+            self.assertNotEqual(failed.returncode,0);self.assertFalse(partial.exists())
+            (root/'data/cycle').symlink_to(root/'data',target_is_directory=True)
+            cycle=subprocess.run(command,capture_output=True)
+            self.assertNotEqual(cycle.returncode,0);self.assertFalse(partial.exists())
+
     def test_private_session_pipe_leaves_eof_for_tools_and_still_detects_owner_eof(self):
         code = """
 import importlib.util, os, subprocess, sys, threading
