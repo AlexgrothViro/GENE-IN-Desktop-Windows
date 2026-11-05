@@ -9,6 +9,7 @@ import subprocess
 import signal
 import sys
 import tempfile
+import tarfile
 import time
 import threading
 import unittest
@@ -16,7 +17,7 @@ from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE/'linux'))
-from import_job import import_sample, recover_imports
+from import_job import import_sample, recover_imports, acknowledge_import_reviews
 from registry import Registry
 spec = importlib.util.spec_from_file_location('server_revision', HERE/'linux/server.py')
 server = importlib.util.module_from_spec(spec)
@@ -24,6 +25,128 @@ spec.loader.exec_module(server)
 
 
 class RevisionTests(unittest.TestCase):
+    def test_private_session_pipe_leaves_eof_for_tools_and_still_detects_owner_eof(self):
+        code = """
+import importlib.util, os, subprocess, sys, threading
+spec=importlib.util.spec_from_file_location('adapter',sys.argv[1]); module=importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+descriptor=module.isolate_session_input()
+assert not os.get_inheritable(descriptor)
+child=subprocess.run([sys.executable,'-c','import sys; assert sys.stdin.read()==\"\"'],timeout=3)
+assert child.returncode==0
+eof=threading.Event(); thread=threading.Thread(target=module.watch_owner_pipe,args=(descriptor,eof)); thread.start()
+print('TOOL_EOF',flush=True)
+assert eof.wait(5); thread.join(); print('OWNER_EOF',flush=True)
+"""
+        with subprocess.Popen([sys.executable, '-c', code, str(HERE/'linux/server.py')], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as child:
+            self.assertEqual(child.stdout.readline().strip(), 'TOOL_EOF')
+            child.stdin.close()
+            child.wait(timeout=8)
+            self.assertEqual(child.returncode, 0, child.stderr.read())
+            self.assertEqual(child.stdout.read().strip(), 'OWNER_EOF')
+
+    def test_eof_with_recent_heartbeat_preserves_jobs_then_expires_without_a_heartbeat(self):
+        class Stop:
+            def __init__(self): self.calls = 0
+            def wait(self, seconds):
+                self.calls += 1
+                return self.calls > 1
+        class Backend:
+            last_seen = 100
+            owner_eof = threading.Event()
+            def shutdown(self): pass
+        backend = Backend()
+        backend.owner_eof.set()
+        with patch.object(server.time, 'monotonic', return_value=110), patch.object(server, 'stop_jobs') as cancel, patch.object(backend, 'shutdown') as shutdown:
+            server.watch_session(backend, Stop())
+            cancel.assert_not_called(); shutdown.assert_not_called()
+        with patch.object(server.time, 'monotonic', return_value=131), patch.object(server, 'stop_jobs') as cancel, patch.object(backend, 'shutdown') as shutdown:
+            server.watch_session(backend, Stop())
+            cancel.assert_called_once(); shutdown.assert_called_once()
+
+    def test_truncated_manifest_and_legacy_stage_are_preserved_and_acknowledged_once(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            raw = root/'data/raw'
+            for name in ['corrupt', 'legacy']:
+                stage = raw/('.desktop-import-'+name)
+                stage.mkdir(parents=True)
+                (stage/(name+'.fastq.gz')).write_bytes(b'preserve')
+                os.link(stage/(name+'.fastq.gz'), raw/(name+'.fastq.gz'))
+                if name == 'corrupt':
+                    (stage/'.transaction.json').write_text(json.dumps({'sample_id': name, 'transaction_id': name}))
+                    (raw/(name+'.desktop-import.json')).write_text('{')
+            notices = recover_imports(root)
+            self.assertEqual({notice['status'] for notice in notices}, {'manifest-needs-review','legacy-staging-needs-review'})
+            self.assertEqual(len(acknowledge_import_reviews(root)), 2)
+            self.assertEqual(recover_imports(root), [])
+            self.assertEqual((raw/'corrupt.fastq.gz').read_bytes(), b'preserve')
+            self.assertEqual((raw/'legacy.fastq.gz').read_bytes(), b'preserve')
+            self.assertEqual(len(list((root/'data/import-review').iterdir())), 2)
+
+    def test_manifest_collision_fails_before_format_validation_or_copy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            raw = root/'data/raw'
+            raw.mkdir(parents=True)
+            (raw/'exists.desktop-import.json').write_text('{}')
+            with patch('import_job.subprocess.run', side_effect=AssertionError('Must fail before validation')):
+                with self.assertRaises(FileExistsError):
+                    import_sample(root, 'exists', [root/'absent.fastq'])
+
+    def test_stage_is_locked_before_becoming_visible_to_recovery(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root/'scripts/lib').mkdir(parents=True)
+            (root/'scripts/lib/input_validation.py').symlink_to(HERE.parent/'scripts/lib/input_validation.py')
+            source = root/'input.fastq'
+            source.write_bytes(b'@artificial\nACGT\n+\nIIII\n')
+            original = Path.rename
+            def race(path, target):
+                result = original(path, target)
+                if path.name.startswith('.new-desktop-import-'):
+                    self.assertEqual(recover_imports(root), [])
+                    self.assertTrue(Path(target).is_dir())
+                return result
+            with patch.object(Path, 'rename', race):
+                import_sample(root, 'race', [source])
+            self.assertTrue((root/'data/raw/race.desktop-import.json').exists())
+
+    def test_sync_failure_after_manifest_link_preserves_outputs_but_is_not_success(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root/'scripts/lib').mkdir(parents=True)
+            (root/'scripts/lib/input_validation.py').symlink_to(HERE.parent/'scripts/lib/input_validation.py')
+            source = root/'input.fastq'
+            source.write_bytes(b'@artificial\nACGT\n+\nIIII\n')
+            from import_job import sync_directory
+            def fail_after_commit(path):
+                if (root/'data/raw/sync.desktop-import.json').exists():
+                    raise OSError('artificial fsync failure')
+                sync_directory(path)
+            with patch('import_job.sync_directory', fail_after_commit):
+                with self.assertRaisesRegex(OSError, 'fsync failure'):
+                    import_sample(root, 'sync', [source])
+            self.assertTrue((root/'data/raw/sync.fastq.gz').exists())
+
+    def test_backup_contains_symlink_target_bytes_and_rejects_broken_links(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)/'work'
+            (root/'data/raw').mkdir(parents=True)
+            source = Path(directory)/'external.fastq'
+            source.write_bytes(b'artificial external file')
+            (root/'data/raw/link.fastq').symlink_to(source)
+            output = Path(directory)/'backup.tar'
+            command = ['bash', str(HERE/'linux/backup.sh'), 'create', str(root), str(output), 'data']
+            subprocess.run(command, check=True, capture_output=True)
+            with tarfile.open(str(output)+'.partial') as archive:
+                member = archive.getmember('data/raw/link.fastq')
+                self.assertTrue(member.isfile())
+                with archive.extractfile(member) as reader:
+                    self.assertEqual(reader.read(), source.read_bytes())
+            (root/'data/raw/broken.fastq').symlink_to(Path(directory)/'missing')
+            failed = subprocess.run(command[:4]+[str(Path(directory)/'broken.tar'), 'data'], capture_output=True)
+            self.assertNotEqual(failed.returncode, 0)
+
     def test_recovery_notice_is_acknowledged_and_unchanged_records_are_not_rewritten(self):
         with tempfile.TemporaryDirectory() as directory:
             registry = Registry(directory)
@@ -35,6 +158,18 @@ class RevisionTests(unittest.TestCase):
             stamp = registry.file.stat().st_mtime_ns
             registry.completed({})
             self.assertEqual(stamp, registry.file.stat().st_mtime_ns)
+
+    def test_completed_archives_old_terminal_records_but_keeps_unacknowledged_interruptions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            registry = Registry(directory)
+            registry.records = {str(index): {'status':'done'} for index in range(105)}
+            registry.records['pending-notice'] = {'status':'interrupted', 'acknowledged':False}
+            registry.completed({})
+            self.assertEqual(len(registry.records), 101)
+            self.assertIn('pending-notice', registry.records)
+            archived = (Path(directory)/'processes-archive.jsonl').read_text().splitlines()
+            self.assertEqual(len(archived), 5)
+            self.assertEqual(json.loads(archived[0])['id'], '0')
 
     def test_partial_pair_is_recovered_without_touching_other_samples(self):
         with tempfile.TemporaryDirectory() as directory:

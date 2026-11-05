@@ -36,3 +36,7 @@ As revisões independentes da 0.1.0 e 0.1.1 foram recebidas e levaram a correç�
 Foram aprovados 13 testes Node, 17 Python, ShellCheck, três testes de documentação, importação artificial de 544 MB e preparação/abertura/reinício/EOF em uma distribuição WSL nova. O primeiro ensaio revelou uma falha de encerramento Python, corrigida e repetida em outra distribuição nova; ambos os logs estão preservados. Ver RESULTADOS.md e REVISAO_0_1_2.md para alcance, evidências e pendências.
 
 Revisão externa não equivale a teste instalado. Continuam pendentes os aceites de Windows limpo, interface instalada, suspensão, redes/armazenamentos especiais, restauração/rollback e percursos científicos integrais. Nenhum algoritmo ou limiar científico foi alterado.
+
+## Revisão da 0.1.2 e candidata 0.1.3
+
+Corrigidos os achados de canal stdin herdado, EOF sem corroboração, reconhecimento de avisos no backend legado, durabilidade e corrida de importações, avisos legados repetidos, identidade sem receita e backup contendo apenas links. O teste Electron revelou falha real de carregamento file://; a preparação passou a usar protocolo próprio sem relaxar os fuses. A resposta detalhada está em REVISAO_0_1_3.md e os resultados atuais em RESULTADOS.md.

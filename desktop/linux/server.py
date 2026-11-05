@@ -18,7 +18,7 @@ from http.server import ThreadingHTTPServer
 from urllib.parse import urlsplit, quote, parse_qs
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from registry import Registry
-from import_job import recover_imports
+from import_job import recover_imports, acknowledge_import_reviews
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -81,7 +81,7 @@ def active_jobs():
 
 def sample_exists(sample):
     raw = ROOT / 'data/raw'
-    return any((raw / (sample+suffix)).exists() for suffix in ('.fastq.gz', '.fq.gz', '_R1.fastq.gz', '_R2.fastq.gz', '_R1.fastq', '_R2.fastq'))
+    return any(os.path.lexists(raw / (sample+suffix)) for suffix in ('.fastq', '.fq', '.fastq.gz', '.fq.gz', '_R1.fastq.gz', '_R2.fastq.gz', '_R1.fastq', '_R2.fastq', '.desktop-import.json'))
 
 
 class DesktopHandler(DashboardHandler):
@@ -117,10 +117,14 @@ class DesktopHandler(DashboardHandler):
         if not self.guard():
             return
         if self.path == '/api/desktop/ack-interrupted':
-            if REGISTRY:
-                REGISTRY.acknowledge()
-            RECOVERED.clear()
-            return json_response(self, 200, {'ok': True})
+            try:
+                reviews = acknowledge_import_reviews(ROOT)
+                if REGISTRY:
+                    REGISTRY.acknowledge()
+                RECOVERED.clear()
+                return json_response(self, 200, {'ok': True, 'review_directories': reviews})
+            except (OSError, ValueError) as error:
+                return json_response(self, 409, {'error': 'Não foi possível preservar os arquivos para revisão: '+str(error)})
         if self.path == '/api/desktop/health':
             self.server.last_seen = time.monotonic()
             return json_response(self, 200, {'ok': True})
@@ -222,6 +226,9 @@ def graph_worker(job_id, command):
 def watch_session(server, stop):
     while not stop.wait(5):
         if getattr(server, 'owner_eof', None) is not None and server.owner_eof.is_set():
+            # A broken forwarding pipe alone must not cancel a live, heartbeating app.
+            if time.monotonic() - server.last_seen < 30:
+                continue
             stop_jobs()
             server.shutdown()
             return
@@ -234,6 +241,28 @@ def watch_session(server, stop):
         stop_jobs()
         server.shutdown()
         return
+
+
+def isolate_session_input():
+    """Keep the liveness pipe private; tools inherit only /dev/null on fd 0."""
+    owner_fd = os.dup(0)
+    os.set_inheritable(owner_fd, False)
+    try:
+        with open(os.devnull, 'rb') as null:
+            os.dup2(null.fileno(), 0)
+    except BaseException:
+        os.close(owner_fd)
+        raise
+    return owner_fd
+
+
+def watch_owner_pipe(owner_fd, eof):
+    try:
+        while os.read(owner_fd, 1):
+            pass
+    finally:
+        os.close(owner_fd)
+        eof.set()
 
 
 def owner_alive(server):
@@ -302,6 +331,7 @@ def main():
     token = sys.stdin.readline().strip() if args.session_stdin else os.environ.pop('GENEIN_DESKTOP_TOKEN', '')
     if len(token) != 64:
         raise SystemExit('Sessão desktop ausente.')
+    owner_fd = isolate_session_input() if args.session_stdin else None
     work = Path(os.environ['GENEIN_WORK_ROOT'])
     lock = (work / '.desktop.lock').open('w')
     try:
@@ -349,14 +379,7 @@ def main():
     server.owner_ticks = os.environ.pop('GENEIN_DESKTOP_OWNER_TICKS', '')
     server.owner_eof = threading.Event() if args.session_stdin else None
     if server.owner_eof is not None:
-        def watch_owner_pipe():
-            try:
-                # A daemon must not hold BufferedReader's lock at interpreter exit.
-                while os.read(sys.stdin.fileno(), 1):
-                    pass
-            finally:
-                server.owner_eof.set()
-        threading.Thread(target=watch_owner_pipe, daemon=True).start()
+        threading.Thread(target=watch_owner_pipe, args=(owner_fd, server.owner_eof), daemon=True).start()
     def terminate(*_):
         threading.Thread(target=lambda: (stop_jobs(), server.shutdown()), daemon=True).start()
     signal.signal(signal.SIGTERM, terminate)

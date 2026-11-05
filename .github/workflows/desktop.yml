@@ -33,6 +33,11 @@ jobs:
         working-directory: desktop
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Exercise packaged preparation window and real IPC
+        run: node scripts/verify-electron.cjs
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - uses: actions/upload-artifact@v4
         with:
           name: Gene-In-Desktop-Windows-candidate
@@ -40,3 +45,4 @@ jobs:
             desktop/dist/*.exe
             desktop/dist/CANDIDATO.json
             desktop/generated/build.json
+            desktop/generated/electron-smoke-latest.json

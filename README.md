@@ -1,4 +1,4 @@
-# Gene-In Desktop para Windows — candidata 0.1.2
+# Gene-In Desktop para Windows — candidata 0.1.3
 
 Aplicativo com janela própria e WSL2 administrado, construído sobre Gene-In 2.0.2. Código científico preservado na base d3aab5742683a80a74c31f4f3d7786b400ec945b.
 

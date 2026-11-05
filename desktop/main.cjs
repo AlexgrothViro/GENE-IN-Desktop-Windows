@@ -1,13 +1,15 @@
 'use strict';
-const {app,BrowserWindow,ipcMain,dialog,Menu,shell,Tray,powerMonitor} = require('electron');
+const {app,BrowserWindow,ipcMain,dialog,Menu,shell,Tray,powerMonitor,protocol} = require('electron');
 const path=require('node:path');
 const fs=require('node:fs/promises');
 const {WslRuntime,run}=require('./wsl.cjs');
 const {sameOrigin,linuxPath}=require('./policy.cjs');
 const {userDataDir,runtimeDir,windowsScript}=require('./locations.cjs');
+const sessionApi=require('./session-api.cjs');
 let main,setup,runtime,backend,quitting=false,logBuffer='';
 let heartbeat,tray,opening;
-const uiFile=path.join(__dirname,'ui','setup.html');
+const setupUrl='genein-ui://setup/setup.html';
+protocol.registerSchemesAsPrivileged([{scheme:'genein-ui',privileges:{standard:true,secure:true}}]);
 app.setName('Gene-In Desktop');
 app.setPath('userData',userDataDir());
 const appIcon=()=>app.isPackaged?path.join(process.resourcesPath,'genein.ico'):path.join(__dirname,'../genein.ico');
@@ -25,19 +27,18 @@ function secureWindow(options={}) {
   return win;
 }
 function checkSender(event) {
-  if(!setup||event.sender!==setup.webContents||event.senderFrame!==setup.webContents.mainFrame||!event.senderFrame.url.startsWith('file:'))throw new Error('Solicitação de janela não autorizada.');
+  if(!setup||event.sender!==setup.webContents||event.senderFrame!==setup.webContents.mainFrame||event.senderFrame.url!==setupUrl)throw new Error('Solicitação de janela não autorizada.');
 }
 async function showSetup() {
   if(setup&&!setup.isDestroyed()){setup.show();setup.focus();return;}
   setup=secureWindow({width:960,height:780,webPreferences:{preload:path.join(__dirname,'preload.cjs')}});
   setup.webContents.on('will-navigate',event=>event.preventDefault());
   setup.on('closed',()=>{setup=null;});
-  await setup.loadFile(uiFile);
+  await setup.loadURL(setupUrl);
 }
 async function api(route,body) {
   if(!backend)throw new Error('Abra o Gene-In primeiro.');
-  const response=await fetch(backend.url+route,{method:body?'POST':'GET',headers:{'X-GeneIn-Session':backend.token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(body?600000:10000)});
-  const result=await response.json();if(!response.ok)throw new Error(result.error||'Falha na operação.');return result;
+  return sessionApi.request(backend,route,body);
 }
 async function openPanel() {
   if(main&&!main.isDestroyed()){main.show();return;}
@@ -73,14 +74,14 @@ async function ensureBackend(){
     const health=await api('api/desktop/health');
     if(health.interrupted?.length){
       const warnings=health.interrupted.filter(record=>record.warning).map(record=>record.warning).join('\n');
-      await dialog.showMessageBox({type:'warning',message:`Foram identificados ${health.interrupted.length} registros de recuperação.`,detail:'Os dados parciais foram preservados. Importações antigas sem marcador exigem revisão na pasta de dados. Inicie uma execução nova para repetir processamento interrompido.'+(warnings?'\n'+warnings:'')});
-      await api('api/desktop/ack-interrupted',{});
+      await dialog.showMessageBox({type:'warning',message:`Foram identificados ${health.interrupted.length} registros de recuperação.`,detail:'Os dados parciais foram preservados. Ao reconhecer este aviso, importações ambíguas ficam em data/import-review, na pasta de dados, para revisão manual. Inicie uma execução nova para repetir processamento interrompido.'+(warnings?'\n'+warnings:'')});
+      await sessionApi.acknowledge(started);
     }
     if(backend!==started||started.child.exitCode!==null)throw new Error('O ambiente encerrou durante a abertura.');
     clearInterval(heartbeat);
     heartbeat=setInterval(()=>api('api/desktop/health').catch(error=>log(error.message+'\n')),10000);
   }catch(error){
-    started.child.stdin.end();if(backend===started)backend=null;
+    await sessionApi.closeFailedSession(started,log);if(backend===started)backend=null;
     throw error;
   }
   })();
@@ -114,6 +115,12 @@ else {
   app.on('before-quit',event=>{if(!quitting){event.preventDefault();requestQuit();}});
   app.on('window-all-closed',()=>{if(!backend&&!runtime?.busy){quitting=true;app.quit();}});
   app.whenReady().then(async()=>{
+    const uiTypes={'/setup.html':'text/html; charset=utf-8','/setup.css':'text/css; charset=utf-8','/setup.js':'text/javascript; charset=utf-8'};
+    protocol.handle('genein-ui',async request=>{
+      const url=new URL(request.url),type=uiTypes[url.pathname];
+      if(request.method!=='GET'||url.hostname!=='setup'||!type)return new Response('Não encontrado',{status:404});
+      return new Response(await fs.readFile(path.join(__dirname,'ui',url.pathname.slice(1))),{headers:{'Content-Type':type,'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"}});
+    });
     const archive=app.isPackaged?path.join(process.resourcesPath,'source.tar'):path.join(__dirname,'generated/source.tar');
     runtime=new WslRuntime(runtimeDir(),archive,path.join(__dirname,'linux'),log);
     await runtime.load();

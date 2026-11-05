@@ -144,7 +144,7 @@ class WslRuntime {
       try{await fs.stat(destination);throw new Error('Escolha um nome novo para preservar o backup anterior.');}catch(e){if(e.code!=='ENOENT')throw e;}
       await this.ensureDrive(destination);
       const dirs=['data','results','config','logs',...(includeBanks?['db','blastdb']:[])];
-      const sizes=await this.exec(['du','-sb',...dirs.map(name=>'/home/genein/work/'+name)],{onLog:()=>{}});
+      const sizes=await this.exec(['bash','-s','--','measure','/home/genein/work',...dirs],{input:await fs.readFile(path.join(this.scripts,'backup.sh'),'utf8'),onLog:()=>{}});
       const bytes=sizes.split(/\r?\n/).reduce((sum,line)=>sum+Number(line.split(/\s+/)[0]||0),0);
       const volume=await fs.statfs(path.dirname(destination));
       if(volume.bavail*volume.bsize<bytes*2.1+1024**3)throw new Error('Espaço insuficiente no destino do backup.');
@@ -156,8 +156,8 @@ class WslRuntime {
     try{
       await this.owned();
       const dirs=await this.validateBackupDestination(destination,includeBanks);
-      const script='set -euo pipefail\nexec 9>/home/genein/work/.desktop.lock\nflock -n 9 || { echo "Encerre o painel antes do backup." >&2; exit 2; }\ndestination="$1"; shift\ntar -cf "$destination.partial" -C /home/genein/work "$@"\n';
-      await this.exec(['bash','-s','--',linuxPath(destination),...dirs],{input:script});
+      const script=await fs.readFile(path.join(this.scripts,'backup.sh'),'utf8');
+      await this.exec(['bash','-s','--','create','/home/genein/work',linuxPath(destination),...dirs],{input:script});
       const stagedHash=await hash(destination+'.partial');
       try{await fs.link(destination+'.partial',destination);}
       catch(error){if(!['ENOTSUP','EOPNOTSUPP','EPERM'].includes(error.code))throw error;await fs.copyFile(destination+'.partial',destination,constants.COPYFILE_EXCL);}

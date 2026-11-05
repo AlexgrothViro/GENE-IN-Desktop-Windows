@@ -1,4 +1,14 @@
-# Verificações da candidata desktop 0.1.2 — 05/11/2026
+# Verificações da candidata desktop 0.1.3 — 05/11/2026
+
+## Rodada atual: revisão da 0.1.2
+
+15 testes Node e 26 Python aprovados, além de ShellCheck dos scripts desktop. Incluem stdin privado/EOF para ferramentas, watchdog com duas provas de ausência, compatibilidade HTTP com backend antigo, manifesto truncado, corrida de staging, fsync com falha, reconhecimento persistente de avisos, arquivamento de registros e backup real com alvo de symlink.
+
+O pacote de teste Electron reproduziu uma falha real no carregamento file:// com os fuses restritos. A preparação passou a usar um protocolo próprio limitado a três arquivos. A repetição aprovou CSS/JS/preload, estado dos botões e exportação de diagnóstico pelo IPC real. Ainda não houve instalação NSIS. Captura de imagem indisponível no compositor desta estação foi registrada sem ser confundida com falha funcional.
+
+A resposta por achado está em REVISAO_0_1_3.md. Os ensaios de painel/importação pelo Electron, compatibilidade real com 0.1.1, construção final e CI serão registrados após execução. Os registros da rodada 0.1.2 abaixo continuam como evidência histórica, com seus próprios commits e limites.
+
+## Rodada anterior: 0.1.2
 
 Estado: candidata de engenharia, com correções após a revisão independente da 0.1.1 (`4954fb4`). Não representa aceite do produto completo ou equivalência científica.
 

@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const {WslRuntime,run}=require('../wsl.cjs');
 const {userDataDir}=require('../locations.cjs');
 const here=path.resolve(__dirname,'..');
-function closed(child){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('O backend não encerrou após EOF.')),20000);child.once('close',code=>{clearTimeout(timer);code===0?resolve():reject(new Error('Backend encerrou com código '+code));});});}
+function closed(child){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('O backend não encerrou após EOF e expiração do heartbeat.')),60000);child.once('close',code=>{clearTimeout(timer);code===0?resolve():reject(new Error('Backend encerrou com código '+code));});});}
 (async()=>{
   const reuse=process.argv.includes('--reuse');
   const record=path.join(here,'generated/fresh-state.json');
@@ -14,8 +14,10 @@ function closed(child){return new Promise((resolve,reject)=>{const timer=setTime
   await runtime.load();
   if(!reuse&&runtime.state.ready)throw new Error('A distribuição escolhida já foi preparada.');
   const previousBundle=runtime.state.bundle;
+  const build=JSON.parse(await fs.readFile(path.join(here,'generated/build.json'),'utf8'));
   await runtime.prepare();
-  if(reuse&&previousBundle)assert.equal(runtime.state.bundle,previousBundle,'Uma mudança só de código/documentação não deve trocar as dependências.');
+  assert.equal(runtime.state.bundle,'/home/genein/runtimes/'+build.environment_id);
+  if(process.argv.includes('--require-reuse'))assert.equal(runtime.state.bundle,previousBundle,'Uma mudança só de código/documentação não deve trocar as dependências.');
   assert.equal(await runtime.exec(['stat','-c','%U','/home/genein'],{onLog:()=>{}}),'genein');
   let backend=await runtime.launch();
   let response=await fetch(backend.url+'api/desktop/health',{headers:{'X-GeneIn-Session':backend.token}});
@@ -29,7 +31,7 @@ function closed(child){return new Promise((resolve,reject)=>{const timer=setTime
   response=await fetch(backend.url+'api/desktop/health',{headers:{'X-GeneIn-Session':backend.token}});
   assert.equal(response.status,200);
   const eofClose=closed(backend.child);backend.child.stdin.end();await eofClose;
-  const result={directory,distro:runtime.state.distro,bundle:runtime.state.bundle,reuse,home_owner:'genein',launch:'PASS',restart_and_remount:'PASS',stdin_eof_shutdown:'PASS'};
+  const result={directory,distro:runtime.state.distro,bundle:runtime.state.bundle,reuse,dependencies_reused:previousBundle===runtime.state.bundle,home_owner:'genein',launch:'PASS',restart_and_remount:'PASS',stdin_eof_shutdown:'PASS'};
   await fs.writeFile(record,JSON.stringify(result,null,2));
   console.log('FRESH_VERIFICATION',JSON.stringify(result));
 })().catch(error=>{console.error(error);process.exitCode=1;});

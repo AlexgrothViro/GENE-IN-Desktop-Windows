@@ -1,6 +1,6 @@
 # Gene-In Desktop — Windows e WSL2
 
-Aplicação desktop em desenvolvimento 0.1.2 sobre Gene-In 2.0.2, base d3aab5742683a80a74c31f4f3d7786b400ec945b. Interface Electron 45.2.3 e motor original Linux. REA/Bancada/Geneious e Builder separado não integram este produto.
+Aplicação desktop em desenvolvimento 0.1.3 sobre Gene-In 2.0.2, base d3aab5742683a80a74c31f4f3d7786b400ec945b. Interface Electron 45.2.3 e motor original Linux. REA/Bancada/Geneious e Builder separado não integram este produto.
 
 Alvo técnico desta candidata: Windows 11 x64, build 22000 ou posterior. Windows 10 e ARM não foram validados e ficam fora da promessa de suporte atual. Essa restrição é uma decisão técnica registrada, não uma afirmação de incompatibilidade universal do WSL com Windows 10.
 
@@ -18,17 +18,19 @@ Bancos não acompanham o instalador. Prepare ou importe as referências pelos pe
 
 A distribuição tem nome GeneIn-Desktop seguido de identificador aleatório, com marcador de propriedade. Não altera a distribuição padrão, .wslconfig ou ambientes existentes. Não usa encerramento global do WSL.
 
-Código: /home/genein/apps/<hash-do-pacote>. Dependências: /home/genein/runtimes/<hash-dos-locks-e-base-científica>. Dados: /home/genein/work. Uma alteração só de documentação não reinstala o ambiente. Os diretórios de dados são montados dentro de cada versão para preservar contratos de caminhos do núcleo. Configuração de usuário e temporários também ficam em work.
+Código: /home/genein/apps/<hash-do-pacote>. Dependências: /home/genein/runtimes/<hash-dos-locks-base-e-receita>. Dados: /home/genein/work. Uma alteração só de documentação não reinstala o ambiente; mudar a receita de preparação pode criar um prefixo novo, preservando o anterior. Os diretórios de dados são montados dentro de cada versão para preservar contratos de caminhos do núcleo. Configuração de usuário e temporários também ficam em work.
 
-O fechamento normal recusa abandonar trabalhos ativos: a janela pode continuar aberta ou ser ocultada, com acesso pela bandeja. A sessão nova mantém um canal de vida aberto até o aplicativo encerrar; perda de heartbeat de rede não é presumida como morte. O modo legado conserva a confirmação por processo Windows. Isso não equivale a retomada de montagem interrompida.
+O fechamento normal recusa abandonar trabalhos ativos: a janela pode continuar aberta ou ser ocultada, com acesso pela bandeja. A sessão nova mantém um canal de vida privado, não herdado pelos trabalhos; seu fechamento só causa cancelamento após pelo menos 30 segundos sem heartbeat. Perda de heartbeat sozinha não é presumida como morte. O modo legado conserva a confirmação por processo Windows. Isso não equivale a retomada de montagem interrompida.
 
 O histórico adicional registra interrupções em work/desktop. Queda abrupta do próprio backend/WSL e recuperação de processos órfãos ainda exigem ensaio específico; não há promessa de checkpoint universal.
+
+Importações com armazenamento ambíguo são preservadas para revisão. Ao reconhecer o aviso, seus temporários são movidos para data/import-review, acessível por Abrir pasta de dados e resultados; saídas já publicadas não são apagadas. Reconhecer o aviso não confirma integridade nem conclui uma importação interrompida.
 
 ## Atualização, reparo e remoção
 
 Instalar uma nova versão do aplicativo preserva seus dados de usuário e a distribuição. A preparação confere o novo pacote antes de adotar a versão e mantém a versão anterior disponível se falhar ou se a rede estiver indisponível. **Rollback automático de schemas ainda não está implementado**. Uma futura mudança de schema exige backup verificado; atualizações comuns do aplicativo sem migração não exigem copiar todos os bancos.
 
-Para repetir a preparação, clique em Encerrar painel e em Preparar / reparar Gene-In. A janela oferece cancelamento da preparação e exportação do diagnóstico. Exportar backup permite escolher projetos/resultados/configuração/logs ou incluir bancos também. Referências próprias sem outra cópia devem ser incluídas. O destino é validado antes de encerrar o painel. A desinstalação Windows remove o aplicativo, preservando ambiente/dados; não executa unregister da distribuição.
+Para repetir a preparação, clique em Encerrar painel e em Preparar / reparar Gene-In. A janela oferece cancelamento da preparação e exportação do diagnóstico. Exportar backup permite escolher projetos/resultados/configuração/logs ou incluir bancos também. Referências próprias sem outra cópia devem ser incluídas. O destino é validado antes de encerrar o painel. Arquivos referenciados por links são copiados para o TAR; links quebrados ou inacessíveis impedem a exportação. A desinstalação Windows remove o aplicativo, preservando ambiente/dados; não executa unregister da distribuição.
 
 ## Desenvolvimento e pacote
 
@@ -38,6 +40,6 @@ O arquivo fonte do motor inclui apenas diretórios e arquivos explicitamente enu
 
 ## Alcance da candidata
 
-Esta é uma candidata de engenharia 0.1.2. A existência do instalador não comprova instalação em Windows sem WSL, compatibilidade universal, todos os percursos científicos, equivalência biológica, recuperação de falhas de sistema ou verificação completa de segurança. Consulte [os resultados](../desenvolvimento/desktop/RESULTADOS.md). Qualificação científica e testes de instalação são dimensões distintas; os limites originais do Gene-In continuam vigentes.
+Esta é uma candidata de engenharia 0.1.3. A existência do instalador não comprova instalação em Windows sem WSL, compatibilidade universal, todos os percursos científicos, equivalência biológica, recuperação de falhas de sistema ou verificação completa de segurança. Consulte [os resultados](../desenvolvimento/desktop/RESULTADOS.md). Qualificação científica e testes de instalação são dimensões distintas; os limites originais do Gene-In continuam vigentes.
 
 Pendências: instalação em Windows realmente limpo/reboot, política completa de rollback e backup e ensaio integral de cada percurso acessório. A rota desktop de arquivos estáticos/resultados transmite em blocos; endpoints JSON de relatórios ainda precisam de ensaio de volume. Downloads Ubuntu retomam quando o servidor aceita Range, e a integridade é verificada antes da importação.

@@ -12,6 +12,7 @@ import json
 import hmac
 import hashlib
 from http.server import ThreadingHTTPServer
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location('desktop_server', Path(__file__).parents[1] / 'linux/server.py')
 module = importlib.util.module_from_spec(spec)
@@ -49,6 +50,21 @@ class SecurityTests(unittest.TestCase):
             proof = json.load(response)['proof']
         expected = hmac.new(('a'*64).encode(), ('genein-desktop-v1:'+nonce).encode(), hashlib.sha256).hexdigest()
         self.assertEqual(proof, expected)
+
+    def test_ack_route_persists_import_review_without_deleting_legacy_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            stage = root/'data/raw/.desktop-import-legacy'
+            stage.mkdir(parents=True)
+            (stage/'legacy.fastq.gz').write_bytes(b'preserve')
+            with patch.object(module, 'ROOT', root), patch.object(module, 'RECOVERED', [{'id':'legacy'}]):
+                request = urllib.request.Request(self.server.origin+'/api/desktop/ack-interrupted', data=b'{}', headers={'X-GeneIn-Session':'a'*64, 'Content-Type':'application/json'}, method='POST')
+                with urllib.request.urlopen(request) as response:
+                    result = json.load(response)
+                self.assertTrue(result['ok'])
+                self.assertEqual(module.RECOVERED, [])
+                self.assertEqual(len(result['review_directories']), 1)
+                self.assertEqual((Path(result['review_directories'][0])/'legacy.fastq.gz').read_bytes(), b'preserve')
 
     def test_foreign_origin_and_host_are_forbidden(self):
         for extra in ({'Origin': 'https://attacker.invalid'}, {'Host': 'attacker.invalid'}, {'Sec-Fetch-Site': 'cross-site'}):

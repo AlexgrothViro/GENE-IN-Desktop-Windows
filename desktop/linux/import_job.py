@@ -16,8 +16,38 @@ import uuid
 def committed(manifest, transaction_id):
     try:
         return json.loads(manifest.read_text()).get('transaction_id') == transaction_id
-    except (OSError, ValueError):
+    except (OSError, ValueError, AttributeError):
         return False
+
+
+def sync_file(path):
+    with open(path, 'rb') as stream:
+        os.fsync(stream.fileno())
+
+
+def sync_directory(path):
+    descriptor = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+def stage_status(stage, raw):
+    try:
+        transaction = json.loads((stage/'.transaction.json').read_text())
+        sample, token = transaction['sample_id'], transaction['transaction_id']
+        if not isinstance(sample, str) or Path(sample).name != sample or not isinstance(token, str) or not token:
+            raise ValueError('Invalid transaction')
+        manifest = raw / (sample+'.desktop-import.json')
+        if os.path.lexists(manifest):
+            # A corrupt/different manifest is ambiguous, never permission to erase.
+            if manifest.is_symlink() or not committed(manifest, token):
+                return 'manifest-needs-review'
+            return 'committed'
+        return 'uncommitted'
+    except (OSError, ValueError, KeyError, TypeError):
+        return 'legacy-staging-needs-review' if any(stage.glob('*.fastq.gz')) else 'empty'
 
 
 def recover_imports(root):
@@ -29,25 +59,20 @@ def recover_imports(root):
     for stage in raw.glob('.desktop-import-*'):
         if stage.is_symlink() or not stage.is_dir():
             continue
-        with (stage/'.lock').open('a') as lock:
+        try:
+            lock = (stage/'.lock').open('a')
+        except FileNotFoundError:
+            continue
+        with lock:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 continue
-            try:
-                transaction = json.loads((stage/'.transaction.json').read_text())
-                sample, token = transaction['sample_id'], transaction['transaction_id']
-                if Path(sample).name != sample or not token:
-                    raise ValueError('Invalid transaction')
-                keep = committed(raw / (sample+'.desktop-import.json'), token)
-            except (OSError, ValueError, KeyError, TypeError):
-                # Legacy stages never wrote a transaction marker. Preserve every
-                # published inode; quarantine only the temporary storage for review.
-                if any(stage.glob('*.fastq.gz')):
-                    recovered.append({'stage': stage.name, 'status': 'legacy-staging-needs-review'})
-                    continue
-                keep = True
-            if not keep:
+            status = stage_status(stage, raw)
+            if status.endswith('needs-review'):
+                recovered.append({'stage': stage.name, 'status': status})
+                continue
+            if status == 'uncommitted':
                 for temporary in stage.glob('*.fastq.gz'):
                     target = raw / temporary.name
                     try:
@@ -58,6 +83,37 @@ def recover_imports(root):
             shutil.rmtree(stage)
             recovered.append({'stage': stage.name, 'status': 'staging-recovered'})
     return recovered
+
+
+def acknowledge_import_reviews(root):
+    """Preserve ambiguous storage in a visible review folder, outside recovery scans."""
+    data = Path(root)/'data'
+    raw = data/'raw'
+    review = data/'import-review'
+    moved = []
+    for stage in raw.glob('.desktop-import-*'):
+        if stage.is_symlink() or not stage.is_dir():
+            continue
+        try:
+            lock = (stage/'.lock').open('a')
+        except FileNotFoundError:
+            continue
+        with lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                continue
+            status = stage_status(stage, raw)
+            if not status.endswith('needs-review'):
+                continue
+            review.mkdir(mode=0o700, exist_ok=True)
+            review.resolve().relative_to(data.resolve())
+            target = review/(stage.name+'-'+uuid.uuid4().hex[:8])
+            stage.rename(target)
+            sync_directory(review)
+            sync_directory(raw)
+            moved.append(str(target))
+    return moved
 
 
 def digest(path, decompress=False):
@@ -91,7 +147,7 @@ def import_sample(root, sample, sources):
 def _import_locked(root, raw, sample, sources):
     targets = destinations(raw, sample, len(sources))
     # Include SE and PE variants when checking identity collisions.
-    if any((raw / name).exists() for name in (f'{sample}.fastq.gz', f'{sample}_R1.fastq.gz', f'{sample}_R2.fastq.gz', f'{sample}_R1.fastq', f'{sample}_R2.fastq')):
+    if any(os.path.lexists(raw / name) for name in (f'{sample}.fastq', f'{sample}.fq', f'{sample}.fastq.gz', f'{sample}.fq.gz', f'{sample}_R1.fastq.gz', f'{sample}_R2.fastq.gz', f'{sample}_R1.fastq', f'{sample}_R2.fastq', f'{sample}.desktop-import.json')):
         raise FileExistsError('A amostra já existe. Use outro identificador; os arquivos anteriores foram preservados.')
     sources = [Path(source).resolve(strict=True) for source in sources]
     if len(sources) == 2 and os.path.samefile(*sources):
@@ -101,15 +157,23 @@ def _import_locked(root, raw, sample, sources):
         command += ['--mate', str(sources[1])]
     subprocess.run(command, check=True)
     published = []
-    stage = Path(tempfile.mkdtemp(prefix='.desktop-import-', dir=raw))
+    # Recovery does not see this directory until its lock is already held.
+    stage = Path(tempfile.mkdtemp(prefix='.new-desktop-import-', dir=raw))
     transaction_id = uuid.uuid4().hex
     stage_lock = (stage/'.lock').open('w')
     fcntl.flock(stage_lock, fcntl.LOCK_EX)
     manifest = raw / (sample+'.desktop-import.json')
+    durable_commit = False
     try:
+        visible = raw/('.desktop-import-'+transaction_id)
+        stage.rename(visible)
+        stage = visible
         marker = stage/'.transaction.tmp'
         marker.write_text(json.dumps({'sample_id': sample, 'transaction_id': transaction_id}), encoding='utf8')
+        sync_file(marker)
         marker.replace(stage/'.transaction.json')
+        sync_directory(stage)
+        sync_directory(raw)
         records = []
         for index, source in enumerate(sources):
             before = source.stat()
@@ -129,18 +193,26 @@ def _import_locked(root, raw, sample, sources):
             copied_hash = digest(target, decompress=not source.name.lower().endswith('.gz'))
             if copied_hash != source_hash.hexdigest():
                 raise ValueError('A cópia não passou na verificação de integridade.')
+            sync_file(target)
             records.append({'source_name': source.name, 'source_sha256': source_hash.hexdigest(), 'output_sha256': digest(target), 'output': targets[index].name})
+        staged_manifest = stage/'manifest.json'
+        staged_manifest.write_text(json.dumps({'sample_id': sample, 'transaction_id': transaction_id, 'files': records}, indent=2), encoding='utf8')
+        sync_file(staged_manifest)
+        sync_directory(stage)
         for target in targets:
             # Exclusive hard-link creation never overwrites an older destination.
             os.link(stage / target.name, target)
             published.append(target)
-        staged_manifest = stage/'manifest.json'
-        staged_manifest.write_text(json.dumps({'sample_id': sample, 'transaction_id': transaction_id, 'files': records}, indent=2), encoding='utf8')
+        sync_directory(raw)
         os.link(staged_manifest, manifest)
+        sync_directory(raw)
+        durable_commit = True
         print('Importação concluída e verificada.', flush=True)
     except BaseException:
         if committed(manifest, transaction_id):
-            return
+            if durable_commit:
+                return
+            raise
         for target in published:
             target.unlink(missing_ok=True)
         raise
