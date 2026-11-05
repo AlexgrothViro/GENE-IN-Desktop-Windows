@@ -1,0 +1,14 @@
+set -euo pipefail
+source_dir="$1"
+bundle_dir="$2"
+ready_file="$3"
+export GENEIN_WORK_ROOT=/home/genein/work
+export GENEIN_CONFIG_FILE="$GENEIN_WORK_ROOT/config/picornavirus.env"
+export GENEIN_ENV_BIN="$bundle_dir/env/bin"
+export GENEIN_BUNDLE_DIR="$bundle_dir"
+export GENEIN_ENV_DIR="$bundle_dir/env"
+export TMPDIR="$GENEIN_WORK_ROOT/tmp"
+export PATH="$bundle_dir/env/bin:$PATH"
+export PYTHONPATH="$source_dir/src:$source_dir/scripts:$source_dir/scripts/lib:$source_dir/scripts/evidence:$source_dir/scripts/pipeline"
+cd "$source_dir"
+exec "$bundle_dir/env/bin/python" "$source_dir/desktop/linux/server.py" --ready-file "$ready_file"

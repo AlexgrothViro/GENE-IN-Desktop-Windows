@@ -1,0 +1,71 @@
+"""Exercise the real authenticated handler using non-biological HTTP fixtures."""
+import importlib.util
+from pathlib import Path
+import sys
+import threading
+import unittest
+import urllib.request
+import urllib.error
+import tempfile
+import io
+from http.server import ThreadingHTTPServer
+
+spec = importlib.util.spec_from_file_location('desktop_server', Path(__file__).parents[1] / 'linux/server.py')
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+
+class SecurityTests(unittest.TestCase):
+    def setUp(self):
+        self.server = ThreadingHTTPServer(('127.0.0.1', 0), module.DesktopHandler)
+        self.server.session_token = 'a' * 64
+        self.server.origin = f'http://127.0.0.1:{self.server.server_port}'
+        self.thread = threading.Thread(target=self.server.serve_forever)
+        self.thread.start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join()
+
+    def request(self, route, **headers):
+        return urllib.request.urlopen(urllib.request.Request(self.server.origin + route, headers=headers))
+
+    def test_no_secret_is_forbidden(self):
+        with self.assertRaises(urllib.error.HTTPError) as error:
+            self.request('/api/desktop/health')
+        self.assertEqual(error.exception.code, 403)
+
+    def test_valid_session(self):
+        with self.request('/api/desktop/health', **{'X-GeneIn-Session': 'a'*64}) as response:
+            self.assertEqual(response.status, 200)
+            self.assertIn('frame-ancestors', response.headers['Content-Security-Policy'])
+
+    def test_foreign_origin_and_host_are_forbidden(self):
+        for extra in ({'Origin': 'https://attacker.invalid'}, {'Host': 'attacker.invalid'}, {'Sec-Fetch-Site': 'cross-site'}):
+            with self.assertRaises(urllib.error.HTTPError) as error:
+                self.request('/api/desktop/health', **{'X-GeneIn-Session': 'a'*64, **extra})
+            self.assertEqual(error.exception.code, 403)
+
+    def test_artifact_stream_preserves_content_and_unicode_filename(self):
+        class Response:
+            def __init__(self):
+                self.wfile = io.BytesIO()
+                self.headers = {}
+            def send_response(self, code):
+                self.status = code
+            def send_header(self, name, value):
+                self.headers[name] = value
+            def end_headers(self):
+                pass
+        with tempfile.TemporaryDirectory() as directory:
+            artifact = Path(directory) / 'resultado ação.tsv'
+            content = b'artificial-output\t123\n' * 100000
+            artifact.write_bytes(content)
+            response = Response()
+            module.stream_file(response, artifact, 'text/tab-separated-values', download=True)
+            self.assertEqual(response.wfile.getvalue(), content)
+            self.assertEqual(int(response.headers['Content-Length']), len(content))
+            self.assertIn('%C3%A7', response.headers['Content-Disposition'])
+
+if __name__ == '__main__':
+    unittest.main()
