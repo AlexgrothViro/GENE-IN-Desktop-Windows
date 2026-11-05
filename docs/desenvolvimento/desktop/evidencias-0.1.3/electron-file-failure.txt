@@ -1,0 +1,34 @@
+  • electron-builder  version=26.18.0 os=10.0.26300
+  • loaded configuration  file=C:\Users\Admin\Desktop\Nova pasta\tmp\genein-desktop-work\desktop\generated\smoke-config.cjs
+  • executing @electron/rebuild  electronVersion=45.2.3 arch=x64 buildFromSource=false workspaceRoot=C:\Users\Admin\Desktop\Nova pasta\tmp\genein-desktop-work\desktop projectDir=./ appDir=./
+  • installing native dependencies  arch=x64
+  • completed installing native dependencies
+  • packaging       platform=win32 arch=x64 electron=45.2.3 appOutDir=generated\smoke-package\win-unpacked
+  • downloaded      label=electron progress=100%
+  • downloaded electron zip extracted successfully  output=C:\Users\Admin\Desktop\Nova pasta\tmp\genein-desktop-work\desktop\generated\smoke-package\win-unpacked
+  • searching for node modules  pm=npm searchDir=C:\Users\Admin\Desktop\Nova pasta\tmp\genein-desktop-work\desktop
+  • no node modules found in collection, trying next search directory  pm=npm searchDir=C:\Users\Admin\Desktop\Nova pasta\tmp\genein-desktop-work\desktop
+  • searching for node modules  pm=traversal searchDir=C:\Users\Admin\Desktop\Nova pasta\tmp\genein-desktop-work\desktop
+  • using manual traversal of node_modules to build dependency tree
+  • no node modules found in collection, trying next search directory  pm=traversal searchDir=C:\Users\Admin\Desktop\Nova pasta\tmp\genein-desktop-work\desktop
+  • no node modules returned while searching directories  searchDirectories=[""]
+  • updating asar integrity executable resource  executablePath=generated\smoke-package\win-unpacked\Gene-In Desktop.exe
+  • executing @electron/fuses  electronPath=generated\smoke-package\win-unpacked\Gene-In Desktop.exe
+  • file signing skipped via signExecutable configuration  file=generated\smoke-package\win-unpacked\Gene-In Desktop.exe
+
+(electron) 'console-message' arguments are deprecated and will be removed. Please use Event<WebContentsConsoleMessageEventParams> object instead.
+(node:31364) electron: Failed to load URL: file:///C:/Users/Admin/Desktop/Nova%20pasta/tmp/genein-desktop-work/desktop/generated/smoke-package/win-unpacked/resources/app.asar/ui/setup.html with error: ERR_FILE_NOT_FOUND
+(Use `Gene-In Desktop --trace-warnings ...` to show where the warning was created)
+ELECTRON_SMOKE {"status":"FAIL","electron":"45.2.3","packaged":true,"backend":false,"renderer_errors":[],"messages":[],"error":"Error: Não foi possível iniciar o Gene-In: ERR_FILE_NOT_FOUND (-6) loading 'file:///C:/Users/Admin/Desktop/Nova%20pasta/tmp/genein-desktop-work/desktop/generated/smoke-package/win-unpacked/resources/app.asar/ui/setup.html'\n    at dialog.showErrorBox (C:\\Users\\Admin\\Desktop\\Nova pasta\\tmp\\genein-desktop-work\\desktop\\generated\\smoke-package\\win-unpacked\\resources\\app.asar\\scripts\\renderer-smoke.cjs:23:46)\n    at C:\\Users\\Admin\\Desktop\\Nova pasta\\tmp\\genein-desktop-work\\desktop\\generated\\smoke-package\\win-unpacked\\resources\\app.asar\\main.cjs:205:27","profile":"C:\\Users\\Admin\\Desktop\\Nova pasta\\tmp\\genein-desktop-work\\desktop\\generated\\electron-profile-aW50tQ"}
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+'FAIL' !== 'PASS'
+
+    at C:\Users\Admin\Desktop\Nova pasta\tmp\genein-desktop-work\desktop\scripts\verify-electron.cjs:45:10 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 'FAIL',
+  expected: 'PASS',
+  operator: 'strictEqual',
+  diff: 'simple'
+}

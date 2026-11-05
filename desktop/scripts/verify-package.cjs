@@ -13,6 +13,7 @@ assert.equal(build.desktop_commit,execFileSync('git',['-C',root,'rev-parse','HEA
 assert.equal(fs.existsSync(path.join(resources,'windows/enable-wsl.ps1')),true);
 assert.equal(fs.existsSync(path.join(resources,'genein.ico')),true);
 const archive=path.join(resources,'app.asar');
+assert.equal(asar.listPackage(archive).some(name=>name.endsWith('/scripts/renderer-smoke.cjs')),false,'O executor de teste não deve integrar o aplicativo entregue.');
 const paths=execFileSync('git',['-C',root,'ls-tree','-r','--name-only','HEAD','desktop']).toString().trim().split('\n');
 for(const tracked of paths.filter(name=>/^desktop\/[^/]+\.cjs$/.test(name)||/^desktop\/(ui|linux)\//.test(name)||/^desktop\/(BASE|rootfs)\.json$/.test(name))){
   const file=tracked.slice('desktop/'.length);

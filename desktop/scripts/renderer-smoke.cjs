@@ -51,6 +51,7 @@ app.on('browser-window-created',(_event,window)=>{
         await until(()=>panel.webContents.executeJavaScript('document.readyState').then(value=>value==='complete'));
         const health=await panel.webContents.executeJavaScript("fetch('/api/desktop/health').then(response=>{if(!response.ok)throw Error('HTTP '+response.status);return response.json();})");
         assert.equal(health.protocol,1);
+        if(settings.expectRecovery)assert.ok(messages.some(value=>value.message?.includes('registros de recuperação')),'O cenário legado precisa incluir o aviso de interrupção.');
         await until(()=>window.webContents.executeJavaScript("!document.getElementById('import').disabled"));
         await window.webContents.executeJavaScript(`document.getElementById('sample').value=${JSON.stringify(settings.sample)};document.getElementById('single').checked=true;document.getElementById('import').click()`);
         await until(async()=>{

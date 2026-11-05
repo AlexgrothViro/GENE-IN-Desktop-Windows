@@ -6,7 +6,21 @@
 
 O pacote de teste Electron reproduziu uma falha real no carregamento file:// com os fuses restritos. A preparação passou a usar um protocolo próprio limitado a três arquivos. A repetição aprovou CSS/JS/preload, estado dos botões e exportação de diagnóstico pelo IPC real. Ainda não houve instalação NSIS. Captura de imagem indisponível no compositor desta estação foi registrada sem ser confundida com falha funcional.
 
-A resposta por achado está em REVISAO_0_1_3.md. Os ensaios de painel/importação pelo Electron, compatibilidade real com 0.1.1, construção final e CI serão registrados após execução. Os registros da rodada 0.1.2 abaixo continuam como evidência histórica, com seus próprios commits e limites.
+A resposta por achado está em REVISAO_0_1_3.md. Os registros da rodada 0.1.2 abaixo continuam como evidência histórica, com seus próprios commits e limites.
+
+| Ensaio 0.1.3 executado | Resultado | Evidência |
+|---|---|---|
+| Node e Python | 15 + 26 testes aprovados; ShellCheck aprovado. | [Node](evidencias-0.1.3/node.txt), [Python/Shell](evidencias-0.1.3/python-shell.txt) |
+| Carregamento anterior file:// | Falha reproduzida ERR_FILE_NOT_FOUND no pacote com fuses restritos. Não é um aceite aprovado. | [Falha inicial](evidencias-0.1.3/electron-file-failure.txt) |
+| Preparação corrigida no Electron | CSS, JS, preload, estado dos botões e exportação de diagnóstico por IPC aprovados. A primeira repetição sem painel não conseguiu capturar a imagem no compositor; isso foi registrado separadamente. | [Janela corrigida](evidencias-0.1.3/electron-ui.txt) |
+| Electron + backend atual | Painel autenticado, FASTQ artificial importado pelos botões reais e encerramento aprovados; sem erros registrados no renderer. Captura de tela disponível nesta repetição. | [Percurso atual](evidencias-0.1.3/electron-current-backend.txt), [imagem](evidencias-0.1.3/setup.png) |
+| Electron + backend 0.1.1 | Fonte antiga reproduzida com SHA fdd67649…, aviso artificial de interrupção exibido, painel e importação aprovados apesar da rota ack ausente; shutdown liberou lock. | [Compatibilidade legada](evidencias-0.1.3/electron-legacy.txt) |
+| Ambiente e receita | Novo prefixo criado pela inclusão da receita na identidade; pip check, 167 identidades, abertura, reinício/remontagem e EOF com grace period aprovados. Prefixo anterior preservado. | [Runtime](evidencias-0.1.3/runtime.txt) |
+| Backup Windows/WSL | Exportação e hashes aprovados; TAR inspecionado contém bytes de arquivo externo apontado por symlink, como arquivo regular. | [Backup](evidencias-0.1.3/backup.txt) |
+
+Estes ensaios de runtime usaram o adaptador em `c6e226fd28915812caf6049100567bed45fad77b`; os ajustes posteriores até a candidata final são nos verificadores e na documentação. O recibo externo identifica o commit exato do instalador final. Os logs finais de construção/repetição e os checks desse commit ficam junto do recibo e no GitHub. A receita de CI agora inclui a janela empacotada com seus fuses e IPC real, sem WSL, além dos testes anteriores.
+
+O pacote de teste usa uma entrada adicional que automatiza os diálogos; o código de main/preload/UI é o mesmo do produto. Esse executor não entra no instalador entregue, com ausência conferida em verify-package.cjs. Não houve instalação NSIS nem teste humano dos seletores nativos. Importações e dados usados foram inteiramente artificiais; não constituem equivalência científica.
 
 ## Rodada anterior: 0.1.2
 

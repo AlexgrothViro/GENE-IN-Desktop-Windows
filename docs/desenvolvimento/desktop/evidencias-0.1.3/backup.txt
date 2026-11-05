@@ -1,0 +1,2 @@
+LINKED_CONTENT_VERIFIED
+BACKUP_VERIFICATION {"status":"PASS","path":"C:\\Users\\Admin\\Desktop\\Nova pasta\\tmp\\genein-desktop-work\\desktop\\generated\\backup-verification-1793904775650.tar","bytes":20480,"sha256":"66131a3aa1fa38f2425413cc52b86a95e83eb17ee3e6e5b4103c08122e2a1b9c","linked_external_content":true,"includesBanks":false}
