@@ -123,13 +123,16 @@ class WslRuntime {
       this.state.pendingSource='/home/genein/apps/'+identity;
       this.state.prepareOperation=randomUUID();await this.save();
       const setup=await fs.readFile(path.join(this.scripts,'prepare.sh'),'utf8');
-      await this.exec(['setsid','bash','-s','--',linuxPath(this.archive),identity,base.commit,this.state.prepareOperation],{root:true,input:setup});
+      await this.exec(['setsid','--wait','bash','-s','--',linuxPath(this.archive),identity,base.commit,this.state.prepareOperation],{root:true,input:setup});
+      await this.exec(['test','-f',this.state.pendingSource+'/.runtime-ready'],{onLog:()=>{}});
+      await this.exec(['test','-x','/home/genein/runtimes/'+identity+'/env/bin/python'],{onLog:()=>{}});
       const prior=this.state.source;
       if(prior&&prior!==this.state.pendingSource)this.state.previous={source:prior,bundle:this.state.bundle,sourceHash:this.state.sourceHash};
       this.state.source=this.state.pendingSource;this.state.sourceHash=identity;
       this.state.bundle='/home/genein/runtimes/'+identity;
       this.state.ready=true;this.state.phase='ready';await this.save();
-      this.log('Preparação concluída.\n');return this.status();
+      const status=await this.status();if(!status.ready)throw new Error(status.message);
+      this.log('Preparação concluída.\n');return status;
     } finally {this.busy=false;}
   }
   async backup(destination){
