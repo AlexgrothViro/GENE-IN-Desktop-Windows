@@ -2,9 +2,18 @@
 
 ## Rodada atual: revisão da 0.1.3
 
-16 testes Node e 30 Python aprovados, com ShellCheck. Incluem conexão HTTP aceita sem resposta, timeout/fechamento de stdin, recuperação com erro por estágio, ack sem permissão com health disponível, parcial anterior preservado, TAR interrompido com limpeza, ciclo de link e recuperação de .new-* sem atingir criador vivo. Três testes de documentação serão repetidos após o registro das evidências.
+16 testes Node e 30 Python aprovados, com ShellCheck e três testes de documentação. Incluem conexão HTTP aceita sem resposta, timeout/fechamento de stdin, recuperação com erro por estágio, ack sem permissão com health disponível, parcial anterior preservado, TAR interrompido com limpeza, ciclo de link e recuperação de .new-* sem atingir criador vivo.
 
-Correções por achado e limites em REVISAO_0_1_4.md. A receita agora tem versão explícita; a adoção desse identificador pode criar um prefixo novo uma vez. O prefixo anterior é preservado. Ensaios WSL/Electron, falha real de permissão, backup e construção/CI são registrados depois da execução; testes unitários não são apresentados como instalação do produto.
+Correções por achado e limites em REVISAO_0_1_4.md. A receita agora tem versão explícita; a adoção desse identificador criou um prefixo novo uma vez, preservando os anteriores. Os testes abaixo usaram o adaptador em `328e3cad5b99ee9baeba4cdc35b89aa5bfe249e3`; a revisão final acrescenta estas evidências/documentação. Recibo externo e checks do GitHub identificam o commit exato do instalador final; logs de repetição final ficam junto dele. Testes unitários não são apresentados como instalação do produto.
+
+| Ensaio 0.1.4 | Resultado | Evidência |
+|---|---|---|
+| Node/Python/Shell/documentação | 16 + 30 testes, ShellCheck e três testes de links aprovados. | [Node](evidencias-0.1.4/node.txt), [Python/Shell/docs](evidencias-0.1.4/python-shell-docs.txt) |
+| WSL e identidade da receita | Novo prefixo com versão explícita, pip check e 167 identidades conferidas; abertura, reinício/remontagem e EOF aprovados. | [Runtime](evidencias-0.1.4/runtime.txt) |
+| Falha real de permissão pelo Electron | Usuário genein sem escrita em data/import-review e sem acesso a um estágio: avisos visíveis, painel autenticado aberto, FASTQ artificial importado, shutdown e lock liberado. Permissões restauradas e artefatos preservados. | [Falha de permissão](evidencias-0.1.4/recovery-permission.txt), [imagem da preparação](evidencias-0.1.4/setup.png) |
+| Backup Windows/WSL | TAR exportado e hash conferido; conteúdo de alvo externo de symlink inspecionado como arquivo regular. | [Backup](evidencias-0.1.4/backup.txt) |
+
+O teste de timeout usa 100 ms para provocar e medir a interrupção sem esperar cinco segundos; o controle de produção é de cinco segundos. A injeção de permissão é em distribuição dedicada com usuário comum, além dos testes de erro simulados. O ensaio Electron continua usando entrada de teste e diálogos automatizados, sem instalá-lo via NSIS. Queda física, SIGKILL do backup, disco removido e todos os percursos científicos não foram aprovados nesta rodada.
 
 ## Rodada anterior: candidata 0.1.3
 
