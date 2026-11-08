@@ -6,6 +6,25 @@ on:
     paths: ['desktop/**', '.github/workflows/desktop.yml']
   workflow_dispatch:
 jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      GENEIN_BUNDLE_DIR: ${{ runner.temp }}/genein-desktop-test-bundle
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install recorded scientific dependencies in a dedicated prefix
+        run: bash bundle/install_wsl.sh
+      - name: Complete canonical and public CLI analyses with real tools
+        run: |
+          export PATH="$GENEIN_BUNDLE_DIR/env/bin:$PATH"
+          export GENEIN_ENV_DIR="$GENEIN_BUNDLE_DIR/env"
+          python desktop/scripts/verify-pipeline.py "$RUNNER_TEMP/genein-desktop-e2e"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Gene-In-Desktop-pipeline-evidence
+          path: ${{ runner.temp }}/genein-desktop-e2e
   security:
     runs-on: ubuntu-latest
     steps:
@@ -49,6 +68,7 @@ jobs:
             desktop/dist/CANDIDATO.json
             desktop/dist/ASSETS.json
             desktop/generated/build.json
+            desktop/generated/source.tar
             desktop/generated/electron-smoke-latest.json
             desktop/generated/production-setup-latest.json
             desktop/generated/production-setup-*/result.json

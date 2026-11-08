@@ -1,5 +1,7 @@
 # Construção isolada 0.1.7 — origem da fonte
 
+Atualização da entrega em 08/11/2026: após o empacotamento local, o compilador NSIS não iniciou por Realocação Inválida da DLL do Sistema. A tentativa de criar a árvore remota pelo conector GitHub foi recusada; nenhum workflow foi disparado e nenhuma branch remota foi criada nesta tarefa. O workflow preparado nesta árvore ainda não é evidência de execução. Está sendo coordenada uma construção em Linux isolado com ferramentas compatíveis, a partir de fonte congelada e identificada. Não houve merge na main nem instalação sobre o aplicativo em uso. Os resultados efetivos devem acompanhar a entrega.
+
 Esta árvore local parte de um snapshot da candidata 0.1.6 observada, referência GitHub `7b18208288a4dff07e2fc92b838bfffc418e8cd2`, mais as correções documentadas no apêndice de RESULTADOS.md. Ela não é um clone do histórico GitHub: o commit de construção identifica o histórico local deste snapshot. Não foi feito push ou alteração de branch remota.
 
 A fonte de execução foi lida do `source.tar` instalado, SHA-256 `a2c94e401a1834b7e954a6a7345dfca72755b5dfdba534fa7cf8abcc55a0d2d5`. Os arquivos desktop e metadados necessários foram obtidos pela conexão GitHub no commit de referência; o ícone instalado foi conferido contra o blob original `f811225c0054ff93dff90c95a44a5155df1e9321`. Foram restaurados no índice os modos executáveis dos arquivos da referência.
