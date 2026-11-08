@@ -1,0 +1,103 @@
+# Rodada 0.1.6 — setup empacotado e diagnóstico — 06/11/2026
+
+Consulte [CORRECOES_0.1.6.md](CORRECOES_0.1.6.md) para investigação, manifesto do ASAR e limites. O instalador original contém os assets; a falha externa não foi reproduzida após reinstalação da própria 0.1.5 na VM sem WSL. Não há causa raiz confirmada. A 0.1.6 acrescenta logs desde o início, preflight de assets e teste do executável real, sem entrada de teste no pacote. 24 testes Node e teste do win-unpacked aprovados. Evidências finais acompanham o recibo na pasta da candidata; o teste de abertura não comprova preparação integral do ambiente nem análises. Nenhuma alteração no WSL do host.
+
+# Verificações da candidata desktop 0.1.5 — 05/11/2026
+
+## Rodada atual: correções restantes do parecer da 0.1.4
+
+23 testes Node e 32 Python aprovados, com ShellCheck. Os novos testes Windows usam arquivos reais e transporte WSL simulado para verificar falha de publicação, divergência de checksum, cleanup do parcial, preservação de parcial antigo, destino alheio e parcial substituído. Também há testes de reconhecimento por estágio, recibo de movimentação com falha de fsync, .new-* com conteúdo, guarda de receita e prazo de encerramento.
+
+Correções e limites em REVISAO_0_1_5.md. A evidência antiga da 0.1.4 tinha campos declarativos em verify-recovery; esses valores não são uma medição independente da falha de reconhecimento. O verificador desta rodada tenta efetivamente escrever/acessar os diretórios e exige, no diagnóstico do Electron, a falha de movimentação correspondente ao cenário.
+
+| Prova 0.1.5 | Resultado | Evidência |
+|---|---|---|
+| Node/Windows | 23 testes aprovados, incluindo cinco casos de falha do backup com arquivos Windows reais. | [Node](evidencias-0.1.5/node.txt) |
+| Python/Shell | 32 testes aprovados e ShellCheck sem avisos. | [Python/Shell](evidencias-0.1.5/python-shell.txt) |
+| WSL | Mesmo prefixo da 0.1.4 reutilizado, pip check e 167 identidades aprovados, abertura/reinício/remontagem/EOF aprovados. | [Runtime](evidencias-0.1.5/runtime.txt) |
+| Permissão e reconhecimento pelo Electron | UID 1000, modo do diretório de revisão 0500 e estágio 0000; tentativas efetivas de escrita/acesso negadas. Diagnóstico contém o erro de rename para import-review e seu identificador exclusivo. Painel/importação e lock liberado conferidos. | [Recuperação medida](evidencias-0.1.5/recovery-measured.txt), [diagnóstico](evidencias-0.1.5/diagnostic.txt) |
+| Backup normal | Exportação Windows/WSL e checksum aprovados; conteúdo externo de link presente como arquivo regular no TAR. | [Backup](evidencias-0.1.5/backup.txt) |
+
+Essas provas usaram o código em `a56a1dc715df1dabaf9cddf43a012555a140417a`. A candidata final acrescenta estas evidências/documentação; recibo e checks identificam o commit exato, com logs finais de repetição junto do instalador. Três testes de documentação foram aprovados. O pacote de teste tem entrada e diálogos automatizados, não é NSIS instalado. Os cenários de disco cheio real, Windows limpo, suspensão e análise científica/lotes continuam sem aceite nesta rodada.
+
+## Rodada anterior: candidata 0.1.4
+
+### Revisão da 0.1.3
+
+16 testes Node e 30 Python aprovados, com ShellCheck e três testes de documentação. Incluem conexão HTTP aceita sem resposta, timeout/fechamento de stdin, recuperação com erro por estágio, ack sem permissão com health disponível, parcial anterior preservado, TAR interrompido com limpeza, ciclo de link e recuperação de .new-* sem atingir criador vivo.
+
+Correções por achado e limites em REVISAO_0_1_4.md. A receita agora tem versão explícita; a adoção desse identificador criou um prefixo novo uma vez, preservando os anteriores. Os testes abaixo usaram o adaptador em `328e3cad5b99ee9baeba4cdc35b89aa5bfe249e3`; a revisão final acrescenta estas evidências/documentação. Recibo externo e checks do GitHub identificam o commit exato do instalador final; logs de repetição final ficam junto dele. Testes unitários não são apresentados como instalação do produto.
+
+| Ensaio 0.1.4 | Resultado | Evidência |
+|---|---|---|
+| Node/Python/Shell/documentação | 16 + 30 testes, ShellCheck e três testes de links aprovados. | [Node](evidencias-0.1.4/node.txt), [Python/Shell/docs](evidencias-0.1.4/python-shell-docs.txt) |
+| WSL e identidade da receita | Novo prefixo com versão explícita, pip check e 167 identidades conferidas; abertura, reinício/remontagem e EOF aprovados. | [Runtime](evidencias-0.1.4/runtime.txt) |
+| Falha real de permissão pelo Electron | Usuário genein sem escrita em data/import-review e sem acesso a um estágio: avisos visíveis, painel autenticado aberto, FASTQ artificial importado, shutdown e lock liberado. Permissões restauradas e artefatos preservados. | [Falha de permissão](evidencias-0.1.4/recovery-permission.txt), [imagem da preparação](evidencias-0.1.4/setup.png) |
+| Backup Windows/WSL | TAR exportado e hash conferido; conteúdo de alvo externo de symlink inspecionado como arquivo regular. | [Backup](evidencias-0.1.4/backup.txt) |
+
+O teste de timeout usa 100 ms para provocar e medir a interrupção sem esperar cinco segundos; o controle de produção é de cinco segundos. A injeção de permissão é em distribuição dedicada com usuário comum, além dos testes de erro simulados. O ensaio Electron continua usando entrada de teste e diálogos automatizados, sem instalá-lo via NSIS. Queda física, SIGKILL do backup, disco removido e todos os percursos científicos não foram aprovados nesta rodada.
+
+## Rodada anterior: candidata 0.1.3
+
+### Revisão da 0.1.2
+
+15 testes Node e 26 Python aprovados, além de ShellCheck dos scripts desktop. Incluem stdin privado/EOF para ferramentas, watchdog com duas provas de ausência, compatibilidade HTTP com backend antigo, manifesto truncado, corrida de staging, fsync com falha, reconhecimento persistente de avisos, arquivamento de registros e backup real com alvo de symlink.
+
+O pacote de teste Electron reproduziu uma falha real no carregamento file:// com os fuses restritos. A preparação passou a usar um protocolo próprio limitado a três arquivos. A repetição aprovou CSS/JS/preload, estado dos botões e exportação de diagnóstico pelo IPC real. Ainda não houve instalação NSIS. Captura de imagem indisponível no compositor desta estação foi registrada sem ser confundida com falha funcional.
+
+A resposta por achado está em REVISAO_0_1_3.md. Os registros da rodada 0.1.2 abaixo continuam como evidência histórica, com seus próprios commits e limites.
+
+| Ensaio 0.1.3 executado | Resultado | Evidência |
+|---|---|---|
+| Node e Python | 15 + 26 testes aprovados; ShellCheck aprovado. | [Node](evidencias-0.1.3/node.txt), [Python/Shell](evidencias-0.1.3/python-shell.txt) |
+| Carregamento anterior file:// | Falha reproduzida ERR_FILE_NOT_FOUND no pacote com fuses restritos. Não é um aceite aprovado. | [Falha inicial](evidencias-0.1.3/electron-file-failure.txt) |
+| Preparação corrigida no Electron | CSS, JS, preload, estado dos botões e exportação de diagnóstico por IPC aprovados. A primeira repetição sem painel não conseguiu capturar a imagem no compositor; isso foi registrado separadamente. | [Janela corrigida](evidencias-0.1.3/electron-ui.txt) |
+| Electron + backend atual | Painel autenticado, FASTQ artificial importado pelos botões reais e encerramento aprovados; sem erros registrados no renderer. Captura de tela disponível nesta repetição. | [Percurso atual](evidencias-0.1.3/electron-current-backend.txt), [imagem](evidencias-0.1.3/setup.png) |
+| Electron + backend 0.1.1 | Fonte antiga reproduzida com SHA fdd67649…, aviso artificial de interrupção exibido, painel e importação aprovados apesar da rota ack ausente; shutdown liberou lock. | [Compatibilidade legada](evidencias-0.1.3/electron-legacy.txt) |
+| Ambiente e receita | Novo prefixo criado pela inclusão da receita na identidade; pip check, 167 identidades, abertura, reinício/remontagem e EOF com grace period aprovados. Prefixo anterior preservado. | [Runtime](evidencias-0.1.3/runtime.txt) |
+| Backup Windows/WSL | Exportação e hashes aprovados; TAR inspecionado contém bytes de arquivo externo apontado por symlink, como arquivo regular. | [Backup](evidencias-0.1.3/backup.txt) |
+
+Estes ensaios de runtime usaram o adaptador em `c6e226fd28915812caf6049100567bed45fad77b`; os ajustes posteriores até a candidata final são nos verificadores e na documentação. O recibo externo identifica o commit exato do instalador final. Os logs finais de construção/repetição e os checks desse commit ficam junto do recibo e no GitHub. A receita de CI agora inclui a janela empacotada com seus fuses e IPC real, sem WSL, além dos testes anteriores.
+
+O pacote de teste usa uma entrada adicional que automatiza os diálogos; o código de main/preload/UI é o mesmo do produto. Esse executor não entra no instalador entregue, com ausência conferida em verify-package.cjs. Não houve instalação NSIS nem teste humano dos seletores nativos. Importações e dados usados foram inteiramente artificiais; não constituem equivalência científica.
+
+## Rodada anterior: 0.1.2
+
+Estado: candidata de engenharia, com correções após a revisão independente da 0.1.1 (`4954fb4`). Não representa aceite do produto completo ou equivalência científica.
+
+## Executado e registrado
+
+| Verificação | Resultado e alcance | Evidência |
+|---|---|---|
+| Node | 13 testes aprovados: políticas, descoberta WSL, identidade de dependências, estado, autenticação e empacotamento TAR. | [node.txt](evidencias-0.1.2/node.txt) |
+| Python | 17 testes aprovados, incluindo sessão HTTP, recuperação de importação após SIGKILL, manifesto já concluído, reconhecimento de avisos, canal stdin e cancelamento de grupo com neto sem atingir grupo alheio. | [python-shell-docs.txt](evidencias-0.1.2/python-shell-docs.txt) |
+| Shell e documentação | ShellCheck dos scripts desktop sem avisos; três testes de links de documentação aprovados. | [python-shell-docs.txt](evidencias-0.1.2/python-shell-docs.txt) |
+| Distribuição WSL realmente nova | Ubuntu Base 24.04.5, imagem com checksum fixado e marcador inserido antes da importação real. Preparação completa, 167 identidades Conda conferidas, pip check aprovado, `/home/genein` pertencente a genein e backend autenticado com HOME correto. | [fresh-distro.txt](evidencias-0.1.2/fresh-distro.txt) |
+| Reinício da distribuição | Após fechamento normal do backend, somente a distribuição de teste foi terminada e aberta novamente. Remontagem e health aprovados; encerramento por EOF de stdin retornou código zero. | [fresh-distro.txt](evidencias-0.1.2/fresh-distro.txt) |
+| Importação artificial | 544.320.000 bytes FASTQ, compressão nível 6, integridade conferida e nenhum staging restante. Não é um ensaio de dezenas de GB ou dados científicos. | [volume.txt](evidencias-0.1.2/volume.txt) |
+| Inventário Linux | Pacotes de sistema efetivamente instalados na distribuição nova. O inventário não equivale a um lock reproduzível de apt nem a uma SBOM completa. | [system-packages.tsv](evidencias-0.1.2/system-packages.tsv) |
+
+O primeiro ensaio em uma outra distribuição nova encontrou falha fatal do Python ao encerrar com uma thread bloqueada no leitor bufferizado de stdin. Seu [log foi preservado](evidencias-0.1.2/primeiro-ensaio-falhou.txt); os rótulos PASS emitidos por aquela primeira versão do verificador não constituem aceite. O leitor passou a usar `os.read`, o verificador passou a exigir código de saída zero e todo o percurso foi repetido em outra distribuição nova. O log `fresh-distro.txt` é a repetição aprovada.
+
+Os ensaios completos de distribuição nova foram feitos no código `57212c8965fa7476ccae48055f272f1ad457f8b0`. Os testes de grupo com neto e o detalhe do aviso de recuperação foram acrescentados depois; os logs unitários já incluem essas alterações. O recibo externo `CANDIDATO.json` identifica o commit exato do instalador entregue, seus bytes e SHA-256. Construções finais executam conferência de todos os arquivos de código distribuídos, fonte, recursos externos e fuses do Electron; a identidade científica permanece em `desktop/BASE.json`.
+
+## Como repetir
+
+- `npm --prefix desktop test`
+- Em Linux: `python3 -W error::ResourceWarning -m unittest discover -s desktop/tests -p 'test_*.py' -v`
+- Em Linux: `shellcheck --severity=warning desktop/linux/*.sh`
+- Em Linux: `python3 -m pytest scripts/tests/test_repository_links.py -q`
+- Em Linux: `python3 desktop/scripts/verify-volume.py` (dados artificiais; veja opções no script).
+- Em Windows com WSL2: `npm --prefix desktop run prepare:source` e `node desktop/scripts/verify-fresh.cjs`. **Esse ensaio cria e preserva uma distribuição dedicada de teste e consome espaço/rede.** `--reuse` usa o perfil gravado em `desktop/generated/fresh-state.json`, confere reutilização das dependências e repete abertura/reinício/EOF.
+- `npm --prefix desktop run dist` exige árvore Git limpa e gera recibo junto do instalador.
+
+## Limites e aceites pendentes
+
+Este computador já possuía WSL2. Uma distribuição nova não comprova habilitação do WSL num Windows limpo. Permanecem pendentes instalação NSIS e uso visual do aplicativo instalado, UAC/reinicialização do Windows/retomada, UAC negado e ambientes institucionais. Windows 11 x64 é a decisão técnica de suporte desta candidata; Windows 10 e ARM não foram validados.
+
+Os testes automatizados de grupos e SIGKILL não comprovam todas as combinações de queda de Electron, backend, wsl.exe, suspensão física ou reinício da máquina. Também não foram aprovados disco cheio, OneDrive, unidade removível, proxy/VPN ou importação de dezenas de GB. O ensaio com 544 MB usa dados repetitivos e compressíveis.
+
+Backup exportável existe, com bancos opcionais; restauração, rollback de schemas e remoção segura da distribuição não estão implementados como percursos completos. Catálogo/gestão unificada de bancos, assinatura, SBOM completa e rastreabilidade desktop em todas as saídas continuam necessários para o produto completo.
+
+Não foram executadas análises biológicas nem aprovados todos os percursos de análise/lote/filogenia/bancos/exportação ou a equivalência científica. Fonte científica em `src/`, `scripts/`, `config/` e locks continua preservada em relação à base; adaptadores e testes novos ficam em `desktop/`.
+

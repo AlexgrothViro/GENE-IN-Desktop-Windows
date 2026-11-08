@@ -1,0 +1,31 @@
+test_committed_import_is_preserved_during_recovery (test_revision.RevisionTests.test_committed_import_is_preserved_during_recovery) ... ok
+1
+R1: 40/40 bytes
+Importação concluída e verificada.
+test_import_is_verified_and_never_overwrites (test_revision.RevisionTests.test_import_is_verified_and_never_overwrites) ... ok
+test_network_gap_does_not_cancel_a_living_owner (test_revision.RevisionTests.test_network_gap_does_not_cancel_a_living_owner) ... ok
+test_non_ascii_secret_is_rejected (test_revision.RevisionTests.test_non_ascii_secret_is_rejected) ... ok
+test_paired_import_rejects_same_file (test_revision.RevisionTests.test_paired_import_rejects_same_file) ... ok
+test_partial_pair_is_recovered_without_touching_other_samples (test_revision.RevisionTests.test_partial_pair_is_recovered_without_touching_other_samples) ... ok
+test_persistent_results_alias_and_symlink_boundary (test_revision.RevisionTests.test_persistent_results_alias_and_symlink_boundary) ... ok
+test_recovery_notice_is_acknowledged_and_unchanged_records_are_not_rewritten (test_revision.RevisionTests.test_recovery_notice_is_acknowledged_and_unchanged_records_are_not_rewritten) ... ok
+test_recovery_targets_only_the_registered_process_group (test_revision.RevisionTests.test_recovery_targets_only_the_registered_process_group) ... ok
+test_recovery_terminates_grandchildren_and_preserves_an_unrelated_group (test_revision.RevisionTests.test_recovery_terminates_grandchildren_and_preserves_an_unrelated_group) ... ok
+test_sigkill_import_staging_is_reaped (test_revision.RevisionTests.test_sigkill_import_staging_is_reaped) ... ok
+test_stdin_liveness_does_not_require_powershell (test_revision.RevisionTests.test_stdin_liveness_does_not_require_powershell) ... ok
+test_artifact_stream_preserves_content_and_unicode_filename (test_security.SecurityTests.test_artifact_stream_preserves_content_and_unicode_filename) ... ok
+test_challenge_proves_the_server_without_receiving_the_secret (test_security.SecurityTests.test_challenge_proves_the_server_without_receiving_the_secret) ... ok
+test_foreign_origin_and_host_are_forbidden (test_security.SecurityTests.test_foreign_origin_and_host_are_forbidden) ... HTTP 127.0.0.1 "GET /api/desktop/health HTTP/1.1" 403 -
+HTTP 127.0.0.1 "GET /api/desktop/health HTTP/1.1" 403 -
+HTTP 127.0.0.1 "GET /api/desktop/health HTTP/1.1" 403 -
+ok
+test_no_secret_is_forbidden (test_security.SecurityTests.test_no_secret_is_forbidden) ... HTTP 127.0.0.1 "GET /api/desktop/health HTTP/1.1" 403 -
+ok
+test_valid_session (test_security.SecurityTests.test_valid_session) ... ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 3.092s
+
+OK
+...                                                                      [100%]
+3 passed in 0.20s

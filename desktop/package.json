@@ -1,0 +1,28 @@
+{
+  "name": "gene-in-desktop",
+  "version": "0.1.6",
+  "productName": "Gene-In Desktop",
+  "description": "Gene-In Desktop para Windows com WSL2",
+  "author": "Alexsander Groth",
+  "license": "SEE LICENSE IN ../LICENSE",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/*.test.cjs",
+    "prepare:source": "node scripts/package-source.cjs",
+    "dist": "npm run prepare:source && electron-builder --win nsis --x64 && node scripts/verify-package.cjs && node scripts/receipt.cjs",
+    "pack": "npm run prepare:source && electron-builder --win --dir --x64"
+  },
+  "devDependencies": { "electron": "45.2.3", "electron-builder": "26.18.0" },
+  "build": {
+    "appId": "org.genein.desktop",
+    "productName": "Gene-In Desktop",
+    "directories": { "output": "dist" },
+    "files": ["*.cjs", "ui/**/*", "linux/**/*", "windows/**/*", "BASE.json", "rootfs.json", "environment-recipe.json"],
+    "extraResources": [{ "from": "generated/source.tar", "to": "source.tar" }, { "from": "generated/build.json", "to": "build.json" }, { "from": "windows", "to": "windows" }, { "from": "../genein.ico", "to": "genein.ico" }],
+    "win": { "icon": "../genein.ico", "target": "nsis", "signExecutable": false },
+    "electronFuses": { "runAsNode": false, "enableNodeOptionsEnvironmentVariable": false, "enableNodeCliInspectArguments": false, "enableEmbeddedAsarIntegrityValidation": true, "onlyLoadAppFromAsar": true, "grantFileProtocolExtraPrivileges": false },
+    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "deleteAppDataOnUninstall": false, "createDesktopShortcut": true, "license": "../LICENSE" },
+    "artifactName": "Gene-In-Desktop-${version}-Windows-${arch}.${ext}"
+  }
+}

@@ -1,0 +1,35 @@
+
+> gene-in-desktop@0.1.5 test
+> node --test tests/*.test.cjs
+
+✔ Windows backup failure removes its own partial and clears busy (9.9993ms)
+✔ Windows backup checksum mismatch removes its own newly published output (8.2038ms)
+✔ Windows backup preserves an older partial (3.4748ms)
+✔ Windows backup does not erase a destination created by someone else (5.5121ms)
+✔ Windows backup cleanup preserves a replaced partial with a different identity (5.5491ms)
+✔ backend addresses reject remote hosts, credentials and injected paths (0.6033ms)
+✔ session secret is unique and never part of the URL (0.315ms)
+✔ origin match does not accept prefix lookalikes (0.1152ms)
+✔ native paths preserve spaces and accents without shell interpolation (0.2691ms)
+✔ WSL without distributions is a prepared Windows feature, not an error (1.4152ms)
+✔ WSL list failure allows guarded import rather than assuming an exit code (0.2509ms)
+✔ dependency identity is independent of documentation and changes with a lock (2.2317ms)
+✔ recipe source guard detects unacknowledged edits while keeping identity versioned (0.3304ms)
+✔ UTF16 Portuguese diagnostics and UTF8 accents are decoded (0.1406ms)
+✔ installed Windows bootstrap resolves to an external resource (0.1353ms)
+✔ developer and installed runtime locator preserve a legacy identity (0.2169ms)
+✔ corrupt runtime state recovers its existing owner from backup (10.8284ms)
+✔ a fake backend is rejected before receiving any credential (0.8303ms)
+✔ tar metadata is deterministic and ends on a block boundary (0.5667ms)
+✔ legacy acknowledgement is optional and other failures become a visible warning (48.186ms)
+✔ an accepting but stalled backend cannot hold opening cleanup or acknowledgement (210.3529ms)
+✔ failed opening always closes its pipe even if the shutdown endpoint fails (0.4849ms)
+✔ stopping a child has a finite deadline and releases listeners without force-killing (138.0827ms)
+ℹ tests 23
+ℹ suites 0
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 474.6464

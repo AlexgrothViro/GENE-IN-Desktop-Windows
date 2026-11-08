@@ -1,0 +1,49 @@
+# Gene-In Desktop — Windows e WSL2
+
+Aplicação desktop em desenvolvimento 0.1.5 sobre Gene-In 2.0.2, base d3aab5742683a80a74c31f4f3d7786b400ec945b. Interface Electron 45.2.3 e motor original Linux. REA/Bancada/Geneious e Builder separado não integram este produto.
+
+Alvo técnico desta candidata: Windows 11 x64, build 22000 ou posterior. Windows 10 e ARM não foram validados e ficam fora da promessa de suporte atual. Essa restrição é uma decisão técnica registrada, não uma afirmação de incompatibilidade universal do WSL com Windows 10.
+
+## Uso
+
+1. Execute o instalador Windows e escolha a pasta.
+2. Abra Gene-In Desktop. Se necessário, clique em **Preparar o Windows**, aceite a solicitação do Windows e reinicie quando solicitado.
+3. Clique em **Preparar Gene-In**. O programa baixa Ubuntu Base com checksum fixado, cria sua própria distribuição WSL2 e instala as versões científicas registradas na base. Esta etapa requer internet e espaço para o ambiente, dados e temporários.
+4. Clique em **Abrir Gene-In**. O painel abre dentro do programa, com suas opções existentes de análise, bancos, lotes, montagem, comparação e filogenia condicionada aos requisitos.
+5. Use **Gene-In → Ambiente e importação** para importar FASTQ grandes por seleção de arquivos, construir Evidence Graph de uma execução já promovida ou abrir a pasta de dados.
+
+Bancos não acompanham o instalador. Prepare ou importe as referências pelos percursos existentes do painel. Falha de requisito continua sendo falha, nunca resultado negativo.
+
+## Dados e processos
+
+A distribuição tem nome GeneIn-Desktop seguido de identificador aleatório, com marcador de propriedade. Não altera a distribuição padrão, .wslconfig ou ambientes existentes. Não usa encerramento global do WSL.
+
+Código: /home/genein/apps/<hash-do-pacote>. Dependências: /home/genein/runtimes/<hash-dos-locks-base-e-versão-da-receita>. Dados: /home/genein/work. A identidade usa a versão explícita de environment-recipe.json; editar mensagens, usuário ou montagem não exige reinstalação. Alterar dependências ou sua receita exige incrementar essa versão. A adoção deste formato na 0.1.4 cria um novo prefixo uma vez, preservando os anteriores. Os diretórios de dados são montados dentro de cada versão para preservar contratos de caminhos do núcleo. Configuração de usuário e temporários também ficam em work.
+
+O fechamento normal recusa abandonar trabalhos ativos: a janela pode continuar aberta ou ser ocultada, com acesso pela bandeja. A sessão nova mantém um canal de vida privado, não herdado pelos trabalhos; seu fechamento só causa cancelamento após pelo menos 30 segundos sem heartbeat. Perda de heartbeat sozinha não é presumida como morte. O modo legado conserva a confirmação por processo Windows. Isso não equivale a retomada de montagem interrompida.
+
+O histórico adicional registra interrupções em work/desktop. Queda abrupta do próprio backend/WSL e recuperação de processos órfãos ainda exigem ensaio específico; não há promessa de checkpoint universal.
+
+Importações com armazenamento ambíguo são preservadas para revisão. Ao reconhecer o aviso, seus temporários são movidos para data/import-review, acessível por Abrir pasta de dados e resultados; saídas já publicadas não são apagadas. Reconhecer o aviso não confirma integridade nem conclui uma importação interrompida.
+
+O reconhecimento trata cada diretório separadamente e inclui .new-* com conteúdo desconhecido. Se um diretório falhar, os demais continuam e cada movimentação/aviso é registrado. O encerramento do painel tem prazo de 60 segundos para confirmação; ao vencer, o aplicativo avisa e não presume que o ambiente está livre para reparo.
+
+Se faltar permissão ou espaço para recuperar/mover temporários, o painel abre com aviso e os arquivos afetados são preservados. O diagnóstico informa o caminho; corrija a causa antes de reutilizar aquela amostra. Pedidos de reconhecimento/encerramento têm limite de cinco segundos; reconhecer um aviso sem resposta não bloqueia a abertura.
+
+## Atualização, reparo e remoção
+
+Instalar uma nova versão do aplicativo preserva seus dados de usuário e a distribuição. A preparação confere o novo pacote antes de adotar a versão e mantém a versão anterior disponível se falhar ou se a rede estiver indisponível. **Rollback automático de schemas ainda não está implementado**. Uma futura mudança de schema exige backup verificado; atualizações comuns do aplicativo sem migração não exigem copiar todos os bancos.
+
+Para repetir a preparação, clique em Encerrar painel e em Preparar / reparar Gene-In. A janela oferece cancelamento da preparação e exportação do diagnóstico. Exportar backup permite escolher projetos/resultados/configuração/logs ou incluir bancos também. Referências próprias sem outra cópia devem ser incluídas. O destino é validado antes de encerrar o painel. Arquivos referenciados por links são copiados para o TAR; links quebrados ou inacessíveis impedem a exportação. A desinstalação Windows remove o aplicativo, preservando ambiente/dados; não executa unregister da distribuição.
+
+## Desenvolvimento e pacote
+
+Em desktop/: npm ci, npm test, npm run dist. O instalador NSIS é gerado em desktop/dist/. npm start usa o arquivo preparado por npm run prepare:source.
+
+O arquivo fonte do motor inclui apenas diretórios e arquivos explicitamente enumerados. Não inclui .git, amostras, resultados ou ambientes. Licença original e avisos de terceiros permanecem na árvore. O pacote baixa as ferramentas de suas fontes configuradas; não inclui bancos biológicos.
+
+## Alcance da candidata
+
+Esta é uma candidata de engenharia 0.1.5. A existência do instalador não comprova instalação em Windows sem WSL, compatibilidade universal, todos os percursos científicos, equivalência biológica, recuperação de falhas de sistema ou verificação completa de segurança. Consulte [os resultados](../desenvolvimento/desktop/RESULTADOS.md). Qualificação científica e testes de instalação são dimensões distintas; os limites originais do Gene-In continuam vigentes.
+
+Pendências: instalação em Windows realmente limpo/reboot, política completa de rollback e backup e ensaio integral de cada percurso acessório. A rota desktop de arquivos estáticos/resultados transmite em blocos; endpoints JSON de relatórios ainda precisam de ensaio de volume. Downloads Ubuntu retomam quando o servidor aceita Range, e a integridade é verificada antes da importação.

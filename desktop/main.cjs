@@ -1,0 +1,240 @@
+'use strict';
+const {app,BrowserWindow,ipcMain,dialog,Menu,shell,Tray,powerMonitor,protocol} = require('electron');
+const path=require('node:path');
+const fs=require('node:fs/promises');
+const {createMainLog}=require('./main-log.cjs');
+const mainLog=createMainLog(path.join(process.env.LOCALAPPDATA||app.getPath('userData'),'Gene-In Desktop','logs'));
+mainLog.write('startup',{version:app.getVersion(),packaged:app.isPackaged,execPath:process.execPath,resourcesPath:process.resourcesPath,dirname:__dirname,electron:process.versions.electron,node:process.versions.node,noAsar:Boolean(process.noAsar),responseType:typeof Response});
+process.on('uncaughtExceptionMonitor',error=>mainLog.write('uncaught-exception',{error:error.stack||String(error)}));
+process.on('unhandledRejection',error=>mainLog.write('unhandled-rejection',{error:error?.stack||String(error)}));
+const {WslRuntime,run}=require('./wsl.cjs');
+const {sameOrigin,linuxPath}=require('./policy.cjs');
+const {userDataDir,runtimeDir,windowsScript}=require('./locations.cjs');
+const sessionApi=require('./session-api.cjs');
+let main,setup,runtime,backend,quitting=false,logBuffer='';
+let heartbeat,tray,opening;
+const setupUrl='genein-ui://setup/setup.html';
+protocol.registerSchemesAsPrivileged([{scheme:'genein-ui',privileges:{standard:true,secure:true}}]);
+app.setName('Gene-In Desktop');
+app.setPath('userData',userDataDir());
+const appIcon=()=>app.isPackaged?path.join(process.resourcesPath,'genein.ico'):path.join(__dirname,'../genein.ico');
+function log(text) {
+  mainLog.write('diagnostic',{message:String(text)});
+  logBuffer=(logBuffer+text).slice(-120000);
+  if(setup&&!setup.isDestroyed())setup.webContents.send('setup-log',text);
+}
+function secureWindow(options={}) {
+  const win=new BrowserWindow({width:1280,height:900,minWidth:880,minHeight:650,title:'Gene-In Desktop',
+    icon:appIcon(),...options,
+    webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,...options.webPreferences}});
+  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  win.webContents.session.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));
+  win.webContents.on('will-attach-webview',event=>event.preventDefault());
+  win.webContents.on('did-fail-load',(_event,errorCode,errorDescription,url,isMainFrame)=>mainLog.write('did-fail-load',{errorCode,errorDescription,url,isMainFrame}));
+  win.webContents.on('did-finish-load',()=>mainLog.write('did-finish-load',{url:win.webContents.getURL()}));
+  win.webContents.on('preload-error',(_event,file,error)=>mainLog.write('preload-error',{file,error:error.stack||String(error)}));
+  return win;
+}
+function checkSender(event) {
+  if(!setup||event.sender!==setup.webContents||event.senderFrame!==setup.webContents.mainFrame||event.senderFrame.url!==setupUrl)throw new Error('Solicitação de janela não autorizada.');
+}
+async function showSetup() {
+  if(setup&&!setup.isDestroyed()){setup.show();setup.focus();return;}
+  setup=secureWindow({width:960,height:780,webPreferences:{preload:path.join(__dirname,'preload.cjs')}});
+  setup.webContents.on('will-navigate',event=>event.preventDefault());
+  setup.on('closed',()=>{setup=null;});
+  await setup.loadURL(setupUrl);
+  mainLog.write('setup-loaded',{url:setupUrl});
+}
+async function api(route,body) {
+  if(!backend)throw new Error('Abra o Gene-In primeiro.');
+  return sessionApi.request(backend,route,body);
+}
+async function openPanel() {
+  if(main&&!main.isDestroyed()){main.show();return;}
+  await ensureBackend();
+  if(!backend)throw new Error('O ambiente encerrou durante a abertura. Tente abrir novamente.');
+  main=secureWindow({webPreferences:{partition:'genein-desktop'}});
+  const origin=new URL(backend.url).origin;
+  const session=main.webContents.session;
+  session.webRequest.onBeforeSendHeaders((details,callback)=>{
+    if(!sameOrigin(details.url,origin))return callback({cancel:true});
+    callback({requestHeaders:{...details.requestHeaders,'X-GeneIn-Session':backend.token}});
+  });
+  main.webContents.on('will-navigate',(event,url)=>{if(!sameOrigin(url,origin))event.preventDefault();});
+  session.removeAllListeners('will-download');
+  session.on('will-download',(_event,item)=>{
+    item.setSaveDialogOptions({title:'Salvar resultado Gene-In',defaultPath:path.join(app.getPath('downloads'),path.basename(item.getFilename()))});
+  });
+  main.on('close',event=>{if(!quitting){event.preventDefault();requestQuit();}});
+  await main.loadURL(backend.url);
+}
+async function ensureBackend(){
+  if(backend)return;
+  if(opening)return opening;
+  opening=(async()=>{
+  const started=await runtime.launch();backend=started;
+  started.child.once('close',()=>{
+    if(backend!==started)return;
+    clearInterval(heartbeat);
+    backend=null;
+    if(!quitting){log('O ambiente de processamento encerrou. Os arquivos foram preservados.\n');if(main&&!main.isDestroyed())main.destroy();main=null;showSetup();}
+  });
+  try{
+    const health=await api('api/desktop/health');
+    if(health.interrupted?.length){
+      const warnings=health.interrupted.filter(record=>record.warning).map(record=>record.warning).join('\n');
+      await dialog.showMessageBox({type:'warning',message:`Foram identificados ${health.interrupted.length} registros de recuperação.`,detail:'Os dados parciais foram preservados. Quando possível, importações ambíguas serão movidas para data/import-review para revisão manual. Se isso falhar, permanecerão no local original e haverá um aviso no diagnóstico. Inicie uma execução nova para repetir processamento interrompido.'+(warnings?'\n'+warnings:'')});
+      await sessionApi.acknowledge(started,log);
+    }
+    if(backend!==started||started.child.exitCode!==null)throw new Error('O ambiente encerrou durante a abertura.');
+    clearInterval(heartbeat);
+    heartbeat=setInterval(()=>api('api/desktop/health').catch(error=>log(error.message+'\n')),10000);
+  }catch(error){
+    await sessionApi.closeFailedSession(started,log);if(backend===started)backend=null;
+    throw error;
+  }
+  })();
+  try{await opening;}finally{opening=null;}
+}
+async function requestQuit() {
+  if(quitting)return;
+  if(runtime?.busy){const choice=await dialog.showMessageBox({message:'Há uma preparação ou backup em andamento.',buttons:['Aguardar','Solicitar cancelamento da preparação'],cancelId:0});if(choice.response===1)await runtime.cancelPrepare();return;}
+  try {
+    if(backend){
+      const health=await api('api/desktop/health');
+      if(health.active.length){
+        const {response}=await dialog.showMessageBox({type:'question',message:'Há trabalhos em andamento.',detail:'Você pode continuar usando o Gene-In ou ocultar a janela e manter o processamento. Para encerrar, cancele os trabalhos no painel e aguarde.',buttons:['Continuar no Gene-In','Ocultar e continuar processando'],cancelId:0});
+        if(response===1){main?.hide();setup?.hide();}return;
+      }
+      await api('api/desktop/shutdown',{});
+    }
+    quitting=true;app.quit();
+  } catch(error) {await dialog.showMessageBox({type:'error',message:'Não foi possível confirmar o encerramento.',detail:error.message+'\nOs processos não serão encerrados à força.'});}
+}
+async function stopBackend(){
+  if(!backend)return;
+  await sessionApi.stop(backend);
+}
+if(!app.requestSingleInstanceLock())app.quit();
+else {
+  app.on('second-instance',()=>{if(main&&!main.isDestroyed()){main.show();main.focus();}else showSetup();});
+  app.on('before-quit',event=>{if(!quitting){event.preventDefault();requestQuit();}});
+  app.on('window-all-closed',()=>{if(!backend&&!runtime?.busy){quitting=true;app.quit();}});
+  app.whenReady().then(async()=>{
+    const uiTypes={'/setup.html':'text/html; charset=utf-8','/setup.css':'text/css; charset=utf-8','/setup.js':'text/javascript; charset=utf-8'};
+    // getAppPath points into resources/app.asar in production, and to desktop in development.
+    const uiRoot=path.join(app.getAppPath(),'ui');
+    for(const name of Object.keys(uiTypes)){
+      const file=path.join(uiRoot,name.slice(1));
+      try{
+        const stat=await fs.stat(file);
+        if(!stat.isFile()||!stat.size)throw new Error('Asset vazio ou inválido.');
+        mainLog.write('ui-asset',{file,bytes:stat.size});
+      }catch(error){
+        mainLog.write('ui-asset-failed',{file,error:error.stack||String(error)});
+        throw new Error('Não foi possível ler um arquivo da tela de preparação: '+file,{cause:error});
+      }
+    }
+    protocol.handle('genein-ui',async request=>{
+      const url=new URL(request.url),type=uiTypes[url.pathname];
+      if(request.method!=='GET'||url.hostname!=='setup'||!type)return new Response('Não encontrado',{status:404});
+      const file=path.join(uiRoot,url.pathname.slice(1));
+      try{
+        mainLog.write('protocol-request',{url:request.url,file});
+        const body=await fs.readFile(file);
+        const response=new Response(body,{headers:{'Content-Type':type,'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"}});
+        mainLog.write('protocol-response',{url:request.url,file,bytes:body.length});
+        return response;
+      }catch(error){mainLog.write('protocol-failed',{url:request.url,file,error:error.stack||String(error)});throw error;}
+    });
+    const archive=app.isPackaged?path.join(process.resourcesPath,'source.tar'):path.join(__dirname,'generated/source.tar');
+    runtime=new WslRuntime(runtimeDir(),archive,path.join(__dirname,'linux'),log);
+    await runtime.load();
+    if(process.argv.includes('--resume-setup')&&runtime.state.phase==='windows-prepared'){
+      runtime.state.phase='windows-resumed';await runtime.save();
+      log('Preparação do Windows retomada após o logon. Continue em Preparar Gene-In.\n');
+    }
+    log('Dados do ambiente: '+runtime.dir+'\n');
+    tray=new Tray(appIcon());tray.setToolTip('Gene-In Desktop');
+    tray.setContextMenu(Menu.buildFromTemplate([{label:'Mostrar Gene-In',click:()=>openPanel().catch(e=>dialog.showErrorBox('Gene-In',e.message))},{label:'Ambiente e importação',click:showSetup},{label:'Encerrar',click:requestQuit}]));
+    tray.on('double-click',()=>{if(main&&!main.isDestroyed())main.show();else showSetup();});
+    powerMonitor.on('resume',()=>{if(backend)api('api/desktop/health',{}).catch(e=>log(e.message+'\n'));});
+    for(const [channel,handler] of Object.entries({
+      status:async()=>({...await runtime.status(),log:logBuffer,version:app.getVersion()}),
+      prepare:async()=>{
+        if(backend)throw new Error('Feche o painel antes de reparar o ambiente.');
+        const status=await runtime.prepare();
+        await run('reg.exe',['delete','HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce','/v','GeneInDesktopResume','/f'],{allowedCodes:[0,1]}).catch(error=>log('Retomada Windows: '+error.message+'\n'));
+        return status;
+      },
+      'cancel-prepare':async()=>runtime.cancelPrepare(),
+      'stop-panel':async()=>{await stopBackend();return {message:'Painel encerrado. Os dados foram preservados.'};},
+      backup:async()=>{
+        const pick=await dialog.showSaveDialog(setup,{title:'Exportar backup dos dados',defaultPath:'Gene-In-backup-'+new Date().toISOString().slice(0,10)+'.tar',filters:[{name:'Backup TAR',extensions:['tar']}]});
+        if(pick.canceled)return {cancelled:true};
+        const choice=await dialog.showMessageBox(setup,{type:'question',message:'O que incluir no backup?',detail:'Projetos e resultados incluem data, results, config e logs. Se os bancos tiverem referências próprias sem outra cópia, inclua-os também.',buttons:['Projetos e resultados','Incluir bancos também','Cancelar'],cancelId:2});
+        if(choice.response===2)return {cancelled:true};
+        const includeBanks=choice.response===1;
+        await runtime.validateBackupDestination(pick.filePath,includeBanks);
+        await stopBackend();return runtime.backup(pick.filePath,includeBanks);
+      },
+      open:async()=>{await openPanel();return {ok:true};},
+      'install-wsl':async()=>{
+        // Elevate only the official Windows WSL feature installation.
+        const output=await run('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',windowsScript(process.resourcesPath,__dirname,app.isPackaged),...(app.isPackaged?['-ResumeExe',process.execPath]:[])],{onLog:log});
+        runtime.state.phase='windows-prepared';await runtime.save();
+        return {message:output||'Preparação solicitada. Reinicie o Windows e abra o Gene-In para continuar.'};
+      },
+      import:async(_event,sample,single=false)=>{
+        if(typeof sample!=='string'||!/^[-A-Za-z0-9_]{1,80}$/.test(sample))throw new Error('Use um identificador com letras, números, _ ou hífen.');
+        await ensureBackend();
+        const pick=async(title)=>dialog.showOpenDialog(setup,{title,properties:['openFile'],filters:[{name:'FASTQ',extensions:['fastq','fq','gz']}]});
+        const r1=await pick('Selecione o FASTQ R1');if(r1.canceled)return {cancelled:true};
+        const r2=single?null:await pick('Selecione o FASTQ R2');if(r2?.canceled)return {cancelled:true};
+        const files=[await fs.realpath(r1.filePaths[0])];if(r2)files.push(await fs.realpath(r2.filePaths[0]));
+        if(files.length===2&&files[0].toLowerCase()===files[1].toLowerCase())throw new Error('R1 e R2 precisam ser arquivos diferentes.');
+        if(files.some(file=>! /\.(fastq|fq)(\.gz)?$/i.test(file)))throw new Error('Selecione arquivos .fastq, .fq, .fastq.gz ou .fq.gz.');
+        for(const file of files){
+          try{const input=await fs.open(file,'r');try{await input.read(Buffer.alloc(1),0,1,0);}finally{await input.close();}}
+          catch{throw new Error('Não foi possível ler o arquivo no Windows. Se estiver na nuvem, marque-o como disponível neste dispositivo.');}
+          await runtime.ensureDrive(file);
+        }
+        const total=(await Promise.all(files.map(file=>fs.stat(file)))).reduce((sum,item)=>sum+item.size,0);
+        const volume=await fs.statfs(runtime.state.installLocation||runtime.dir);const hostFree=volume.bavail*volume.bsize;
+        if(hostFree<total*2.1+2*1024**3)throw new Error('Espaço insuficiente no disco Windows que armazena o ambiente.');
+        return api('api/desktop/import',{sample,r1:linuxPath(files[0]),r2:r2?linuxPath(files[1]):null,single:Boolean(single),host_free_bytes:hostFree});
+      },
+      graph:async()=>{
+        if(!backend)await openPanel();
+        const root='\\\\wsl.localhost\\'+runtime.state.distro+'\\home\\genein\\work\\results';
+        const picked=await dialog.showOpenDialog(setup,{title:'Selecione uma execução Evidence concluída',defaultPath:root,properties:['openDirectory']});
+        if(picked.canceled)return {cancelled:true};
+        const prefix='\\\\wsl.localhost\\'+runtime.state.distro+'\\';
+        const selected=picked.filePaths[0];
+        if(!selected.toLowerCase().startsWith(prefix.toLowerCase()))throw new Error('Selecione uma execução no ambiente Gene-In.');
+        return api('api/desktop/graph',{run_dir:'/'+selected.slice(prefix.length).replaceAll('\\','/')});
+      },
+      job:async(_event,id)=>{
+        if(!/^[a-f0-9]{32}$/.test(id))throw new Error('Trabalho inválido.');
+        return api('api/job/'+id);
+      },
+      cancel:async(_event,id)=>{if(!/^[a-f0-9]{32}$/.test(id))throw new Error('Trabalho inválido.');return api('api/job/'+id+'/cancel',{});},
+      'open-data':async()=>{
+        await runtime.owned();
+        const error=await shell.openPath('\\\\wsl.localhost\\'+runtime.state.distro+'\\home\\genein\\work');
+        if(error)throw new Error(error);return {ok:true};
+      },
+      'save-log':async()=>{
+        const pick=await dialog.showSaveDialog(setup,{defaultPath:'genein-diagnostico.txt'});
+        if(!pick.canceled)await fs.writeFile(pick.filePath,logBuffer,'utf8');return {ok:!pick.canceled};
+      }
+    }))ipcMain.handle(channel,(event,...args)=>{checkSender(event);return handler(event,...args);});
+    Menu.setApplicationMenu(Menu.buildFromTemplate([
+      {label:'Gene-In',submenu:[{label:'Abrir painel',click:()=>openPanel().catch(e=>dialog.showErrorBox('Gene-In',e.message))},{label:'Ambiente e importação de arquivos',click:showSetup},{type:'separator'},{label:'Encerrar',click:requestQuit}]},
+      {label:'Editar',submenu:[{role:'undo'},{role:'redo'},{type:'separator'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}]},
+      {label:'Visualizar',submenu:[{role:'resetZoom'},{role:'zoomIn'},{role:'zoomOut'},{role:'togglefullscreen'}]}
+    ]));
+    await showSetup();
+  }).catch(error=>{mainLog.write('bootstrap-failed',{error:error.stack||String(error)});dialog.showErrorBox('Não foi possível iniciar o Gene-In',error.message+'\nDiagnóstico: '+mainLog.file);quitting=true;app.quit();});
+}

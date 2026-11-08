@@ -1,0 +1,5 @@
+[INFO] Dados persistentes: /home/genein/work
+No broken requirements found.
+Verified 167 required Conda archive identities; additional packages are permitted.
+Preparação concluída.
+FRESH_VERIFICATION {"directory":"C:\\Users\\Admin\\AppData\\Local\\Gene-In Desktop\\verification-1793900040806","distro":"GeneIn-Desktop-1d20dad5","bundle":"/home/genein/runtimes/9dc9742f2f7ab63f093814c064f02e5ff507ce4331c5ff277894de2ce8b53885","reuse":true,"dependencies_reused":true,"home_owner":"genein","launch":"PASS","restart_and_remount":"PASS","stdin_eof_shutdown":"PASS"}

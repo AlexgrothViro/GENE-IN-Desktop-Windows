@@ -1,0 +1,56 @@
+name: Desktop Windows
+on:
+  push:
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install jsonschema
+      - run: python -m unittest discover -s desktop/tests -p 'test_*.py' -v
+      - run: bash -n desktop/linux/prepare.sh desktop/linux/launch.sh desktop/linux/mount-data.sh
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+        working-directory: desktop
+      - run: npm test
+        working-directory: desktop
+      - run: npm run dist
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Exercise packaged preparation window and real IPC
+        run: node scripts/verify-electron.cjs
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Open actual production executable and verify setup assets
+        run: node scripts/verify-production-setup.cjs
+        working-directory: desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gene-In-Desktop-Windows-candidate
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/CANDIDATO.json
+            desktop/dist/ASSETS.json
+            desktop/generated/build.json
+            desktop/generated/electron-smoke-latest.json
+            desktop/generated/production-setup-latest.json
+            desktop/generated/production-setup-*/result.json
+            desktop/generated/production-setup-*/setup.png
+            desktop/generated/production-setup-*/*-main.log

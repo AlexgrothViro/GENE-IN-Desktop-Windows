@@ -1,0 +1,28 @@
+
+> gene-in-desktop@0.1.4 test
+> node --test tests/*.test.cjs
+
+✔ backend addresses reject remote hosts, credentials and injected paths (0.5926ms)
+✔ session secret is unique and never part of the URL (0.3906ms)
+✔ origin match does not accept prefix lookalikes (0.1197ms)
+✔ native paths preserve spaces and accents without shell interpolation (0.2712ms)
+✔ WSL without distributions is a prepared Windows feature, not an error (1.002ms)
+✔ WSL list failure allows guarded import rather than assuming an exit code (0.1587ms)
+✔ dependency identity is independent of documentation and changes with a lock (1.8791ms)
+✔ UTF16 Portuguese diagnostics and UTF8 accents are decoded (0.1623ms)
+✔ installed Windows bootstrap resolves to an external resource (0.1342ms)
+✔ developer and installed runtime locator preserve a legacy identity (0.2069ms)
+✔ corrupt runtime state recovers its existing owner from backup (10.1458ms)
+✔ a fake backend is rejected before receiving any credential (0.6829ms)
+✔ tar metadata is deterministic and ends on a block boundary (0.4438ms)
+✔ legacy acknowledgement is optional and other failures become a visible warning (43.9501ms)
+✔ an accepting but stalled backend cannot hold opening cleanup or acknowledgement (232.9032ms)
+✔ failed opening always closes its pipe even if the shutdown endpoint fails (0.4311ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 346.4062

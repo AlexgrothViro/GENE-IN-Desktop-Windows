@@ -1,0 +1,229 @@
+'use strict';
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const os = require('node:os');
+const {spawn} = require('node:child_process');
+const {createHash,randomUUID,createHmac,timingSafeEqual} = require('node:crypto');
+const {gunzipSync}=require('node:zlib');
+const {append}=require('./tar-utils.cjs');
+const {createReadStream,createWriteStream} = require('node:fs');
+const {constants}=require('node:fs');
+const {pipeline} = require('node:stream/promises');
+const {Readable} = require('node:stream');
+const {linuxPath,sessionToken,validBackend} = require('./policy.cjs');
+const rootfs = require('./rootfs.json');
+
+function decode(buffer){return buffer.includes(0)?buffer.toString('utf16le').replaceAll('\0',''):buffer.toString('utf8');}
+function run(file,args,{input,onLog=()=>{},timeout=0,env,allowedCodes=[0],signal}={}) {
+  return new Promise((resolve,reject)=>{
+    const child=spawn(file,args,{windowsHide:true,env:{...process.env,...env,WSL_UTF8:'1'},signal,stdio:['pipe','pipe','pipe']});
+    let output='',error='';
+    child.stdout.on('data',b=>{const s=decode(b);output+=s;onLog(s);});
+    child.stderr.on('data',b=>{const s=decode(b);error+=s;onLog(s);});
+    child.once('error',reject);
+    const timer=timeout?setTimeout(()=>child.kill(),timeout):null;
+    child.once('close',code=>{clearTimeout(timer);if(allowedCodes.includes(code))resolve(output.trim());else{const e=new Error((error||output||`Processo terminou com código ${code}`).slice(-5000));e.code=code;reject(e);}});
+    child.stdin.on('error',()=>{});child.stdin.end(input||'');
+  });
+}
+function validateState(value){
+  if(value?.schema!==1||!/^GeneIn-Desktop-[a-f0-9]{8}$/.test(value.distro)||!/^[-a-f0-9]{36}$/.test(value.owner))throw new Error('Identidade do ambiente inválida.');
+  return value;
+}
+async function probeWsl(execute=run){
+  try{await execute('wsl.exe',['--version'],{timeout:15000});}
+  catch(error){return {wsl:false,phase:'wsl-unavailable',message:'Prepare o Windows e reinicie se necessário. '+error.message};}
+  try{
+    // A valid WSL install may return 1 when it has no distributions yet.
+    const list=await execute('wsl.exe',['--list','--quiet'],{timeout:15000,allowedCodes:[0,1]});
+    return {wsl:true,names:list.split(/\r?\n/).map(x=>x.trim()).filter(x=>/^[\w .-]+$/.test(x))};
+  }catch(error){return {wsl:true,names:[],listingUnknown:true,message:error.message};}
+}
+async function hash(file) { const h=createHash('sha256');for await(const b of createReadStream(file))h.update(b);return h.digest('hex'); }
+async function authenticateBackend(url,token,request=fetch){
+  const nonce=sessionToken();
+  const response=await request(url+'api/desktop/challenge?nonce='+nonce,{signal:AbortSignal.timeout(2000)});
+  const proof=await response.json();const expected=createHmac('sha256',token).update('genein-desktop-v1:'+nonce).digest();
+  const actual=Buffer.from(proof.proof||'','hex');
+  if(!response.ok||actual.length!==expected.length||!timingSafeEqual(actual,expected))throw new Error('O servidor local não comprovou a identidade.');
+}
+async function download(url,target,expected,onLog) {
+  try { if(await hash(target)===expected)return; } catch {}
+  const temp=target+'.partial';
+  try {if(await hash(temp)===expected){await fs.rename(temp,target);return;}}catch{}
+  let offset=0;try {offset=(await fs.stat(temp)).size;}catch{}
+  const response=await fetch(url,{headers:offset?{Range:`bytes=${offset}-`}:{},signal:AbortSignal.timeout(600000)});
+  if(!response.ok||!response.url.startsWith('https://'))throw new Error('Falha no download Ubuntu. Verifique a conexão.');
+  const resume=offset>0&&response.status===206&&response.headers.get('content-range')?.startsWith(`bytes ${offset}-`);
+  onLog('Baixando o ambiente Ubuntu…\n');
+  await pipeline(Readable.fromWeb(response.body),createWriteStream(temp,{flags:resume?'a':'w'}));
+  if(await hash(temp)!==expected){await fs.unlink(temp);throw new Error('Download incompleto ou hash Ubuntu divergente. Tente preparar novamente.');}
+  await fs.rename(temp,target);
+}
+class WslRuntime {
+  constructor(dataDir,sourceArchive,scriptsDir,onLog=()=>{}) {
+    this.dir=dataDir;this.archive=sourceArchive;this.scripts=scriptsDir;this.log=onLog;this.busy=false;
+  }
+  async load() {
+    await fs.mkdir(this.dir,{recursive:true});
+    const file=path.join(this.dir,'runtime.json');let found=false;
+    for(const suffix of ['', '.bak', '.tmp']){
+      try{this.state=validateState(JSON.parse(await fs.readFile(file+suffix,'utf8')));if(suffix)this.log('Identidade recuperada de cópia local.\n');return;}
+      catch(e){if(e.code!=='ENOENT')found=true;}
+    }
+    if(found)throw new Error('Os registros de identidade estão danificados. Os dados foram preservados; restaure runtime.json de um backup.');
+    this.state={schema:1,owner:randomUUID(),distro:'GeneIn-Desktop-'+randomUUID().slice(0,8)};await this.save();
+  }
+  async save() {
+    const file=path.join(this.dir,'runtime.json');
+    try{validateState(JSON.parse(await fs.readFile(file,'utf8')));await fs.copyFile(file,file+'.bak');}catch{}
+    await fs.writeFile(file+'.tmp',JSON.stringify(this.state,null,2));await fs.rename(file+'.tmp',file);
+    await fs.copyFile(file,file+'.bak');
+  }
+  exec(args,options={}) {return run('wsl.exe',['--distribution',this.state.distro,'--user',options.root?'root':'genein','--exec',...args],{onLog:this.log,...options});}
+  async owned() {const value=await this.exec(['cat','/etc/genein-desktop-owner'],{root:true,onLog:()=>{}});if(value!==this.state.owner)throw new Error('Esta distribuição não pertence a esta instalação. Nenhuma alteração foi feita.');}
+  async status() {
+    if(process.platform!=='win32'||process.arch!=='x64')return {ready:false,message:'Esta versão requer Windows x64 e WSL2.'};
+    if(Number(os.release().split('.')[2])<22000)return {ready:false,wsl:false,phase:'unsupported-windows',message:'Esta candidata requer Windows 11 x64 (build 22000 ou posterior).'};
+    try {
+      const probe=await probeWsl();if(!probe.wsl||probe.error)return {ready:false,...probe};
+      const installed=probe.listingUnknown?await this.exec(['test','-f','/etc/genein-desktop-owner'],{root:true,onLog:()=>{}}).then(()=>true,()=>false):probe.names.includes(this.state.distro);
+      if(!installed)return {ready:false,wsl:true,message:'Prepare o ambiente para começar. Os demais ambientes WSL serão preservados.'};
+      await this.owned();
+      const identity=await hash(this.archive);
+      if(!this.state.ready)return {ready:false,wsl:true,message:'O ambiente precisa ser preparado.'};
+      await this.exec(['test','-x',this.state.bundle+'/env/bin/python']);
+      const updateAvailable=this.state.sourceHash!==identity;
+      return {ready:true,wsl:true,distro:this.state.distro,updateAvailable,message:updateAvailable?'Versão anterior disponível. Prepare a atualização quando desejar; seus dados foram preservados.':'Ambiente preparado.'};
+    } catch(e) {return {ready:false,message:e.message,wsl:true,phase:'runtime-error'};}
+  }
+  async prepare() {
+    if(this.busy)throw new Error('Já existe uma preparação em andamento.');this.busy=true;
+    try {
+      const probe=await probeWsl();if(!probe.wsl||probe.error)throw new Error(probe.message);
+      const names=probe.names;
+      if(probe.listingUnknown){try{await this.owned();names.push(this.state.distro);}catch{}}
+      if(!names.includes(this.state.distro)) {
+        const image=path.join(this.dir,'ubuntu-base.tar.gz');
+        await download(rootfs.url,image,rootfs.sha256,this.log);
+        const ownedImage=path.join(this.dir,'owned-rootfs.tar');
+        await fs.writeFile(ownedImage,append(gunzipSync(await fs.readFile(image)),[['etc/genein-desktop-owner',this.state.owner]]));
+        this.state.phase='importing';this.state.installLocation=path.join(this.dir,'linux-'+randomUUID().slice(0,8));await this.save();
+        await run('wsl.exe',['--import',this.state.distro,this.state.installLocation,ownedImage,'--version','2'],{onLog:this.log});
+      }
+      await this.owned();
+      const identity=await hash(this.archive);
+      const build=JSON.parse(await fs.readFile(path.join(path.dirname(this.archive),'build.json'),'utf8'));
+      if(!/^[a-f0-9]{64}$/.test(build.environment_id))throw new Error('Identidade de dependências ausente no pacote.');
+      if(this.state.ready&&(this.state.dataSchema||1)!==build.data_schema){
+        const hasData=await this.exec(['bash','-c','find /home/genein/work/data /home/genein/work/results /home/genein/work/blastdb /home/genein/work/db -type f -print -quit'],{onLog:()=>{}});
+        if(hasData){
+          const backup=this.state.lastBackup;
+          if(!backup||backup.sourceHash!==this.state.sourceHash||await hash(backup.path)!==backup.sha256)throw new Error('Há dados no ambiente. Exporte um backup verificado antes de atualizar. A versão anterior foi preservada.');
+        }
+      }
+      this.state.phase='preparing';await this.save();
+      this.state.pendingSource='/home/genein/apps/'+identity;
+      this.state.prepareOperation=randomUUID();await this.save();
+      const setup=await fs.readFile(path.join(this.scripts,'prepare.sh'),'utf8');
+      await this.exec(['setsid','--wait','bash','-s','--',linuxPath(this.archive),identity,build.environment_id,this.state.prepareOperation],{root:true,input:setup});
+      await this.exec(['test','-f',this.state.pendingSource+'/.runtime-ready'],{onLog:()=>{}});
+      await this.exec(['test','-x','/home/genein/runtimes/'+build.environment_id+'/env/bin/python'],{onLog:()=>{}});
+      const prior=this.state.source;
+      if(prior&&prior!==this.state.pendingSource)this.state.previous={source:prior,bundle:this.state.bundle,sourceHash:this.state.sourceHash,sessionProtocol:this.state.sessionProtocol||1,dataSchema:this.state.dataSchema||1};
+      this.state.source=this.state.pendingSource;this.state.sourceHash=identity;
+      this.state.bundle='/home/genein/runtimes/'+build.environment_id;
+      this.state.sessionProtocol=build.session_protocol;this.state.dataSchema=build.data_schema;
+      this.state.ready=true;this.state.phase='ready';await this.save();
+      const status=await this.status();if(!status.ready)throw new Error(status.message);
+      this.log('Preparação concluída.\n');return status;
+    } finally {this.busy=false;}
+  }
+  async validateBackupDestination(destination,includeBanks=false){
+      linuxPath(destination);
+      try{await fs.stat(destination);throw new Error('Escolha um nome novo para preservar o backup anterior.');}catch(e){if(e.code!=='ENOENT')throw e;}
+      await this.ensureDrive(destination);
+      const dirs=['data','results','config','logs',...(includeBanks?['db','blastdb']:[])];
+      const sizes=await this.exec(['bash','-s','--','measure','/home/genein/work',...dirs],{input:await fs.readFile(path.join(this.scripts,'backup.sh'),'utf8'),onLog:()=>{}});
+      const bytes=sizes.split(/\r?\n/).reduce((sum,line)=>sum+Number(line.split(/\s+/)[0]||0),0);
+      const volume=await fs.statfs(path.dirname(destination));
+      if(volume.bavail*volume.bsize<bytes*2.1+1024**3)throw new Error('Espaço insuficiente no destino do backup.');
+      return dirs;
+  }
+  async backup(destination,includeBanks=false){
+    if(this.busy)throw new Error('Aguarde a preparação.');
+    this.busy=true;
+    let partialIdentity;
+    let publishedIdentity, checksumVerified=false;
+    try{
+      await this.owned();
+      const dirs=await this.validateBackupDestination(destination,includeBanks);
+      const script=await fs.readFile(path.join(this.scripts,'backup.sh'),'utf8');
+      await this.exec(['bash','-s','--','create','/home/genein/work',linuxPath(destination),...dirs],{input:script});
+      partialIdentity=await fs.stat(destination+'.partial',{bigint:true});
+      const stagedHash=await hash(destination+'.partial');
+      try{await fs.link(destination+'.partial',destination);}
+      catch(error){if(!['ENOTSUP','EOPNOTSUPP','EPERM'].includes(error.code))throw error;await fs.copyFile(destination+'.partial',destination,constants.COPYFILE_EXCL);}
+      publishedIdentity=await fs.lstat(destination,{bigint:true});
+      const checksum=await hash(destination);
+      if(checksum!==stagedHash)throw new Error('O backup não passou na verificação de integridade.');
+      checksumVerified=true;
+      await fs.unlink(destination+'.partial');
+      this.state.lastBackup={path:destination,sha256:checksum,sourceHash:this.state.sourceHash,includesBanks:includeBanks,createdAt:new Date().toISOString()};await this.save();
+      await fs.writeFile(destination+'.sha256',checksum+'  '+path.basename(destination)+'\n');
+      return {message:'Backup exportado e verificado: '+destination};
+    }finally{
+      for(const [file,identity] of [[destination+'.partial',partialIdentity],[destination,checksumVerified?null:publishedIdentity]]){
+        if(!identity)continue;
+        try{const current=await fs.lstat(file,{bigint:true});if(current.dev===identity.dev&&current.ino===identity.ino&&!current.isSymbolicLink())await fs.unlink(file);}
+        catch(error){if(error.code!=='ENOENT')this.log('Não foi possível limpar o arquivo incompleto do backup '+file+': '+error.message+'\n');}
+      }
+      this.busy=false;
+    }
+  }
+  async cancelPrepare(){
+    if(!this.busy||!this.state.prepareOperation)return {message:'Não há preparação ativa.'};
+    await this.owned();
+    await this.exec(['bash','-s','--',this.state.prepareOperation],{root:true,input:await fs.readFile(path.join(this.scripts,'cancel-prepare.sh'),'utf8')});
+    return {message:'Cancelamento solicitado. Aguarde o encerramento; depois você poderá repetir a preparação.'};
+  }
+  async ensureDrive(file){
+    linuxPath(file);
+    const drive=file[0].toLowerCase();
+    await this.owned();
+    const script='set -eu\n[ ! -L "/mnt/$1" ]\nmkdir -p "/mnt/$1"\nmountpoint -q "/mnt/$1" || mount -t drvfs "$1:" "/mnt/$1"\n';
+    await this.exec(['bash','-s','--',drive],{root:true,input:script});
+  }
+  async launch() {
+    if(!(await this.status()).ready)throw new Error('Prepare o ambiente antes de abrir o Gene-In.');
+    await this.owned();
+    const token=sessionToken();const ready='/home/genein/.desktop-ready-'+randomUUID();
+    const modern=(this.state.sessionProtocol||1)>=2;
+    const script=await fs.readFile(path.join(this.scripts,'mount-data.sh'),'utf8')+'\nexec runuser -u genein -- bash "$1/desktop/linux/launch.sh" "$1" "$2" "$3"'+(modern?' --session-stdin':'')+'\n';
+    const args=['-d',this.state.distro,'-u','root','--exec','bash',...(modern?['-c',script,'genein-launch']:['-s','--']),this.state.source,this.state.bundle,ready];
+    const child=spawn('wsl.exe',args,{windowsHide:true,env:{...process.env,WSL_UTF8:'1'},stdio:['pipe','pipe','pipe']});
+    let launchError=null;child.once('error',e=>{launchError=e;});child.stdin.on('error',e=>{launchError=e;});
+    // Modern sessions retain this pipe: EOF is independent of heartbeat/network.
+    if(modern)child.stdin.write(token+'\n');
+    else{
+      const ticks=await run('powershell.exe',['-NoProfile','-NonInteractive','-Command',`(Get-Process -Id ${process.pid}).StartTime.ToUniversalTime().Ticks`]);
+      if(!/^\d+$/.test(ticks))throw new Error('A versão anterior requer identificação Windows disponível.');
+      child.stdin.end('export GENEIN_DESKTOP_TOKEN='+token+'\nexport GENEIN_DESKTOP_OWNER_PID='+process.pid+'\nexport GENEIN_DESKTOP_OWNER_TICKS='+ticks+'\n'+script);
+    }
+    child.stdout.on('data',b=>this.log(b.toString()));child.stderr.on('data',b=>this.log(b.toString()));
+    for(let i=0;i<120;i++) {
+      if(launchError||child.exitCode!==null)throw launchError||new Error('O ambiente encerrou antes de abrir o painel. Consulte o diagnóstico.');
+      try {
+        const url=await this.exec(['cat',ready],{onLog:()=>{}});
+        if(!validBackend(url))throw new Error('Endereço de inicialização inválido.');
+        await authenticateBackend(url,token);
+        const response=await fetch(url+'api/desktop/health',{headers:{'X-GeneIn-Session':token},signal:AbortSignal.timeout(1500)});
+        const health=await response.json();
+        if(response.ok&&health.protocol===1){await this.exec(['rm','-f',ready],{onLog:()=>{}});return {url,token,child};}
+      } catch {}
+      await new Promise(r=>setTimeout(r,500));
+    }
+    child.kill();throw new Error('O painel não respondeu. Tente abrir novamente.');
+  }
+}
+module.exports={WslRuntime,run,hash,download,decode,probeWsl,validateState,authenticateBackend};

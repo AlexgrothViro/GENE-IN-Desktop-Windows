@@ -1,0 +1,49 @@
+test_backup_contains_symlink_target_bytes_and_rejects_broken_links (test_revision.RevisionTests.test_backup_contains_symlink_target_bytes_and_rejects_broken_links) ... ok
+test_backup_keeps_previous_partial_and_cleans_only_its_failed_output (test_revision.RevisionTests.test_backup_keeps_previous_partial_and_cleans_only_its_failed_output) ... ok
+test_cleanup_failure_warns_and_does_not_stop_other_recoveries (test_revision.RevisionTests.test_cleanup_failure_warns_and_does_not_stop_other_recoveries) ... ok
+test_committed_import_is_preserved_during_recovery (test_revision.RevisionTests.test_committed_import_is_preserved_during_recovery) ... ok
+test_completed_archives_old_terminal_records_but_keeps_unacknowledged_interruptions (test_revision.RevisionTests.test_completed_archives_old_terminal_records_but_keeps_unacknowledged_interruptions) ... ok
+test_eof_with_recent_heartbeat_preserves_jobs_then_expires_without_a_heartbeat (test_revision.RevisionTests.test_eof_with_recent_heartbeat_preserves_jobs_then_expires_without_a_heartbeat) ... ok
+test_hidden_orphan_is_recovered_but_a_live_creator_is_preserved (test_revision.RevisionTests.test_hidden_orphan_is_recovered_but_a_live_creator_is_preserved) ... ok
+1
+R1: 40/40 bytes
+Importação concluída e verificada.
+test_import_is_verified_and_never_overwrites (test_revision.RevisionTests.test_import_is_verified_and_never_overwrites) ... ok
+test_manifest_collision_fails_before_format_validation_or_copy (test_revision.RevisionTests.test_manifest_collision_fails_before_format_validation_or_copy) ... ok
+test_network_gap_does_not_cancel_a_living_owner (test_revision.RevisionTests.test_network_gap_does_not_cancel_a_living_owner) ... ok
+test_non_ascii_secret_is_rejected (test_revision.RevisionTests.test_non_ascii_secret_is_rejected) ... ok
+test_paired_import_rejects_same_file (test_revision.RevisionTests.test_paired_import_rejects_same_file) ... ok
+test_partial_pair_is_recovered_without_touching_other_samples (test_revision.RevisionTests.test_partial_pair_is_recovered_without_touching_other_samples) ... ok
+test_persistent_results_alias_and_symlink_boundary (test_revision.RevisionTests.test_persistent_results_alias_and_symlink_boundary) ... ok
+test_private_session_pipe_leaves_eof_for_tools_and_still_detects_owner_eof (test_revision.RevisionTests.test_private_session_pipe_leaves_eof_for_tools_and_still_detects_owner_eof) ... ok
+test_recovery_notice_is_acknowledged_and_unchanged_records_are_not_rewritten (test_revision.RevisionTests.test_recovery_notice_is_acknowledged_and_unchanged_records_are_not_rewritten) ... ok
+test_recovery_targets_only_the_registered_process_group (test_revision.RevisionTests.test_recovery_targets_only_the_registered_process_group) ... ok
+test_recovery_terminates_grandchildren_and_preserves_an_unrelated_group (test_revision.RevisionTests.test_recovery_terminates_grandchildren_and_preserves_an_unrelated_group) ... ok
+test_sigkill_import_staging_is_reaped (test_revision.RevisionTests.test_sigkill_import_staging_is_reaped) ... ok
+1
+R1: 24/24 bytes
+Importação concluída e verificada.
+test_stage_is_locked_before_becoming_visible_to_recovery (test_revision.RevisionTests.test_stage_is_locked_before_becoming_visible_to_recovery) ... ok
+test_stdin_liveness_does_not_require_powershell (test_revision.RevisionTests.test_stdin_liveness_does_not_require_powershell) ... ok
+1
+R1: 24/24 bytes
+test_sync_failure_after_manifest_link_preserves_outputs_but_is_not_success (test_revision.RevisionTests.test_sync_failure_after_manifest_link_preserves_outputs_but_is_not_success) ... ok
+test_truncated_manifest_and_legacy_stage_are_preserved_and_acknowledged_once (test_revision.RevisionTests.test_truncated_manifest_and_legacy_stage_are_preserved_and_acknowledged_once) ... ok
+test_ack_permission_failure_is_a_warning_and_health_stays_available (test_security.SecurityTests.test_ack_permission_failure_is_a_warning_and_health_stays_available) ... ok
+test_ack_route_persists_import_review_without_deleting_legacy_files (test_security.SecurityTests.test_ack_route_persists_import_review_without_deleting_legacy_files) ... ok
+test_artifact_stream_preserves_content_and_unicode_filename (test_security.SecurityTests.test_artifact_stream_preserves_content_and_unicode_filename) ... ok
+test_challenge_proves_the_server_without_receiving_the_secret (test_security.SecurityTests.test_challenge_proves_the_server_without_receiving_the_secret) ... ok
+test_foreign_origin_and_host_are_forbidden (test_security.SecurityTests.test_foreign_origin_and_host_are_forbidden) ... HTTP 127.0.0.1 "GET /api/desktop/health HTTP/1.1" 403 -
+HTTP 127.0.0.1 "GET /api/desktop/health HTTP/1.1" 403 -
+HTTP 127.0.0.1 "GET /api/desktop/health HTTP/1.1" 403 -
+ok
+test_no_secret_is_forbidden (test_security.SecurityTests.test_no_secret_is_forbidden) ... HTTP 127.0.0.1 "GET /api/desktop/health HTTP/1.1" 403 -
+ok
+test_valid_session (test_security.SecurityTests.test_valid_session) ... ok
+
+----------------------------------------------------------------------
+Ran 30 tests in 5.311s
+
+OK
+...                                                                      [100%]
+3 passed in 0.28s
