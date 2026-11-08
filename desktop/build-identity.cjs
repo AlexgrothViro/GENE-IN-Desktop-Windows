@@ -7,7 +7,7 @@ function environmentIdentity(files,baseCommit,recipeVersion=1){
   }
   return hash.digest('hex');
 }
-const recipeSources=['desktop/linux/prepare.sh','bundle/install_wsl.sh','bundle/install_environment.sh','bundle/verify_environment.py'];
+const recipeSources=['desktop/linux/prepare.sh','desktop/linux/preflight.py','bundle/install_wsl.sh','bundle/install_environment.sh','bundle/verify_environment.py'];
 function verifyRecipe(recipe,read){
   for(const name of recipeSources){
     const actual=createHash('sha256').update(read(name)).digest('hex');

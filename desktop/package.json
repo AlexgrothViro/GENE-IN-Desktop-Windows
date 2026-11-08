@@ -1,6 +1,6 @@
 {
   "name": "gene-in-desktop",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "productName": "Gene-In Desktop",
   "description": "Gene-In Desktop para Windows com WSL2",
   "author": "Alexsander Groth",

@@ -19,6 +19,7 @@ from urllib.parse import urlsplit, quote, parse_qs
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from registry import Registry
 from import_job import recover_imports, acknowledge_import_reviews
+from preflight import check as check_desktop_dependencies, dashboard_status
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -27,8 +28,14 @@ from dashboard.handler import DashboardHandler, json_response, ensure_dashboard_
 from dashboard.server import _ensure_config_env, _windows_listener_ports
 from dashboard.jobs import jobs, jobs_lock, ACTIVE_JOB_STATES, request_job_cancellation, terminate_process_group, launch_claimed_job
 from input_validation import validate_sample_id
+from dashboard.config import get_preflight_status
 REGISTRY = None
 RECOVERED = []
+
+
+def desktop_preflight_status():
+    bundle = os.environ.get('GENEIN_BUNDLE_DIR') or str(Path(sys.executable).parents[2])
+    return dashboard_status(get_preflight_status(), check_desktop_dependencies(ROOT, bundle))
 
 
 def results_directory(value, root=ROOT, work=None):
@@ -108,6 +115,8 @@ class DesktopHandler(DashboardHandler):
             return json_response(self, 200, {'proof': proof})
         if not self.guard():
             return
+        if parsed.path == '/api/preflight':
+            return json_response(self, 200, desktop_preflight_status())
         if self.path == '/api/desktop/health':
             self.server.last_seen = time.monotonic()
             return json_response(self, 200, {'protocol': 1, 'active': active_jobs(), 'interrupted': RECOVERED, 'home': str(Path.home())})
@@ -199,6 +208,10 @@ class DesktopHandler(DashboardHandler):
     def start_job(self, action, params):
         if action == 'rebuild_env':
             return json_response(self, 409, {'error': 'Use Ambiente → Preparar/Reparar com o painel encerrado. O ambiente ativo não será reinstalado.'})
+        if action in {'pipeline', 'evidence_pipeline', 'evidence_batch', 'assembly_only', 'advanced_analysis', 'compare_contigs'}:
+            status = desktop_preflight_status()
+            if not status['ok']:
+                return json_response(self, 409, {'error': status['summary'], 'preflight': status})
         if action == 'import_sample':
             sample = str((params or {}).get('sample', ''))
             if sample and sample_exists(sample):

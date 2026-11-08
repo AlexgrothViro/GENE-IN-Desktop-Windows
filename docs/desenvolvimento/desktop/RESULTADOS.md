@@ -101,3 +101,52 @@ Backup exportável existe, com bancos opcionais; restauração, rollback de sche
 
 Não foram executadas análises biológicas nem aprovados todos os percursos de análise/lote/filogenia/bancos/exportação ou a equivalência científica. Fonte científica em `src/`, `scripts/`, `config/` e locks continua preservada em relação à base; adaptadores e testes novos ficam em `desktop/`.
 
+
+
+---
+
+# Gene-In Desktop — correções isoladas da fonte 0.1.7
+
+Data: 07/11/2026, America/Sao_Paulo.
+
+Foram preparadas correções de engenharia em uma cópia separada da candidata 0.1.6, commit de referência `7b18208288a4dff07e2fc92b838bfffc418e8cd2`. Este pacote contém um patch e os arquivos alterados. **Não contém instalador e não atualizou o aplicativo instalado.**
+
+## Alterações
+
+- GID-001: a preparação passa a instalar os pacotes reais `gcc` e `git` dentro da distribuição administrada pelo aplicativo. A presença do antigo marcador de preparação não impede a detecção de ferramentas ausentes. A checagem original do motor não foi removida.
+- GID-002: uma checagem compartilhada de dependências passa a preceder a publicação do estado pronto, a abertura e a promoção de uma preparação. O painel incorpora essa checagem e recusa novos trabalhos de análise com dependências ausentes. A resposta identifica o escopo como dependências; entradas e banco continuam sujeitos à validação da execução.
+- GID-003, parcial: erros HCS conhecidos apresentam orientação de reinício/reabertura e repetição da preparação. Não foi implementada nem alegada autorretomada após reinício, e a causa histórica não foi reproduzida.
+- GID-018: o cabeçalho passa a identificar 0.1.7, em avaliação, de acordo com os metadados desktop. Os relatórios históricos não foram reescritos.
+- A receita de ambiente passou de 1 para 2, com hashes reconhecidos e inclusão do novo validador. Uma construção futura usará uma identidade de dependências nova; o código preserva os prefixos e resultados anteriores.
+- Sem mudanças em algoritmos, perfis, limiares, locks científicos ou dados de referência.
+
+## Verificação executada
+
+- 32 testes Node passaram, incluindo os testes Windows preexistentes de backup, estado persistente, sessão e logs, e 8 testes novos de prontidão/HCS/receita.
+- 8 testes Python portáveis passaram: dependências ausentes, executáveis quebrados, timeout, ferramentas no prefixo correto, contrato do motor e composição do estado do painel. Os executores de ferramentas são simulados nesses testes; eles não provam uma instalação Linux real.
+- Sintaxe de `wsl.cjs`, compilação Python de `server.py` e `preflight.py`, e `git diff --check` passaram.
+- Integridade do handoff: CRC e 63 entradas do manifesto SHA-256 conferidos. SHA-256 do ZIP recebido: `18a28df81be3277ae1c975db9cd2fd85f675f5f3f434a4fee6033e9f62f2220d`.
+- 535 arquivos de origem da cópia inicial coincidiram com os blobs do commit de referência. `SOURCE_COMMIT` e `DESKTOP_BUILD.json` vêm da geração do pacote instalado e foram mantidos como evidência local, fora do patch.
+- A primeira execução dos testes encontrou restrições do diretório temporário do sandbox; a rodada final usou um diretório temporário dedicado no workspace. Não houve mudança de código para esconder essas falhas.
+
+Os logs acompanham a entrega. A conferência final da aplicação do patch é registrada em `verification/patch-verification.json`.
+
+## O que continua pendente
+
+GID-001 e GID-002 têm correção na fonte e cobertura automatizada; **não estão encerrados operacionalmente**. É necessário construir um instalador rastreável e demonstrar uma análise válida completa pela UI e pela CLI, sem shim nem reparo externo, em ambiente de teste separado.
+
+Não foram executados: instalação limpa, upgrade controlado, provisionamento WSL, reboot/logon, autorretomada, importações/análises reais pela UI, cancelamento de análises, restauração de backup, suspensão, tray ou equivalência científica completa. Não foram executados os demais testes Python dependentes de Linux/fcntl, nem Bash/ShellCheck. A instalação do usuário e a VM usada pelo Grok ficaram intocadas. Nenhum processo foi encerrado e nenhum comando WSL foi emitido.
+
+GID-006/GID-009 precisam do futuro instalador, recibo e smoke instalado. O repositório já possui geração de recibo, manifesto de assets e smoke de produção; ler esses scripts não comprova que um novo artefato foi construído ou instalado.
+
+GID-008 requer comparação com normalização pré-definida e execução sem shims. GID-004/005/007/010–017 continuam conforme o CSV de acompanhamento. Ausência de teste não foi tratada como defeito confirmado.
+
+## Aplicação posterior em um checkout separado
+
+1. Partir do commit `7b18208288a4dff07e2fc92b838bfffc418e8cd2` do repositório `AlexgrothViro/GENE-IN-Desktop-Windows`, em uma branch nova. A `main` consultada estava numa revisão anterior; não aplicar cegamente sobre ela.
+2. Conferir `SHA256SUMS.txt`, executar `git apply --check genein-desktop-0.1.7.patch` e revisar o diff. Se a fonte tiver avançado, integrar as mudanças respeitando o trabalho concorrente; não sobrescrever arquivos a partir desta pasta.
+3. Aplicar o patch, executar os testes Node e a suíte Python completa em Linux, conferir sintaxe Bash/ShellCheck e registrar o commit. O patch acrescenta as evidências e limites ao documento de resultados do projeto.
+4. Construir pela rotina `npm run dist` de `desktop/`, que exige commit limpo e gera instalador, `CANDIDATO.json`, `ASSETS.json` e identidade da fonte. Não reutilizar recibos 0.1.6.
+5. Testar em uma VM separada e descartável, preservando a VM do Grok e seus resultados. Só depois avaliar a atualização do app em uso.
+
+Não há execução automática ao abrir este ZIP.

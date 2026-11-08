@@ -16,9 +16,14 @@ work=/home/genein/work
 mkdir -p "$work"
 exec 9>"$work/.desktop.lock"
 flock -n 9 || { echo 'Há uma preparação ou sessão ativa. Aguarde ou encerre o Gene-In.' >&2; exit 2; }
-if [[ ! -f /etc/genein-system-ready ]]; then
+# A previous marker does not prove the current package contract is satisfied.
+missing_system=0
+for tool in gcc git make python3 curl bzip2 tar gzip flock runuser ps; do
+  command -v "$tool" >/dev/null 2>&1 || missing_system=1
+done
+if [[ ! -f /etc/genein-system-ready ]] || (( missing_system )); then
   apt-get update
-  apt-get install -y ca-certificates curl make python3 bzip2 tar gzip coreutils findutils passwd util-linux procps
+  apt-get install -y ca-certificates curl gcc git make python3 bzip2 tar gzip coreutils findutils passwd util-linux procps
   dpkg-query -W -f='${Package}\t${Version}\n' > /etc/genein-system-packages.tsv
   touch /etc/genein-system-ready
 fi
@@ -67,5 +72,6 @@ if [[ ! -x "$bundle_dir/env/bin/iqtree" && ! -x "$bundle_dir/env/bin/iqtree2" &&
   echo 'IQ-TREE ausente.' >&2; exit 2
 fi
 "$bundle_dir/env/bin/python" "$source_dir/bundle/verify_environment.py" "$bundle_dir/env" "$source_dir/environment.linux-64.explicit.txt"
+runuser -u genein -- env HOME=/home/genein "$bundle_dir/env/bin/python" "$source_dir/desktop/linux/preflight.py" "$source_dir" "$bundle_dir"
 touch "$bundle_dir/.ready"
 printf '%s\n' "$identity" > "$source_dir/.runtime-ready"
