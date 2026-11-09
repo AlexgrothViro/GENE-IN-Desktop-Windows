@@ -308,7 +308,12 @@ if state.get("analysis_outcome") != "NOT_EVALUABLE":
     raise SystemExit(f"state outcome {state.get('analysis_outcome')!r} is not NOT_EVALUABLE")
 if state.get("failed_stage") != "initial_blast":
     raise SystemExit(f"wrong failure stage: {state.get('failed_stage')!r}")
-print("PASS failure state NOT_EVALUABLE")
+if state.get("failure_type") != "INPUT_INVALID":
+    raise SystemExit(f"failure_type={state.get('failure_type')!r}")
+command = state.get("failed_command") or ""
+if command in {"", "false"} or "subject-labels" not in command:
+    raise SystemExit(f"failed_command={command!r}")
+print("PASS failure state NOT_EVALUABLE INPUT_INVALID")
 PY
 
 set +e

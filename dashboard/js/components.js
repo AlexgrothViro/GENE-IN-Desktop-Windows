@@ -27,7 +27,7 @@ export function metric(label, value, hint = "") {
   const missing = value == null || value === "" || value === "—";
   return h("div", { class: "gi-metric", dataset: missing ? { missing: "true" } : {} }, [
     h("small", { text: label }),
-    h("strong", { text: missing ? "Não medido" : value }),
+    h("strong", { text: missing ? "não avaliado" : value }),
     hint ? h("small", { text: hint }) : null,
   ]);
 }

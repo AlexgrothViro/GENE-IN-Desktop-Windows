@@ -272,7 +272,7 @@ export async function renderSettings(store) {
     body.append(...configEditor(store, values));
     body.append(panel("Configuração padrão global salva", [h("div", { id: "effective-config-table" }, dataTable([{ key: "key", label: "Chave" }, { key: "value", label: "Valor" }], rows, "Configuração salva"))]));
     body.append(sampleImportCard(store));
-    const dbBuild = panel("Preparar banco viral", [
+    const dbBuild = panel("Preparar banco de referência", [
       h("p", { text: "Use um alvo do catálogo ou informe uma query NCBI para qualquer vírus fora da lista." }),
     ]);
     const dbName = h("select", { id: "build-db-name" });
@@ -282,7 +282,7 @@ export async function renderSettings(store) {
       const value = typeof target === "string" ? target : (target.id || target.key || "");
       const label = typeof target === "string" ? target : (target.label || target.display_name || target.name || value);
       if (value) {
-        const groupName = value.startsWith("picornaviridae_") ? "Família Picornaviridae" : "Alvos específicos";
+        const groupName = value.startsWith("picornaviridae_") ? "Família Picornaviridae" : "Perfis históricos";
         if (groupName !== dbGroupName) { dbGroup = h("optgroup", { label: groupName }); dbName.append(dbGroup); dbGroupName = groupName; }
         dbGroup.append(h("option", { value, text: label + (target.reference_size_bytes != null ? ` — referência local: ${target.reference_size_bytes} bytes` : " — tamanho local indisponível") }));
       }

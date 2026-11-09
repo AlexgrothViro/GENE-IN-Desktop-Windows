@@ -74,7 +74,7 @@ class BatchMetricSemanticsTests(unittest.TestCase):
             evidence_root, run_ids = self.make_evidence(root)
             self.write_fastp(root, "sample-a", 100)
             rows = collect([manifest_row("sample-a")], root, evidence_root, run_ids)
-            self.assertEqual(rows[0]["rpm_post_qc"], "0.00000000")
+            self.assertEqual(rows[0]["rpm_post_qc"], "NA")
             self.assertEqual(rows[0]["rpm_nonhost"], "NA")
             nonhost = root / "data/host_removed/sample-a_R1.host_removed.fastq.gz"
             nonhost.parent.mkdir(parents=True)

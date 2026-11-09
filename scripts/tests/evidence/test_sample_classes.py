@@ -60,13 +60,21 @@ class SampleClassTests(unittest.TestCase):
             [{"qseqid": "q1", "task": "blastn", "specificity_status": "TARGET_SPECIFIC"}],
             [], [], "UNCONTROLLED", "shotgun", False,
         )
+        self.assertIsNone(result["candidates"][0]["support"]["unique_templates"])
+        self.assertIsNone(result["candidates"][0]["coverage"]["breadth_1x"])
+        self.assertIsNone(result["metrics"]["unique_templates"])
+        self.assertIsNone(result["metrics"]["promotion_eligible_candidate_count"])
         result["candidates"][0]["support"]["unique_templates"] = 1
-        with self.assertRaisesRegex(ValueError, "must be zero when support is not measured"):
+        with self.assertRaisesRegex(ValueError, "must be null when support is not measured"):
             validate_document(result)
 
-        result["candidates"][0]["support"]["unique_templates"] = 0
+        result["candidates"][0]["support"]["unique_templates"] = None
         result["candidates"][0]["coverage"]["breadth_1x"] = 0.01
-        with self.assertRaisesRegex(ValueError, "must be zero when coverage is not measured"):
+        with self.assertRaisesRegex(ValueError, "must be null when coverage is not measured"):
+            validate_document(result)
+
+        result["candidates"][0]["coverage"]["breadth_1x"] = 0
+        with self.assertRaisesRegex(ValueError, "must be null when coverage is not measured"):
             validate_document(result)
 
     def test_candidate_orientation_is_required_and_both_strands_are_representable(self):

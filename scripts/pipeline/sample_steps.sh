@@ -786,6 +786,25 @@ case "${EVIDENCE_V2,,}" in
     [[ -z "$EVIDENCE_PANEL_FASTA" ]] || EVIDENCE_ARGS+=(--panel-fasta "$EVIDENCE_PANEL_FASTA")
     [[ -z "$EVIDENCE_PANEL_INDEX" ]] || EVIDENCE_ARGS+=(--panel-index "$EVIDENCE_PANEL_INDEX")
     EVIDENCE_ARGS+=(--search-profile-manifest "$SEARCH_PROFILE_MANIFEST")
+    if [[ -n "${SHORT_FRAGMENT_MODE+x}" ]]; then
+      EVIDENCE_ARGS+=(--observed-short-fragment-mode "$SHORT_FRAGMENT_MODE")
+    fi
+    if [[ -n "${SHORT_FRAGMENT_BLAST+x}" ]]; then
+      EVIDENCE_ARGS+=(--observed-short-fragment-blast "$SHORT_FRAGMENT_BLAST")
+    fi
+    if [[ "${TRIGGER_RESCUE:-0}" -eq 1 ]]; then
+      EVIDENCE_ARGS+=(--observed-rescue-requested true)
+      if [[ -n "${RESCUE_QUERY_FASTA:-}" && -s "$RESCUE_QUERY_FASTA" ]]; then
+        EVIDENCE_ARGS+=(--observed-rescue-executed true)
+        EVIDENCE_ARGS+=(--observed-rescue-reason "fluxo 1.1 solicitou resgate e produziu FASTA de resgate com conteúdo")
+      else
+        EVIDENCE_ARGS+=(--observed-rescue-executed false)
+        EVIDENCE_ARGS+=(--observed-rescue-reason "fluxo 1.1 solicitou resgate e não produziu FASTA de resgate com conteúdo")
+      fi
+    else
+      EVIDENCE_ARGS+=(--observed-rescue-requested false --observed-rescue-executed false)
+      EVIDENCE_ARGS+=(--observed-rescue-reason "fluxo 1.1 não solicitou resgate nesta execução")
+    fi
     if [[ "$INPUT_MODE" == "READS" ]]; then
       if [[ -n "${SAMPLE_SINGLE:-}" ]]; then
         EVIDENCE_ARGS+=(--single "$SAMPLE_SINGLE")

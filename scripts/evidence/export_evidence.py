@@ -84,7 +84,27 @@ def render(
         if not detailed_artifacts
         else "## Candidatos\n\nOs candidatos recuperados e suas métricas aparecem na tabela por locus abaixo."
     )
+    domain = data.get("validation_domain") or "PENDENTE DE DECISÃO DO AUTOR"
+    domain_gap = data.get("validation_domain_not_evaluated") or (
+        "Tarefa/uso, resolução taxonômica, catálogo e versão, plataforma/biblioteca, "
+        "matrizes, significado de poucas reads, interferentes e custo dos erros não estão decididos."
+    )
+    empty_note = ""
+    if not candidates:
+        empty_note = (
+            "\nNenhum candidato acima do limiar nas condições desta análise. "
+            "A falta de candidato nesta análise não exclui a presença do alvo na amostra.\n"
+        )
     return f"""# Gene-In 2.0 — relatório de evidência — {data['sample_id']}
+
+## Domínio de validação
+
+domínio de validação: {domain}
+
+{domain_gap}
+
+Leitura em camadas: candidato, atribuição no catálogo informado, suporte observado, confirmação externa por ensaio ortogonal. Este programa não emite a confirmação externa.
+{empty_note}
 
 > {mode_notice}
 

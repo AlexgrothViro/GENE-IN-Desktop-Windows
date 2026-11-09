@@ -141,8 +141,9 @@ class EvidenceAnalyticsService:
                 })
         available = sum(item.get("promotion_status") == "AVAILABLE" for item in candidates)
         # Availability is not a result of a scientific qualification gate.
-        eligible = 0
-        blocked = 0
+        # Null, not zero: this summary does not count a measured eligible set.
+        eligible = None
+        blocked = None
         if not candidates:
             promotion_status = "NONE"
         else:

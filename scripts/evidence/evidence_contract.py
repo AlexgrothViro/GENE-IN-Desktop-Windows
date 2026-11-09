@@ -197,10 +197,12 @@ def validate_document(
         support = candidate.get("support")
         if isinstance(support, dict):
             for name in ("unique_templates", "distinct_starts", "proper_pair_templates"):
-                metric = _nonnegative_metric(support.get(name), f"candidate.support.{name}")
-                if support.get("status") != "SUPPORT_AVAILABLE" and metric != 0:
+                metric = support.get(name)
+                if support.get("status") == "SUPPORT_AVAILABLE":
+                    _nonnegative_metric(metric, f"candidate.support.{name}")
+                elif metric is not None:
                     raise ValueError(
-                        f"candidate.support.{name} must be zero when support is not measured"
+                        f"candidate.support.{name} must be null when support is not measured"
                     )
         coverage = candidate.get("coverage")
         if isinstance(coverage, dict):
@@ -208,10 +210,12 @@ def validate_document(
                 "breadth_1x", "breadth_3x", "median_depth_covered",
                 "max_window_depth_fraction",
             ):
-                metric = _nonnegative_metric(coverage.get(name), f"candidate.coverage.{name}")
-                if coverage.get("status") != "AVAILABLE" and metric != 0:
+                metric = coverage.get(name)
+                if coverage.get("status") == "AVAILABLE":
+                    _nonnegative_metric(metric, f"candidate.coverage.{name}")
+                elif metric is not None:
                     raise ValueError(
-                        f"candidate.coverage.{name} must be zero when coverage is not measured"
+                        f"candidate.coverage.{name} must be null when coverage is not measured"
                     )
     if value["analysis_outcome"] == "NO_EVIDENCE_RECOVERED" and value["candidates"]:
         raise ValueError("NO_EVIDENCE_RECOVERED requires an empty candidate list")
@@ -232,10 +236,29 @@ def validate_document(
             raise ValueError(
                 "primary metrics missing fields: " + ", ".join(sorted(missing_metrics))
             )
-        for name in required_metrics:
-            _nonnegative_metric(metrics[name], f"metrics.{name}")
+        _nonnegative_metric(metrics["candidate_count"], "metrics.candidate_count")
+        for name in required_metrics - {"candidate_count"}:
+            if metrics[name] is not None:
+                _nonnegative_metric(metrics[name], f"metrics.{name}")
         if metrics["candidate_count"] != len(value["candidates"]):
             raise ValueError("metrics.candidate_count does not match candidates")
+        support_measured = any(
+            isinstance(candidate.get("support"), dict) and candidate["support"].get("status") == "SUPPORT_AVAILABLE"
+            for candidate in value["candidates"]
+        )
+        for name in ("unique_templates", "distinct_starts", "proper_pair_templates"):
+            if not support_measured and metrics[name] is not None:
+                raise ValueError(f"metrics.{name} must be null when support is not measured")
+            if support_measured:
+                _nonnegative_metric(metrics[name], f"metrics.{name}")
+        coverage_measured = value.get("coverage", {}).get("status") in {
+            "COVERAGE_AVAILABLE", "INSUFFICIENT_COVERAGE",
+        }
+        for name in ("breadth_1x", "breadth_3x", "median_depth_covered", "max_window_depth_fraction"):
+            if not coverage_measured and metrics[name] is not None:
+                raise ValueError(f"metrics.{name} must be null when coverage is not measured")
+            if coverage_measured:
+                _nonnegative_metric(metrics[name], f"metrics.{name}")
     if "scientific_revision" in value:
         if value["scientific_revision"] != "scientific_review_20261005_v1":
             raise ValueError("unsupported scientific revision")
@@ -244,8 +267,8 @@ def validate_document(
         if value["analysis_outcome"] != "NOT_EVALUABLE":
             if (
                 metrics.get("available_candidate_count") != len(value["candidates"])
-                or metrics["promotion_eligible_candidate_count"] != 0
-                or metrics["qualifying_loci"] != 0
+                or metrics["promotion_eligible_candidate_count"] is not None
+                or metrics["qualifying_loci"] is not None
                 or metrics.get("qualification_status") != "NOT_EVALUATED"
             ):
                 raise ValueError("availability must not be reported as scientific qualification")
@@ -277,11 +300,21 @@ def validate_document(
                 if any(start < 1 or end < start or (row.get("reference_length") and end > row["reference_length"]) for start, end in positions):
                     raise ValueError("invalid reference coverage coordinates")
                 actual[key] = interval_size(positions)
-                if row["aligned_reference_bp"] != actual[key]:
+                if row.get("status") == "NOT_EVALUATED":
+                    if row["aligned_reference_bp"] is not None:
+                        raise ValueError("unmeasured reference coverage must be null")
+                    if actual[key] != 0:
+                        raise ValueError("NOT_EVALUATED reference coverage must not contain intervals")
+                elif row["aligned_reference_bp"] != actual[key]:
                     raise ValueError("reference coverage count does not match intervals")
                 if interval_size([*positions, *expected_intervals.get(key, [])]) != actual[key]:
                     raise ValueError("reference coverage union does not match candidates")
-            if actual != expected_bases or sum(actual.values()) != metrics["total_nonredundant_reference_bp"]:
+            if actual != expected_bases:
+                raise ValueError("nonredundant reference bases do not match candidate union")
+            if metrics.get("reference_coverage_status") == "NOT_EVALUATED":
+                if metrics["total_nonredundant_reference_bp"] is not None:
+                    raise ValueError("unmeasured nonredundant reference bases must be null")
+            elif sum(actual.values()) != metrics["total_nonredundant_reference_bp"]:
                 raise ValueError("nonredundant reference bases do not match candidate union")
     return value
 

@@ -115,7 +115,7 @@ export function renderHome() {
   root.append(h("section", { class: "gi-masthead" }, [
     h("div", { class: "gi-masthead__text" }, [
       h("h1", { text: "Recuperação de sequências candidatas para revisão" }),
-      h("p", { text: "Hospedeiro e banco são escolhas da análise. Suíno e picornavírus são o caso-modelo de validação. Execução local." }),
+      h("p", { text: "Hospedeiro e banco são escolhas da análise. Estudos suínos e de picornavírus já feitos são registro histórico, não o domínio atual. Execução local." }),
       h("div", { class: "gi-btnrow" }, [linkButton("Iniciar nova análise", "#/new"), linkButton("Acompanhar execução", "#/track", "quiet")]),
       h("a", { href: "/help", text: "Ajuda, instalação, bancos e licenças" }),
     ]),
@@ -276,14 +276,14 @@ export async function renderNewAnalysis(store, rerender) {
     card.append(environment.ok ? statusPanel("success", "Ambiente pronto", environment.summary || "Ferramentas obrigatórias disponíveis.") : statusPanel("blocked", "Ambiente com pendências", environment.summary || wizard.loadError || "Conclua a verificação de ferramentas antes de executar."));
   }
   if (wizard.step === 1) {
-    card.append(panelHead("2. Banco viral"));
+    card.append(panelHead("2. Banco de referência"));
     const select = h("select", { id: "wizard-db" });
     select.append(h("option", { value: "", text: "Selecione" }));
     let group;
     let groupName;
     (wizard.databases || []).forEach((item) => {
       const value = databaseValue(item);
-      const name = value.startsWith("picornaviridae_") ? "Família Picornaviridae" : "Alvos específicos";
+      const name = value.startsWith("picornaviridae_") ? "Família Picornaviridae" : "Perfis históricos";
       if (name !== groupName) { group = h("optgroup", { label: name }); select.append(group); groupName = name; }
       group.append(h("option", { value, text: databaseLabel(item) + (item.reference_size_bytes != null ? ` — referência local: ${item.reference_size_bytes} bytes` : " — tamanho local indisponível") }));
     });
@@ -371,7 +371,7 @@ export async function renderNewAnalysis(store, rerender) {
     const details = h("details", { open: "open" }, [h("summary", { text: "Limpeza das leituras e configurações técnicas" })]);
     const kmer = h("input", { id: "wizard-kmer", type: "number", min: "15", max: "127", value: wizard.kmer });
     kmer.addEventListener("change", () => store.set({ wizard: { kmer: kmer.value } }));
-    const host = h("select", { id: "wizard-host" }, [h("option", { value: "none", text: "Sem filtro de hospedeiro" }), h("option", { value: "sus_scrofa", text: "Sus scrofa — exige índice preparado separadamente" }), h("option", { value: "custom", text: "Hospedeiro personalizado" })]);
+    const host = h("select", { id: "wizard-host" }, [h("option", { value: "none", text: "Sem filtro de hospedeiro" }), h("option", { value: "sus_scrofa", text: "Sus scrofa (exemplo opcional de hospedeiro; exige índice preparado separadamente)" }), h("option", { value: "custom", text: "Hospedeiro personalizado" })]);
     host.value = wizard.hostMode;
     host.addEventListener("change", () => {
       const saved = wizard.savedConfig || {};

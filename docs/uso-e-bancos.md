@@ -1,6 +1,10 @@
 # Uso e bancos de referência
 
-O Gene-In não está preso a um hospedeiro nem a uma família viral. Quem analisa escolhe o índice do hospedeiro e o FASTA ou o perfil do banco. Os perfis de picornavírus e o exemplo de Sus scrofa documentam o caso-modelo de validação; outro organismo e outro banco usam os mesmos comandos, com os arquivos correspondentes.
+Quem analisa escolhe o índice do hospedeiro e o FASTA ou o perfil do banco. Perfis de picornavírus e o exemplo opcional Sus scrofa são registro histórico de estudos já feitos. Não são o domínio atual e não foram invalidados. Outro organismo e outro banco usam os mesmos comandos, com os arquivos correspondentes. O domínio de validação está pendente; veja [validação](validacao.md) e o [contrato de saídas](CONTRATO_SAIDAS.md).
+
+| Campo do domínio | Estado |
+|---|---|
+| Tarefa/uso, resolução taxonômica, catálogo e versão, plataforma/biblioteca, matrizes, significado de poucas reads, interferentes, custo dos erros | PENDENTE DE DECISÃO DO AUTOR |
 
 Instale o [ambiente científico](installation-reproducibility.md) e abra `ABRIR_GENEIN.bat` no Windows ou `bash run_linux.sh` no Linux. Os exemplos abaixo usam a CLI da 2.0.2, caminhos Linux e arquivos que devem ser substituídos pelos da sua análise.
 
@@ -20,7 +24,7 @@ estão reunidas em **Ferramentas**; veja o [guia do painel](painel-e-opcoes.md).
 | Comparar a união dos montadores | `--analysis-profile assembly-consensus` | MULTI preserva sequências exclusivas; não é consenso de bases |
 | Montador individual | `--analysis-profile default --assembler spades` | Também aceita `velvet` ou `metaspades` quando a entrada é compatível |
 
-A recuperação curta usa `fragment_recovery_20_100_v1`. As buscas convencionais de contigs longos preservam sua política anterior. Não combine `--assembler` com `assembly-consensus`. MULTI usa Velvet, SPAdes e metaSPAdes; o perfil exige pelo menos dois montadores bem-sucedidos e registra as falhas dos demais.
+O identificador `fragment_recovery_20_100_v1` é política declarada. Não significa que o modo curto, o BLAST curto ou o resgate tenham executado. As buscas convencionais de contigs longos preservam sua política anterior. A rota de 20–100 pb com poucas leituras não foi demonstrada de ponta a ponta no fluxo público. Não combine `--assembler` com `assembly-consensus`. MULTI usa Velvet, SPAdes e metaSPAdes; o perfil exige pelo menos dois montadores bem-sucedidos e registra as falhas dos demais.
 
 ## Bancos: preparar antes de analisar
 
@@ -184,11 +188,11 @@ Na 2.0.2, a tabela completa é gravada em fluxo e o resumo acumula somente o mel
 | Comprimento do HSP | Trecho alinhado a uma referência; pode ser menor que o candidato |
 | `CANDIDATOS_PARA_REVISAO` | Rótulo exibido quando há sequências candidatas. No JSON, os códigos contratuais equivalentes continuam `EVIDENCE_RECOVERED` e `DETECTED` |
 | `SEM_CANDIDATOS_PARA_REVISAO` | Rótulo exibido quando a execução terminou sem candidato. No JSON, os códigos equivalentes continuam `NO_EVIDENCE_RECOVERED` e `NO_SIGNAL` |
-| `DETECTED` / `EVIDENCE_RECOVERED` | Códigos contratuais antigos, ainda gravados nos JSON. A leitura pública correspondente é `CANDIDATOS_PARA_REVISAO` |
+| `DETECTED` / `EVIDENCE_RECOVERED` | Códigos internos de compatibilidade no JSON. A interface e os relatórios mostram candidato para revisão humana. O código cru não é alegação biológica |
 | `NOT_EVALUATED` | Qualificação científica não realizada; disponibilidade não preenche contagens de qualificação |
 | `PANEL_TAXON_PREFERRED` | Preferência entre hits rotulados reportados no painel |
 | `AMBIGUOUS` | Empate ou separação insuficiente |
 
 `WEAK_RECOVERABLE` aparece como `REVIEW` na exportação clássica. Contagens de sequências repetidas não demonstram moléculas independentes. `total_nonredundant_reference_bp` usa a união de posições por referência/segmento entre loci, orientações e perfis; mede bases alinhadas, sem confirmar origem. Consulte `reference_coverage.by_reference` e não some referências distintas como cobertura de um único genoma.
 
-Preserve entradas e hashes, configuração resolvida, manifestos dos bancos, logs, relatórios e exportações. Ausência de candidatos não comprova ausência de vírus. Veja os [limites de validação](validacao.md) e [como citar a execução](citacao.md).
+Preserve entradas e hashes, configuração resolvida, manifestos dos bancos, logs, relatórios e exportações. Nenhum candidato acima do limiar nas condições da análise não exclui a presença do alvo na amostra. Veja os [limites de validação](validacao.md) e [como citar a execução](citacao.md).

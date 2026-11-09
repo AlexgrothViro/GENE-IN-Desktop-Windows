@@ -88,7 +88,7 @@ def render_details(run_dir: str | Path, data: dict) -> str:
         f"| Accessions de referência | {len(accessions)} | sseqid distintos; não somar como genomas recuperados |",
         f"| Montador(es) registrado(s) | {', '.join(assembler_methods) if assembler_methods else 'NOT_RECORDED'} | campo `assembly_method` das queries alinhadas |",
         f"| Candidatos retidos para avaliação posterior | {len(candidates)} | seleção final: NÃO EXECUTADA neste classificador |",
-        f"| Excluídos por gates de promoção | 0 | nenhum gate de promoção foi executado |",
+        "| Excluídos por gates de promoção | não avaliado | nenhum gate de promoção foi executado; zero não é contagem medida |",
         "",
         "| Classe de candidato | Contagem |",
         "|---|---:|",
@@ -114,14 +114,16 @@ def render_details(run_dir: str | Path, data: dict) -> str:
                       "| Referência | Segmento | Bases alinhadas únicas | Estado |",
                       "|---|---|---:|---|"])
         for reference in data.get("reference_coverage", {}).get("by_reference", []):
-            lines.append(f"| `{reference['reference_id']}` | {reference['segment']} | {reference['aligned_reference_bp']} | {reference['status']} |")
+            bases = reference.get("aligned_reference_bp")
+            bases_cell = "não avaliado" if reference.get("status") == "NOT_EVALUATED" or bases is None else bases
+            lines.append(f"| `{reference['reference_id']}` | {reference['segment']} | {bases_cell} | {reference['status']} |")
         lines.extend(["", "Qualificação científica dos candidatos: NOT_EVALUATED. Disponibilidade para revisão não é elegibilidade para confirmação.", "",
                       "| Candidato/locus | Taxon rotulado na referência | Atribuição no painel |",
                       "|---|---|---|"])
         for candidate in candidates:
             lines.append(f"| `{candidate.get('locus_id', '')}` | {candidate.get('taxon') or 'não informado'} | {candidate.get('taxonomic_status', 'NOT_EVALUATED')} |")
         lines.extend(["", "PANEL_TAXON_PREFERRED indica preferência entre os hits taxonômicos reportados no painel; não confirma espécie. AMBIGUOUS mantém a atribuição em revisão."])
-    lines.extend(["", "## Detalhe por candidato/locus", "", "Identidade e comprimento vêm dos HSPs elegíveis associados ao locus. Cobertura de query = bases cobertas na query / comprimento da query. O candidato continua disponível para avaliação; a classe não é uma seleção final.", "", "| Locus | Query(s) | Referência/accession | Classe | Identidade % | Alinhamento máx. (bp) | Query: cobertas/tamanho | Cobertura da query | Especificidade | Suporte | Cobertura reads | Concordância de montagem |", "|---|---|---|---|---:|---:|---|---:|---|---|---|---|"])
+    lines.extend(["", "## Detalhe por candidato/locus", "", "Identidade e comprimento vêm dos HSPs elegíveis associados ao locus. Cobertura de query = bases cobertas na query / comprimento da query. Bitscore, e-value e identidade ordenam alinhamentos; são escores de ranqueamento, não probabilidade. Esta tabela não emite um marcador de empate do melhor hit: a linha mostrada é a de maior bitscore já escolhida pela ordenação existente. O candidato continua disponível para avaliação; a classe não é uma seleção final.", "", "| Locus | Query(s) | Referência/accession | Classe | Identidade % | Alinhamento máx. (bp) | Query: cobertas/tamanho | Cobertura da query | Especificidade | Suporte | Cobertura reads | Concordância de montagem |", "|---|---|---|---|---:|---:|---|---:|---|---|---|---|"])
     for candidate in candidates:
         locus_id = candidate.get("locus_id", "")
         best = best_by_locus.get(locus_id, {})

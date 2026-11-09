@@ -30,7 +30,7 @@
 | Consultar mudanças | [CHANGELOG](../CHANGELOG.md) |
 | Localizar repositórios e contribuições anteriores | [Repositórios e histórico](repositorios-e-historico.md) |
 
-O contrato Evidence continua `2.0.0-alpha.2`, a recuperação é `fragment_recovery_20_100_v1` e a revisão científica é `scientific_review_20261005_v1`. A versão do software não altera retrospectivamente resultados ou portões científicos.
+O contrato Evidence continua `2.0.0-alpha.2`. O nome `fragment_recovery_20_100_v1` é política declarada, não prova de que o braço curto executou. A revisão científica registrada é `scientific_review_20261005_v1`. A versão do software não altera retrospectivamente resultados ou portões científicos. O [contrato de saídas](CONTRATO_SAIDAS.md) e o [domínio de validação](validacao.md) descrevem a leitura atual.
 
 ## Registros de desenvolvimento
 

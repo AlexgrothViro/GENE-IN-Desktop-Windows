@@ -10,7 +10,28 @@ A documentação abaixo descreve o motor Gene-In herdado do repositório de orig
 
 [English](README.en.md) · [Instalação](docs/installation-reproducibility.md) · [Uso e bancos](docs/uso-e-bancos.md) · [Documentação](docs/README.md) · [Citação](docs/citacao.md)
 
-O Gene-In recupera e organiza sequências candidatas de dados de sequenciamento fragmentados para revisão humana. O programa é geral: o hospedeiro e o banco de referência são escolhas de quem analisa. Suíno e picornavírus são apenas o caso-modelo usado na validação, não um limite do programa. Integra controle de qualidade, filtro opcional do hospedeiro, montadores, busca por similaridade, proveniência e exportação. Preserva candidatos de **20–100 pb e maiores**. O resultado depende das entradas, dos adaptadores e das referências; um alinhamento não atribui origem, espécie ou diagnóstico.
+O Gene-In recupera e organiza sequências candidatas de dados de sequenciamento fragmentados para revisão humana. O hospedeiro e o banco de referência são escolhas de quem analisa. O interesse declarado inclui fragmentos de **20–100 pb** e poucas leituras. A rota curta pública **não foi demonstrada de ponta a ponta**. Integra controle de qualidade, filtro opcional do hospedeiro, montadores, busca por similaridade, proveniência e exportação. O resultado depende das entradas, dos adaptadores e das referências. Um alinhamento é candidato para revisão humana e confirmação ortogonal; não é atribuição definitiva nem identificação.
+
+## Domínio de validação
+
+Nenhum campo abaixo tem valor sugerido. Preencher qualquer um é decisão do autor.
+
+| Campo | Estado |
+|---|---|
+| Tarefa/uso | PENDENTE DE DECISÃO DO AUTOR |
+| Resolução taxonômica | PENDENTE DE DECISÃO DO AUTOR |
+| Catálogo e versão | PENDENTE DE DECISÃO DO AUTOR |
+| Plataforma/biblioteca | PENDENTE DE DECISÃO DO AUTOR |
+| Matrizes | PENDENTE DE DECISÃO DO AUTOR |
+| Significado de poucas reads | PENDENTE DE DECISÃO DO AUTOR |
+| Interferentes | PENDENTE DE DECISÃO DO AUTOR |
+| Custo dos erros | PENDENTE DE DECISÃO DO AUTOR |
+
+O que uma execução pode dizer, quando os campos existem: candidato de alinhamento no catálogo informado e na versão registrada; suporte observado; não avaliado; fora do envelope; requer revisão humana e confirmação ortogonal. O contrato de leitura está em [docs/CONTRATO_SAIDAS.md](docs/CONTRATO_SAIDAS.md). O estado por camada está em [docs/validacao.md](docs/validacao.md).
+
+## Registro histórico
+
+Estudos com material suíno e com picornavírus, incluindo listas como PTV, PSV, SVA e EV-G, permanecem como registro do que aquelas análises mediram. Não foram invalidados por esta correção de texto. Também não são requisito atual nem domínio decidido. Sus scrofa permanece apenas como exemplo opcional de hospedeiro, com índice preparado à parte. A frase antiga de “caso-modelo de validação” não rege o escopo. A retirada desse enquadramento também não autoriza leitura para todas as matrizes, plataformas ou táxons.
 
 **2.0.2 — integração de memória sobre a distribuição 2.0.1, na main desde o PR #2 (`572a827`); o instalador (PR #3) também já está na main.** O contrato Evidence continua `2.0.0-alpha.2`, com recuperação `fragment_recovery_20_100_v1` e revisão `scientific_review_20261005_v1`. A [nota da integração](docs/integracao-memoria-22out.md) explica o processamento em disco, as saídas preservadas e o alcance das verificações. Parâmetros, perfis e locks científicos permanecem os mesmos.
 

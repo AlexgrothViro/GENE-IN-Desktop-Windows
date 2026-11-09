@@ -150,3 +150,15 @@ GID-008 requer comparação com normalização pré-definida e execução sem sh
 5. Testar em uma VM separada e descartável, preservando a VM do Grok e seus resultados. Só depois avaliar a atualização do app em uso.
 
 Não há execução automática ao abrir este ZIP.
+
+## Alinhamento de escopo e contrato de saídas — 2026-11-09
+
+Ramo a partir do commit local `0694ec644aa41e54a1afe0c070880839d3b39984`. Não houve mudança de limiar, perfil, padrão científico, classificação nem lista de candidatos.
+
+`desktop/BASE.json` `desktopVersion` passou de `0.1.6` para `0.1.7`, igual a `desktop/package.json`. O empacotador lê a versão do produto em `package.json` e o commit científico em `BASE.json` `commit`. A identidade de dependências usa `base.commit` e `environment-recipe.json` `version`, que permanecem `d3aab5742683a80a74c31f4f3d7786b400ec945b` e `2`. A data `2026-11-05` permanece a data do pin científico, não a data do rótulo do produto. Nenhum script listado na receita foi alterado; o hash da receita não foi reescrito.
+
+Nesta VM, com fastp 0.23.4, SPAdes 3.15.5, BLAST+ 2.12.0+, Bowtie2 2.5.2 e dos2unix 7.5.1 do apt — não o prefixo travado do projeto — `scripts/tests/test_pipeline_e2e_canonical.sh` terminou com saída 0 antes e depois da mudança. FASTA de contigs, TSV de BLAST, FASTA/TSV de candidatos e os campos de identidade dos candidatos ficaram com o mesmo SHA-256. Diferenças em `sample_evidence.json` são de proveniência, domínio e métricas não medidas (`null` no lugar de 0 com estado não medido). O caso F gravou `failure_type=INPUT_INVALID` e `failed_command` com `subject-labels`.
+
+`desktop/scripts/verify-pipeline.py` chegou a executar o teste canônico e falhou depois em `python -m genein run` com `GENEIN_ENV_DIR=/usr`, porque o interpretador desta VM é `/usr/bin/python3` e o verificador de ambiente exige `bin/python` nesse prefixo. Não foi criado atalho. Isso não é resultado científico.
+
+A suíte `scripts/tests/evidence` (214 testes) passou depois do ajuste de RPM não medido para `NA`. `scripts/tests/test_search_profile_contract.py` ainda falha em `config.env.example` ausente; esse arquivo já não existia em `0694ec6`.

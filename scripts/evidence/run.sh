@@ -27,6 +27,11 @@ QUERY_MANIFEST=""
 SUPPLEMENT_ROUTING=""
 ASSEMBLER_USED="${ASSEMBLER_USED:-}"
 EVIDENCE_RESERVATION_TOKEN="${EVIDENCE_RESERVATION_TOKEN:-}"
+OBSERVED_SHORT_FRAGMENT_MODE=""
+OBSERVED_SHORT_FRAGMENT_BLAST=""
+OBSERVED_RESCUE_REQUESTED=""
+OBSERVED_RESCUE_EXECUTED=""
+OBSERVED_RESCUE_REASON=""
 BLAST_SPECS=()
 BLAST_PARAM_SOURCE="external_input_unverified"
 BLAST_SEARCH_COMPLETE=false
@@ -74,6 +79,11 @@ while [[ $# -gt 0 ]]; do
     --query-manifest) QUERY_MANIFEST="$2"; shift 2 ;;
     --supplement-routing) SUPPLEMENT_ROUTING="$2"; shift 2 ;;
     --assembly-method) ASSEMBLER_USED="$2"; shift 2 ;;
+    --observed-short-fragment-mode) OBSERVED_SHORT_FRAGMENT_MODE="$2"; shift 2 ;;
+    --observed-short-fragment-blast) OBSERVED_SHORT_FRAGMENT_BLAST="$2"; shift 2 ;;
+    --observed-rescue-requested) OBSERVED_RESCUE_REQUESTED="$2"; shift 2 ;;
+    --observed-rescue-executed) OBSERVED_RESCUE_EXECUTED="$2"; shift 2 ;;
+    --observed-rescue-reason) OBSERVED_RESCUE_REASON="$2"; shift 2 ;;
     *) echo "[FATAL] invalid evidence-v2 option: $1" >&2; exit 2 ;;
   esac
 done
@@ -413,14 +423,21 @@ state_stage assembly "done" "Contigs fornecidos pelo fluxo 1.1; conclusão ofici
 
 state_stage initial_blast running
 if [[ -n "$COMPOSITE_DB" ]]; then
-  [[ -n "$SUBJECT_LABELS" && -s "$SUBJECT_LABELS" ]] || { echo "[FATAL] composite DB requires --subject-labels" >&2; false; }
+  if [[ -z "$SUBJECT_LABELS" || ! -s "$SUBJECT_LABELS" ]]; then
+    EVIDENCE_FAILURE_TYPE="INPUT_INVALID"
+    EVIDENCE_FAILED_COMMAND="preflight: composite DB requires --subject-labels"
+    echo "[FATAL] composite DB requires --subject-labels" >&2
+    false
+  fi
   python3 "$EVIDENCE_DIR/check_competitive_labels.py" --database "$COMPOSITE_DB" --labels "$SUBJECT_LABELS"
   command -v blastn >/dev/null 2>&1 || { echo "[FATAL] blastn not found" >&2; false; }
   SHORT_RAW="$OUTDIR/blastn-short.tsv"; BLASTN_RAW="$OUTDIR/blastn.tsv"
-  BLAST_SHORT_WORD_SIZE=7; BLAST_SHORT_REWARD=1; BLAST_SHORT_PENALTY=-3
-  BLAST_CONVENTIONAL_WORD_SIZE=11; BLAST_CONVENTIONAL_REWARD=2; BLAST_CONVENTIONAL_PENALTY=-3
-  BLAST_GAPOPEN=5; BLAST_GAPEXTEND=2; BLAST_EVALUE_EFFECTIVE=1000
   if [[ "$QUERIES_HAS_SEQUENCES" == "true" ]]; then
+    BLAST_SHORT_WORD_SIZE=7; BLAST_SHORT_REWARD=1; BLAST_SHORT_PENALTY=-3
+    BLAST_CONVENTIONAL_WORD_SIZE=11; BLAST_CONVENTIONAL_REWARD=2; BLAST_CONVENTIONAL_PENALTY=-3
+    BLAST_GAPOPEN=5; BLAST_GAPEXTEND=2; BLAST_EVALUE_EFFECTIVE=1000
+    BLAST_PARAMETER_ORIGIN="roteador interno do Evidence; valores do perfil executado por blast_router.py nesta chamada"
+    BLAST_PARAMETER_ORIGIN_CODE="PRESET"
     BLAST_ROUTER_ARGS=(--query "$QUERIES" --db "$COMPOSITE_DB" --activation-policy "$ACTIVATION_POLICY" --profiles "$PROFILES")
     [[ -z "$QUERY_MANIFEST" ]] || BLAST_ROUTER_ARGS+=(--recover-short-fragments)
     run_recording_stderr python3 "$EVIDENCE_DIR/blast_router.py" "${BLAST_ROUTER_ARGS[@]}" \
@@ -439,6 +456,11 @@ if [[ -n "$COMPOSITE_DB" ]]; then
     BLAST_SEARCH_COMPLETE=true
     BLAST_DATABASE_SEQUENCE_COUNT=0
     BLAST_MAX_TARGET_SEQS="not_applicable_zero_contigs"
+    BLAST_SHORT_WORD_SIZE="não verificado"; BLAST_SHORT_REWARD="não verificado"; BLAST_SHORT_PENALTY="não verificado"
+    BLAST_CONVENTIONAL_WORD_SIZE="não verificado"; BLAST_CONVENTIONAL_REWARD="não verificado"; BLAST_CONVENTIONAL_PENALTY="não verificado"
+    BLAST_GAPOPEN="não verificado"; BLAST_GAPEXTEND="não verificado"; BLAST_EVALUE_EFFECTIVE="não verificado"
+    BLAST_PARAMETER_ORIGIN="roteador interno não foi chamado porque não havia queries; padrões do perfil não foram gravados como valores efetivos"
+    BLAST_PARAMETER_ORIGIN_CODE="EXTERNAL_UNVERIFIED"
   fi
   BLAST_SPECS=("blastn-short=$SHORT_RAW" "blastn=$BLASTN_RAW")
 fi
@@ -527,6 +549,98 @@ for spec in "${BLAST_SPECS[@]}"; do
   task="${spec%%=*}"; path="${spec#*=}"
   PROVENANCE_ARTIFACTS+=(--artifact "blast_${task}_$(basename "$path")=$path")
 done
+RECONCILE_JSON="${TMPDIR_RUN}/search_provenance_reconciliation.json"
+RECONCILE_ARGS=(--out "$RECONCILE_JSON")
+[[ -z "$SEARCH_PROFILE_MANIFEST" ]] || RECONCILE_ARGS+=(--search-profile-manifest "$SEARCH_PROFILE_MANIFEST")
+[[ -z "$DATABASE_MANIFEST" ]] || RECONCILE_ARGS+=(--database-manifest "$DATABASE_MANIFEST")
+for spec in "${BLAST_SPECS[@]}"; do
+  RECONCILE_ARGS+=(--blast "$spec")
+done
+[[ -z "$OBSERVED_SHORT_FRAGMENT_MODE" ]] || RECONCILE_ARGS+=(--observed-short-fragment-mode "$OBSERVED_SHORT_FRAGMENT_MODE")
+[[ -z "$OBSERVED_SHORT_FRAGMENT_BLAST" ]] || RECONCILE_ARGS+=(--observed-short-fragment-blast "$OBSERVED_SHORT_FRAGMENT_BLAST")
+[[ -z "$OBSERVED_RESCUE_REQUESTED" ]] || RECONCILE_ARGS+=(--observed-rescue-requested "$OBSERVED_RESCUE_REQUESTED")
+[[ -z "$OBSERVED_RESCUE_EXECUTED" ]] || RECONCILE_ARGS+=(--observed-rescue-executed "$OBSERVED_RESCUE_EXECUTED")
+[[ -z "$OBSERVED_RESCUE_REASON" ]] || RECONCILE_ARGS+=(--observed-rescue-reason "$OBSERVED_RESCUE_REASON")
+python3 "$EVIDENCE_DIR/reconcile_search_provenance.py" "${RECONCILE_ARGS[@]}"
+if [[ -n "$COMPOSITE_DB" ]]; then
+  RECONCILE_SCOPE="short"
+  BLAST_EXECUTION_LOCUS="internal_router"
+  BLAST_ROUTER_EXECUTED="$BLAST_SEARCH_COMPLETE"
+  if [[ "$BLAST_SEARCH_COMPLETE" == "true" && "$QUERIES_HAS_SEQUENCES" == "true" ]]; then
+    BLAST_SEARCH_COMPLETE_MEANING="true significa que o roteador interno do Evidence executou a busca composta. Não é identificação biológica e não descreve uma busca externa."
+  elif [[ "$BLAST_SEARCH_COMPLETE" == "true" ]]; then
+    BLAST_SEARCH_COMPLETE_MEANING="true segue o contrato de busca vazia do roteador interno quando não há queries. Os parâmetros numéricos padrão não foram gravados como valores efetivos."
+  else
+    BLAST_SEARCH_COMPLETE_MEANING="false significa que o roteador interno do Evidence não concluiu a busca. Não afirma, sozinho, que nenhuma busca externa tenha ocorrido."
+  fi
+else
+  RECONCILE_SCOPE="external"
+  BLAST_PARAMETER_ORIGIN_CODE="EXTERNAL_UNVERIFIED"
+fi
+VALIDATION_DOMAIN="PENDENTE DE DECISÃO DO AUTOR"
+VALIDATION_DOMAIN_NOT_EVALUATED="Tarefa/uso, resolução taxonômica, catálogo e versão, plataforma/biblioteca, matrizes, significado de poucas reads, interferentes e custo dos erros não estão decididos. Esta execução não preenche esses campos."
+# shellcheck disable=SC2046
+eval "$(python3 - "$RECONCILE_JSON" "$RECONCILE_SCOPE" <<'PY'
+import json, shlex, sys
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+scope = sys.argv[2]
+if scope == "external":
+    mapping = {
+        "blast_parameter_source": "BLAST_PARAM_SOURCE",
+        "blast_search_complete": "BLAST_SEARCH_COMPLETE",
+        "blast_search_complete_meaning": "BLAST_SEARCH_COMPLETE_MEANING",
+        "blast_execution_locus": "BLAST_EXECUTION_LOCUS",
+        "blast_router_executed": "BLAST_ROUTER_EXECUTED",
+        "blastn_word_size": "BLAST_CONVENTIONAL_WORD_SIZE",
+        "blastn_reward": "BLAST_CONVENTIONAL_REWARD",
+        "blastn_penalty": "BLAST_CONVENTIONAL_PENALTY",
+        "blastn_short_word_size": "BLAST_SHORT_WORD_SIZE",
+        "blastn_short_reward": "BLAST_SHORT_REWARD",
+        "blastn_short_penalty": "BLAST_SHORT_PENALTY",
+        "blast_gapopen": "BLAST_GAPOPEN",
+        "blast_gapextend": "BLAST_GAPEXTEND",
+        "blast_evalue": "BLAST_EVALUE_EFFECTIVE",
+        "blast_max_target_seqs": "BLAST_MAX_TARGET_SEQS",
+        "blast_database_sequence_count": "BLAST_DATABASE_SEQUENCE_COUNT",
+        "blast_external_search_provenance_reason": "BLAST_PARAMETER_ORIGIN",
+    }
+    for key, env_name in mapping.items():
+        print(f"{env_name}={shlex.quote(str(data[key]))}")
+for key in (
+    "candidate_recovery_policy_role",
+    "candidate_recovery_policy_note",
+    "short_arm_executed",
+):
+    print(f"{key.upper()}={shlex.quote(str(data[key]))}")
+PY
+)"
+PROVENANCE_EXTRA=()
+while IFS=$'\t' read -r key value; do
+  [[ -n "$key" ]] || continue
+  PROVENANCE_EXTRA+=(--value "${key}=${value}")
+done < <(python3 - "$RECONCILE_JSON" "$RECONCILE_SCOPE" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+scope = sys.argv[2]
+skip = {
+    "blast_parameter_source", "blast_search_complete", "blast_database_sequence_count",
+    "blastn_word_size", "blastn_reward", "blastn_penalty",
+    "blastn_short_word_size", "blastn_short_reward", "blastn_short_penalty",
+    "blast_gapopen", "blast_gapextend", "blast_evalue", "blast_max_target_seqs",
+}
+allowed_short = (
+    "short_fragment_", "read_rescue_", "candidate_recovery_policy_", "short_arm_",
+    "search_profile_manifest_sha256", "parameter_origin_",
+)
+for key in sorted(data):
+    if scope == "short" and not key.startswith(allowed_short):
+        continue
+    if key in skip:
+        continue
+    value = str(data[key]).replace("\t", " ").replace("\n", " ")
+    print(f"{key}\t{value}")
+PY
+)
 python3 "$EVIDENCE_DIR/write_provenance.py" --config "$PROFILES" --out "$OUTDIR/provenance.json" \
   "${PROVENANCE_ARTIFACTS[@]}" \
   --value "run_id=$RUN_ID" --value "sample_id=$SAMPLE" --value "shadow_mode=$SHADOW_MODE" --value "dust=$DUST" \
@@ -567,7 +681,18 @@ python3 "$EVIDENCE_DIR/write_provenance.py" --config "$PROFILES" --out "$OUTDIR/
   --value "blastn_penalty=$BLAST_CONVENTIONAL_PENALTY" \
   --value "blast_gapopen=$BLAST_GAPOPEN" --value "blast_gapextend=$BLAST_GAPEXTEND" \
   --value "blast_evalue=$BLAST_EVALUE_EFFECTIVE" \
-  --value "blast_max_target_seqs=$BLAST_MAX_TARGET_SEQS"
+  --value "blast_max_target_seqs=$BLAST_MAX_TARGET_SEQS" \
+  --value "blast_execution_locus=$BLAST_EXECUTION_LOCUS" \
+  --value "blast_router_executed=$BLAST_ROUTER_EXECUTED" \
+  --value "blast_search_complete_meaning=$BLAST_SEARCH_COMPLETE_MEANING" \
+  --value "blast_parameter_origin=${BLAST_PARAMETER_ORIGIN:-não verificado}" \
+  --value "blast_parameter_origin_code=${BLAST_PARAMETER_ORIGIN_CODE:-EXTERNAL_UNVERIFIED}" \
+  --value "validation_domain=$VALIDATION_DOMAIN" \
+  --value "validation_domain_not_evaluated=$VALIDATION_DOMAIN_NOT_EVALUATED" \
+  --value "candidate_recovery_policy_role=$CANDIDATE_RECOVERY_POLICY_ROLE" \
+  --value "candidate_recovery_policy_note=$CANDIDATE_RECOVERY_POLICY_NOTE" \
+  --value "short_arm_executed=$SHORT_ARM_EXECUTED" \
+  "${PROVENANCE_EXTRA[@]}"
 python3 "$EVIDENCE_DIR/run_state.py" --state "$STATE_FILE" provenance --json "$OUTDIR/provenance.json"
 
 state_stage evidence_classification running

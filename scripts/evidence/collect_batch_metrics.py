@@ -112,9 +112,9 @@ def collect(
                 row["sequence_sha256"] for row in read_tsv(fragment_path)
                 if row.get("sequence_sha256")
             })
-        templates = nonnegative_number(
-            evidence.get("metrics", {}).get("unique_templates"),
-            f"unique template count for sample {sample}",
+        raw_templates = evidence.get("metrics", {}).get("unique_templates")
+        templates = None if raw_templates is None else nonnegative_number(
+            raw_templates, f"unique template count for sample {sample}",
         )
         post_qc = post_qc_reads(root, sample)
         nonhost_path = root / "data" / "host_removed" / f"{sample}_R1.host_removed.fastq.gz"
@@ -123,16 +123,21 @@ def collect(
             nonhost = positive_denominator(
                 nonhost_count, f"non-host denominator for sample {sample}",
             )
-            rpm_nonhost = templates * 1_000_000 / nonhost
         else:
+            nonhost = None
+        if templates is None:
             rpm_nonhost = None
-        rpm_post = templates * 1_000_000 / post_qc
+            rpm_post = None
+        else:
+            rpm_nonhost = None if nonhost is None else templates * 1_000_000 / nonhost
+            rpm_post = templates * 1_000_000 / post_qc
         batch_targets = positive_targets.get(item["batch_id"], set())
         fallback_target = sorted(batch_targets)[0] if len(batch_targets) == 1 else "UNSPECIFIED"
         output.append({
             "batch_id": item["batch_id"], "sample_id": sample,
             "target": item.get("expected_target", "") or fallback_target,
-            "expected_target": item.get("expected_target", ""), "rpm_post_qc": f"{rpm_post:.8f}",
+            "expected_target": item.get("expected_target", ""),
+            "rpm_post_qc": "NA" if rpm_post is None else f"{rpm_post:.8f}",
             "rpm_nonhost": f"{rpm_nonhost:.8f}" if rpm_nonhost is not None else "NA",
             "sequence_hashes": ";".join(hashes), "evidence_level": evidence["evidence_level"],
             "analysis_outcome": evidence["analysis_outcome"],

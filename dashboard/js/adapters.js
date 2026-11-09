@@ -19,8 +19,9 @@ export function jobLabel(value) {
 // Códigos contratuais DETECTED / EVIDENCE_RECOVERED permanecem no JSON.
 // A interface mostra o rótulo neutro.
 const PUBLIC_REVIEW_LABELS = {
-  DETECTED: "Candidatos para revisão",
-  EVIDENCE_RECOVERED: "Candidatos para revisão",
+  DETECTED: "Candidatos para revisão humana",
+  EVIDENCE_RECOVERED: "Candidatos para revisão humana",
+  ACTIONABLE: "Candidato para revisão humana",
   NO_SIGNAL: "Sem candidatos para revisão",
   NO_EVIDENCE_RECOVERED: "Sem candidatos para revisão",
   NOT_EVALUABLE: "Não avaliável",
@@ -39,7 +40,7 @@ export function comparisonMetricValue(run, key) {
     if (labels[state]) return labels[state];
   }
   const value = run.metrics?.[key];
-  if (value == null || value === "") return "Não medido";
+  if (value == null || value === "") return "não avaliado";
   if (value === "NOT_EVALUATED") return "Não avaliado";
   return value;
 }

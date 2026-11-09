@@ -62,7 +62,7 @@ if [[ -s "$ADJ_TSV" ]]; then
 fi
 
 # ---------------------------------------------------------------------------
-# Exportação FASTA dos contigs com hit viral
+# Exportação FASTA dos contigs candidatos para revisão humana
 # ---------------------------------------------------------------------------
 HIT_CONTIGS_FA="${BLAST_OUTDIR}/${SAMPLE}_hit_contigs.fa"
 HIT_CONTIGS_SUMMARY="${BLAST_OUTDIR}/${SAMPLE}_hit_contigs_summary.tsv"
@@ -158,7 +158,8 @@ labels = {
 print("## Perfil de busca")
 print()
 print(f"- **Identidade:** `{manifest.get('identity', '')}`")
-print(f"- **Perfis executados:** {manifest.get('selected', '')}")
+print(f"- **Perfis selecionados no manifesto:** {manifest.get('selected', '')}")
+print("- Seleção no manifesto não significa que o braço curto ou o resgate tenham executado.")
 requested = manifest.get("requested") or "nenhum (padrão público)"
 print(f"- **Perfis pedidos no run:** {requested}")
 print()
@@ -188,9 +189,15 @@ fi
   echo "- Tipo de falha de montagem: ${ASSEMBLY_FAILURE_TYPE:-Nenhuma}"
   echo "- Contigs gerados: ${contig_count}"
   echo "- Maior contig (bp): ${max_len}"
-  echo "- Resgate de leituras (Read-level) acionado: $([[ ${RESCUE_TRIGGERED:-0} -eq 1 ]] && echo "Sim" || echo "Não")"
+  if [[ -z "${RESCUE_TRIGGERED+x}" ]]; then
+    echo "- Resgate de leituras (Read-level): não verificado (RESCUE_TRIGGERED não foi informado a este relatório)"
+  elif [[ "${RESCUE_TRIGGERED}" -eq 1 ]]; then
+    echo "- Resgate de leituras (Read-level) acionado: sim, conforme RESCUE_TRIGGERED desta execução"
+  else
+    echo "- Resgate de leituras (Read-level) acionado: não, conforme RESCUE_TRIGGERED desta execução"
+  fi
   echo
-  echo "## BLAST (vs banco viral selecionado)"
+  echo "## BLAST (vs banco de referência selecionado)"
   echo "- HSPs/alinhamentos tabulares: ${hit_count} (um qseqid pode ter múltiplos HSPs e referências)"
   if [[ -n "$top_adj_summary" ]]; then
     echo "- Melhor identidade ajustada: ${top_adj_summary}"
@@ -230,39 +237,39 @@ fi
   echo "| Contigs sem hit | ${_sel_no_hit} | mantidos no ledger como NO_BLAST_HIT |"
   echo
   echo "- **Regra de melhor hit:** classe, identidade ajustada, bitscore, cobertura da query e e-value, nessa ordem."
-  echo "- **Filtros deste relatório:** classes ALL e comprimento mínimo 0 bp; nenhuma classe ou comprimento foi excluído. A classe REVIEW permanece registrada e não compõe a alegação canônica ACTIONABLE."
+  echo "- **Filtros deste relatório:** classes ALL e comprimento mínimo 0 bp; nenhuma classe ou comprimento foi excluído. A classe REVIEW permanece registrada para revisão humana e não entra no conjunto exportado como candidato principal."
   echo "- **Seleção final para interpretação:** não executada por este relatório; exportação FASTA é retenção de candidatos, não seleção científica final."
   echo "- **Ledger completo:** \`${BLAST_OUTDIR}/${SAMPLE}_selection_ledger.tsv\`; resumo: \`${SELECTION_SUMMARY}\`. Loci não são calculados pelo relatório clássico; consulte a tabela Evidence V2 quando disponível."
   echo
 
-  # -----------------------------------------------------------------------
-  # Nova seção: Contigs com Hit Viral (FASTA exportado)
-  # -----------------------------------------------------------------------
-  echo "## Contigs com Hit Viral – Exportação FASTA"
+  echo "## Contigs candidatos para revisão humana"
+  echo
+  echo "Os contigs abaixo são candidatos de alinhamento no banco selecionado. Não são identificação, presença do alvo na amostra nem confirmação externa."
+  echo "Bitscore, identidade e e-value ranqueiam alinhamentos. Não são probabilidade."
+  echo "O conjunto exportado para revisão humana reúne classes internas de compatibilidade. O código interno não é exibido neste texto; a coluna correspondente permanece só na tabela para leitura por programa."
   echo
   if [[ "${_ec_count}" -gt 0 ]] 2>/dev/null; then
     echo "- **Arquivo FASTA:** \`${HIT_CONTIGS_FA}\`"
     echo "- **Summary TSV:** \`${HIT_CONTIGS_SUMMARY}\`"
     echo "- **Total de contigs exportados:** ${_ec_count}"
-    echo "- **Referências virais distintas atingidas:** ${_ec_refs}"
+    echo "- **Referências distintas no banco selecionado:** ${_ec_refs}"
     echo
-    echo "### Distribuição por legacy_label"
+    echo "### Distribuição por classe legada de compatibilidade"
     echo
-    echo "| Classe | Contigs |"
+    echo "| Classe interna | Contigs |"
     echo "|---|---:|"
     [[ "${_ec_strong}"       -gt 0 ]] 2>/dev/null && echo "| STRONG           | ${_ec_strong}   |"
     [[ "${_ec_strong_div}"   -gt 0 ]] 2>/dev/null && echo "| STRONG_DIVERGENT | ${_ec_strong_div} |"
     [[ "${_ec_moderate}"     -gt 0 ]] 2>/dev/null && echo "| MODERATE         | ${_ec_moderate} |"
     [[ "${_ec_weak}"         -gt 0 ]] 2>/dev/null && echo "| WEAK_RECOVERABLE | ${_ec_weak}     |"
     [[ "${_ec_review}"       -gt 0 ]] 2>/dev/null && echo "| REVIEW           | ${_ec_review}   |"
-    echo "- **Contigs ACTIONABLE na alegação canônica:** ${_ec_canonical}"
+    echo "- **Contigs candidatos para revisão humana neste conjunto:** ${_ec_canonical}"
     if [[ "${_ec_review}" -gt 0 ]] 2>/dev/null; then
       echo
-      echo "> **Nota:** hits REVIEW são sinal para auditoria/revisão -- não participam"
-      echo "> da alegação canônica do pipeline. Apenas hits confidence_tier=ACTIONABLE"
-      echo "> compõem essa alegação; um REVIEW secundário nunca substitui um hit"
-      echo "> ACTIONABLE do mesmo contig. Veja a coluna confidence_tier em"
-      echo "> \`${HIT_CONTIGS_SUMMARY}\`."
+      echo "> **Nota:** a classe REVIEW permanece para auditoria humana."
+      echo "> Ela não substitui outro contig do mesmo conjunto."
+      echo "> A coluna de compatibilidade fica em \`${HIT_CONTIGS_SUMMARY}\` para programas;"
+      echo "> este relatório não a usa como alegação biológica."
     fi
     echo
     echo "### Tamanho dos contigs exportados (bp)"
@@ -279,8 +286,8 @@ fi
     echo
     echo "> O arquivo FASTA contém os contigs candidatos e as métricas calculadas para o banco selecionado."
   else
-    echo "_Nenhum contig com hit viral foi exportado para esta amostra._"
-    echo "- **Contigs ACTIONABLE na alegação canônica:** 0"
+    echo "_Nenhum contig candidato foi exportado para revisão humana nesta amostra._"
+    echo "- **Contigs candidatos para revisão humana neste conjunto:** não avaliado quando a exportação está vazia; zero não é medição de ausência."
     if [[ -f "$HIT_CONTIGS_FA" ]]; then
       echo
       echo "_(Arquivo FASTA vazio gerado em: \`${HIT_CONTIGS_FA}\`)_"

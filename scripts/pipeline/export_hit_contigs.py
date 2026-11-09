@@ -2,7 +2,7 @@
 """
 06_export_hit_contigs.py
 ------------------------
-Exporta contigs da montagem que tiveram hit viral classificado pelo pipeline
+Exporta contigs da montagem classificados para revisão humana.
 Gene-In para um arquivo FASTA, usando o labeled_hits.tsv como fonte de
 evidência e o contigs.fa como fonte de sequências.
 
@@ -321,7 +321,7 @@ def emit_stats(
 def main() -> None:
     ap = argparse.ArgumentParser(
         description=(
-            "Exporta contigs com hit viral classificado para FASTA.\n"
+            "Exporta contigs candidatos para revisão humana em FASTA.\n"
             "Deduplicação automática: um único registro FASTA por contig,\n"
             "escolhendo o melhor hit por:\n"
             "  evidence_class (STRONG > STRONG_DIVERGENT > MODERATE > WEAK_RECOVERABLE > REVIEW > DISCORDANT)\n"
