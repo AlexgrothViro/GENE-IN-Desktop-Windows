@@ -48,15 +48,19 @@ def tool_record(command: str) -> dict[str, str]:
     }
 
 
-def distribution_identity() -> dict[str, str]:
-    """Software version and commit, kept apart from the Evidence contract."""
-    root = Path(__file__).resolve().parents[2]
+def distribution_identity(root: Path | None = None) -> dict:
+    """Engine and desktop build identities, kept apart from the Evidence contract."""
+    root = (root or Path(__file__).resolve().parents[2]).resolve()
     src = str(root / "src")
     if src not in sys.path:
         sys.path.insert(0, src)
-    from genein.identity import software_version, source_commit
+    from genein.identity import build_identity, software_version, source_commit
 
-    return {"software_version": software_version(root), "source_commit": source_commit(root)}
+    return {
+        "software_version": software_version(root),
+        "source_commit": source_commit(root),
+        "build_identity": build_identity(root),
+    }
 
 
 def main() -> None:

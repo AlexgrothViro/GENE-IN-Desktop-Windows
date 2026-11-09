@@ -145,6 +145,11 @@ class ArtifactIntegrityTests(unittest.TestCase):
                 write_provenance.main()
             provenance = json.loads(output.read_text(encoding="utf-8"))
             self.assertEqual(provenance["artifacts"]["primary_metric"]["path"], "metric.tsv")
+            self.assertEqual(provenance["build_identity"]["desktop"]["version"], "0.1.7")
+            self.assertEqual(
+                provenance["build_identity"]["engine"]["version"],
+                provenance["software_version"],
+            )
             final.parent.mkdir(parents=True)
             staging.replace(final)
             validate_provenance(final / "provenance.json")

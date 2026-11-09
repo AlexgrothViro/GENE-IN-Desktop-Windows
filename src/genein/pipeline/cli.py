@@ -15,7 +15,7 @@ import subprocess
 import sys
 import uuid
 
-from genein.identity import source_commit, software_version
+from genein.identity import build_identity, source_commit, software_version
 from genein.paths import user_config_env_path
 from .sample import BatchCancelled, ProcessRunner
 
@@ -313,6 +313,7 @@ def run(args) -> int:
     receipt = {"schema_version": "1.0", "kind": "genein_launcher_receipt",
                "software_version": software_version(identity_root),
                "source_commit": source_commit(identity_root),
+               "build_identity": build_identity(identity_root),
                "run_id": run_id, "sample": _command_sample(command),
                "source_root": str(root), "output_root": str(output),
                "command": command, "started_at": datetime.now(timezone.utc).isoformat(),
