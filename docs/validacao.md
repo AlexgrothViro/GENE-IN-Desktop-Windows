@@ -17,13 +17,9 @@ Nenhum campo tem valor sugerido.
 | Interferentes | PENDENTE DE DECISÃO DO AUTOR |
 | Custo dos erros | PENDENTE DE DECISÃO DO AUTOR |
 
-Leitura permitida, quando o dado existe: candidato de alinhamento no catálogo X versão Y; suporte observado; não avaliado; fora do envelope; requer revisão humana e confirmação ortogonal.
+Leitura permitida, quando o dado existe: candidato de alinhamento no catálogo X versão Y; suporte observado; não avaliado; fora do envelope; requer revisão humana e confirmação ortogonal. O Gene-In não estabelece táxon novo e não estima completude de genoma.
 
 Este texto não alega uso clínico, conformidade regulatória nem quantificação de carga. O [contrato de saídas](CONTRATO_SAIDAS.md) separa candidato, atribuição, suporte observado e confirmação externa. O programa não emite a confirmação externa.
-
-Como contexto, não como conformidade: o sumário do Manual Terrestre da WOAH, consultado em 2026-11-09, lista o capítulo 1.1.7 como “Standards for high throughput sequencing, bioinformatics and computational genomics”, versão adotada em maio de 2016 ([sumário](https://www.woah.org/fileadmin/Home/eng/Health_standards/tahm/A_summry.htm)). O capítulo de validação de ensaios nesse mesmo sumário é o 1.1.6. Nenhum dos dois é aceite deste repositório.
-
-Nota de comparador, não resultado do Gene-In: a ajuda do CZ ID registra que alinhamentos de nucleotídeo menores que 36 pb são filtrados pelo pipeline ([Filter Sample Report Table](https://chanzuckerberg.zendesk.com/hc/en-us/articles/360036305973-Filter-Sample-Report-Table), consulta em 2026-11-09). O manual do Kraken 2 registra k = 35 como padrão e que sequências menores que k não são classificadas ([Custom Databases](https://kraken2.readthedocs.io/en/latest/custom_databases.html)). Com esse padrão, Kraken 2 não é comparador para 20–34 pb. Não há, neste repositório, declaração verificada de outra ferramenta como validação dessa faixa.
 
 ## O que os registros sustentam, por camada
 
@@ -36,6 +32,12 @@ O PASS de 150 pb não entra na linha de 20–100 pb.
 | Real, uma run pública com spike-in no pacote daquele módulo | Alinhamentos de um subconjunto a um catálogo de três referências, sem verdade por read | Desempenho por amostra, coorte, uso clínico |
 | Windows | Registro de verificação de pacote; instalador final da 0.1.7 não aceito | Produto instalável |
 | IA / avaliador | Proposta escrita, sem execução neste material | Benefício de um avaliador ou de um modelo de linguagem |
+
+## Notas sobre comparadores
+
+Não são resultado do Gene-In. Como contexto, não como conformidade: o sumário do Manual Terrestre da WOAH, consultado em 2026-11-09, lista o capítulo 1.1.7 como “Standards for high throughput sequencing, bioinformatics and computational genomics”, versão adotada em maio de 2016 ([sumário](https://www.woah.org/fileadmin/Home/eng/Health_standards/tahm/A_summry.htm)). O capítulo de validação de ensaios nesse mesmo sumário é o 1.1.6. Nenhum dos dois é aceite deste repositório.
+
+A ajuda do CZ ID registra que alinhamentos de nucleotídeo menores que 36 pb são filtrados pelo pipeline ([Filter Sample Report Table](https://chanzuckerberg.zendesk.com/hc/en-us/articles/360036305973-Filter-Sample-Report-Table), consulta em 2026-11-09). O manual do Kraken 2 registra k = 35 como padrão e que sequências menores que k não são classificadas ([Custom Databases](https://kraken2.readthedocs.io/en/latest/custom_databases.html)). Com esse padrão, Kraken 2 não é comparador para 20–34 pb.
 
 ## Registro histórico
 

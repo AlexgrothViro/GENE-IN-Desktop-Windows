@@ -385,7 +385,7 @@ export async function renderNewAnalysis(store, rerender) {
     hostName.addEventListener("change", () => store.set({ wizard: { hostName: hostName.value.trim() } }));
     hostIndex.addEventListener("change", () => store.set({ wizard: { hostIndexPrefix: hostIndex.value.trim() } }));
     details.append(field("Nome do hospedeiro personalizado", hostName, "Obrigatório para hospedeiro personalizado."), field("Prefixo do índice Bowtie2", hostIndex, "Informe o prefixo sem .1.bt2. O índice deve ser preparado previamente; não acompanha o pacote. Para Sus scrofa, vazio usa o prefixo salvo para esse hospedeiro."));
-    details.append(button("Validar índice de hospedeiro", async () => {
+    details.append(button("Conferir índice de hospedeiro", async () => {
       try {
         const response = await postJSON("/api/host-index/validate", { prefix: hostIndex.value.trim() });
         toast(response.valid ? "Índice completo disponível." : response.reason || "Índice indisponível.", response.valid ? "success" : "error");
@@ -524,7 +524,7 @@ export async function renderTrack(store, rerender, requestedJobId = "") {
     if (status === "running") {
       root.append(h("div", { class: "gi-btnrow" }, button("Cancelar execução", (event) => {
         let close;
-        const confirm = button("Confirmar cancelamento", async () => {
+        const confirm = button("Seguir com o cancelamento", async () => {
           confirm.disabled = true;
           try { await postJSON(`/api/job/${encodeURIComponent(active.id)}/cancel`, {}); close(); rerender(); }
           catch (error) { confirm.disabled = false; toast(error.message, "error"); }
@@ -598,7 +598,7 @@ export async function renderResults(store, selectedRunId = "") {
     root.append(statusPanel("empty", "Validando resultados", "Os arquivos estão sendo verificados em segundo plano. Atualize esta página em instantes."));
     root.append(button("Atualizar resultados", () => location.reload(), "secondary"));
   } else if (run.evidence) {
-    root.append(button("Revalidar arquivos", async () => {
+    root.append(button("Conferir arquivos de novo", async () => {
       try {
         await getJSON(`/api/evidence/result?run=${encodeURIComponent(run.id)}&refresh=1`);
         toast("Revalidação solicitada. Atualize os resultados em instantes.");
@@ -617,7 +617,7 @@ export async function renderResults(store, selectedRunId = "") {
         [["candidate_fasta", "Sequências candidatas (FASTA)"], ["candidate_sequences", "Tabela de candidatos"], ["candidate_queries", "Origens e rastreabilidade"]].forEach(([type, label]) => {
           if (available.has(type)) recoveryActions.append(linkButton(label, `/api/evidence/artifact?run=${encodeURIComponent(run.id)}&type=${encodeURIComponent(type)}`, "secondary"));
         });
-        if (recoveryActions.childNodes.length) root.append(panel("Sequências recuperadas para revisão", [h("p", { text: "Contigs e reads candidatos são preservados com seu comprimento e origem. A presença de um alinhamento exige avaliação posterior da especificidade e do suporte." }), recoveryActions]));
+        if (recoveryActions.childNodes.length) root.append(panel("Sequências recuperadas para revisão", [h("p", { text: "Contigs e reads candidatos são preservados com seu comprimento e origem. Um alinhamento pede revisão humana do suporte e do painel." }), recoveryActions]));
         root.append(panel("Dimensões da análise", [
           analysisDimensions({
             execution_status: summary.metadata.execution_status,

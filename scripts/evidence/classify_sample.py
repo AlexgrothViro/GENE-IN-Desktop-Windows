@@ -289,17 +289,22 @@ def classify(sample: str, loci: list[dict[str, str]], competitive: list[dict[str
     if candidates:
         caveats.append("Candidatos recuperados para triagem humana; DETECTED é o código de recuperação, não confirmação de origem viral ou espécie.")
         if specificity_status == "NON_TARGET_BEST":
-            caveats.append("O melhor alinhamento competitivo é de um não alvo; os candidatos permanecem disponíveis como sinais não confirmados.")
+            caveats.append("O melhor alinhamento competitivo é de um não alvo; os candidatos permanecem disponíveis para revisão humana.")
         elif specificity_status != "TARGET_SPECIFIC":
             caveats.append("A especificidade do grupo alvo não foi estabelecida para todos os candidatos.")
         if any(c["support"]["status"] != "SUPPORT_AVAILABLE" for c in candidates):
             caveats.append("Suporte por reads não foi medido para todos os candidatos; métrica indisponível fica nula e não é zero medido.")
         if any(c["support"]["status"] == "SUPPORT_AVAILABLE" and c["support"]["unique_templates"] == 0 for c in candidates):
             caveats.append("Há candidato com suporte medido e zero templates independentes registrados.")
-        if control_status not in {"CONTROL_BELOW_SAMPLE", "CONTROL_NOT_DETECTED", "CONTROL_NOT_APPLICABLE"}:
+        if control_status == "UNCONTROLLED":
             caveats.append(
                 "Sem controle negativo nesta execução, a leitura fica em candidato ou atribuição. "
                 "UNCONTROLLED não é um resultado negativo biológico."
+            )
+        elif control_status not in {"CONTROL_BELOW_SAMPLE", "CONTROL_NOT_DETECTED", "CONTROL_NOT_APPLICABLE"}:
+            caveats.append(
+                f"Estado de controle {control_status}: há ressalva de controle. "
+                "A leitura fica em candidato ou atribuição. Isso não afirma falta de controle na amostra."
             )
         caveats.append("A atribuição taxonômica é condicionada ao painel e aos hits reportados; preferência no painel não é confirmação de espécie.")
         if any(r["status"] != "AVAILABLE" for r in aligned_references):

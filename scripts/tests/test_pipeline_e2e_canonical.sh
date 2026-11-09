@@ -194,6 +194,39 @@ PY
 echo "[E4] recovered candidate"
 run_canonical "$SAMPLE_R" "$RUN_R"
 assert_json "$EVIDENCE_ROOT/runs/$RUN_R" EVIDENCE_RECOVERED success
+python3 - "$EVIDENCE_ROOT/runs/$RUN_R/sample_evidence.json" "$WORK/pipeline/results/reports/${SAMPLE_R}_summary.md" <<'PY'
+import json, sys
+from pathlib import Path
+evidence = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+params = evidence["provenance"]["parameters"]
+for key, expected in {
+    "short_fragment_mode_requested": "false",
+    "short_fragment_mode_executed": "false",
+    "short_fragment_mode_state": "skipped",
+    "short_fragment_blast_requested": "false",
+    "short_fragment_blast_executed": "false",
+    "read_rescue_requested": "false",
+    "read_rescue_executed": "false",
+}.items():
+    if params.get(key) != expected:
+        raise SystemExit(f"{key}={params.get(key)!r} expected {expected}")
+for key in ("short_fragment_mode_reason", "short_fragment_blast_reason", "read_rescue_reason"):
+    if not params.get(key):
+        raise SystemExit(f"missing {key}")
+if params.get("blast_parameter_source") == "external_search_profile_manifest_verified":
+    raise SystemExit("path-only source name is no longer accepted")
+if params.get("blast_external_search_provenance") != "verified_path_size_sha256":
+    raise SystemExit(f"provenance={params.get('blast_external_search_provenance')!r}")
+if params.get("blast_tsv_sha256_manifest") in (None, "", "não verificado"):
+    raise SystemExit("manifest sha256 missing")
+if params.get("blast_tsv_sha256_manifest") != params.get("blast_tsv_sha256_observed"):
+    raise SystemExit("tsv sha256 mismatch")
+summary = Path(sys.argv[2]).read_text(encoding="utf-8")
+for needle in ("## Banco desta execução", "## Braço curto e resgate", "Modo de fragmento curto", "skipped"):
+    if needle not in summary:
+        raise SystemExit(f"summary missing {needle}")
+print("PASS short arm, hash linkage and per-sample DB banner")
+PY
 if ! grep -q "HOST_FILTER_ENABLED=false; reads seguem sem etapa Bowtie2 de hospedeiro." \
     "${WORK}/pipeline/logs/${SAMPLE_R}_pipeline.log"; then
   echo "host filter opt-in was not recorded" >&2

@@ -60,7 +60,7 @@ Labels ausentes no banco composto, no runner, gravam `INPUT_INVALID`, estágio `
 
 Vocabulário de leitura: `MEASURED`, `NOT_EVALUATED`, `NOT_APPLICABLE`. O JSON guarda os estados já existentes e o valor numérico só quando a medição ocorreu. Métrica não medida é `null` com o estado, nunca `0` por omissão. Zero numérico só permanece quando o estado diz que a medição ocorreu, por exemplo suporte `SUPPORT_AVAILABLE` ou cobertura `AVAILABLE` / `INSUFFICIENT_COVERAGE`.
 
-Precedente de leitura, não resultado deste programa: CheckV separa vírus não determinado; geNomad pode registrar `fdr` como `NA`. A regra local é a mesma ideia: indisponível não é zero.
+Precedente de leitura, não resultado deste programa: no CheckV, `Not-determined` é a faixa de qualidade usada quando a completude não pode ser estimada. O geNomad calcula `fdr` só com a calibração de escore ligada, e essa calibração vem desligada por padrão. A regra local é outra: métrica não medida fica nula, não zero.
 
 | Estado de leitura | Estados já gravados | Valor |
 |---|---|---|
@@ -78,9 +78,23 @@ Precedente de leitura, não resultado deste programa: CheckV separa vírus não 
 | `total_nonredundant_reference_bp` | união de posições alinhadas | base na referência | referência/segmento com intervalos | número se o estado da cobertura de referência não é `NOT_EVALUATED`; senão `null` | origem biológica |
 | `qualification_status` | se a qualificação científica rodou | amostra | a análise | `NOT_EVALUATED` neste classificador | aprovação |
 
+O Gene-In não estabelece táxon novo e não estima completude de genoma.
+
 ## Melhor hit
 
-Onde o relatório mostra um melhor hit, a ordenação existente é bitscore, depois e-value, depois identidade. São escores de ranqueamento, não probabilidade. O contrato não cria coluna nova na tabela científica. Empate explícito do melhor hit não é um campo já gravado; ver a lista de melhorias fora deste PR.
+São escores de ranqueamento, não probabilidade. A ordenação não foi alterada. Cada relatório usa a regra que já tinha:
+
+| Relatório | Ordenação que o código aplica | Onde |
+|---|---|---|
+| Resumo clássico e FASTA de contigs | classe, identidade ajustada, bitscore, cobertura da query, e-value | `export_hit_contigs.py` e a frase em `report_minimal.sh` |
+| Resgate de reads | maior bitscore por qseqid, entre os que passam o filtro | `filter_rescue_reads.py` |
+| Tabela do relatório Evidence | maior bitscore entre HSPs elegíveis do locus, só para a linha exibida | `report_details.py` |
+
+Empate explícito do melhor hit não é campo gravado.
+
+## Coluna de máquina no TSV de contigs
+
+`confidence_tier` em `*_hit_contigs_summary.tsv` e no cabeçalho FASTA continua com os códigos internos, entre eles `ACTIONABLE`. É código de máquina para compatibilidade. A coluna `reading_label` traz a leitura: candidato para revisão humana, ou candidato para auditoria humana. O relatório em Markdown não repete o código.
 
 ## Proveniência
 
@@ -102,12 +116,63 @@ Códigos de origem, convenção deste projeto, sem norma externa que os prescrev
 
 `blast_search_complete=false` significa que o roteador interno do Evidence não executou a busca. Não significa que uma busca externa deixou de ocorrer. Leia `blast_router_executed`, `blast_execution_locus` e `blast_external_search_provenance`.
 
-`fragment_recovery_20_100_v1` é política declarada. `short_fragment_mode_*`, `short_fragment_blast_*` e `read_rescue_*` separam solicitado, executado e não verificado, com motivo. Solicitado não é executado.
+`blast_parameter_source=external_manifest_path_size_sha256` só aparece quando caminho, tamanho e SHA-256 do TSV coincidem com o manifesto. `path_matched_unverified` significa que só o caminho coincidiu, ou que o manifesto não tem SHA-256: os parâmetros da busca não são copiados. O nome antigo `external_search_profile_manifest_verified` não é mais emitido. `*_origin_code=EXTERNAL_UNVERIFIED` continua dizendo que DEFAULT, USER ou PRESET não foram provados, mesmo quando o arquivo do TSV foi conferido.
 
-`validation_domain` no JSON e no relatório é a frase `PENDENTE DE DECISÃO DO AUTOR`, mais o texto do que não foi decidido.
+`fragment_recovery_20_100_v1` é política declarada. Solicitado não é executado.
 
-## Domínio e comparadores
+## Campos de proveniência
 
-Os campos de domínio estão em [validacao.md](validacao.md). Não há valor sugerido.
+| Campo | Significado | Unidade | Denominador | Estados | Não significa |
+|---|---|---|---|---|---|
+| `software_version` | versão do programa no recibo | texto | a execução | string | contrato Evidence |
+| `source_commit` | commit registrado | hash | a execução | string | que a main pública seja esse commit |
+| `blast_execution_locus` | onde a busca que o Evidence vê foi feita | execução | a corrida | `external_tsv`, `internal_router` | identificação |
+| `blast_router_executed` | se o roteador interno rodou | execução | a corrida | `true`, `false` | que a busca externa não ocorreu |
+| `blast_search_complete` | conclusão do roteador interno | execução | a corrida | `true`, `false` | busca externa ausente |
+| `blast_external_search_provenance` | ligação do TSV externo ao manifesto | arquivo | o TSV de contigs | `verified_path_size_sha256`, `path_matched_unverified`, `unverified` | escolha DEFAULT/USER/PRESET |
+| `blast_tsv_size_manifest` / `blast_tsv_size_observed` | tamanho do TSV | byte | o arquivo | número ou `não verificado` | número de hits |
+| `blast_tsv_sha256_manifest` / `blast_tsv_sha256_observed` | hash do TSV | SHA-256 | o arquivo | hex ou `não verificado` | hash do banco |
+| `blastn_word_size`, `blast_evalue`, `blast_task` | parâmetro copiado só após a conferência | o parâmetro | a busca ligada | valor ou `não verificado` | parâmetro padrão inventado |
+| `blast_database` | caminho do banco no manifesto ligado | caminho | o banco da busca | caminho ou `não verificado` | nome configurado `DB` |
+| `blast_database_generation_id` | geração lida do manifesto | texto | o manifesto de geração | valor ou `não verificado` | versão de accession |
+| `blast_database_source_fasta_sha256` | hash do FASTA fonte | SHA-256 | o FASTA declarado | hex ou `não verificado` | hash do TSV |
+| `blast_database_taxonomy` | taxonomia só se o manifesto já traz | texto | o manifesto | texto ou `não verificado` | táxon novo |
+| `blast_database_accession_version` | accession.version só se o manifesto já traz | accession.version | o manifesto | texto ou `não verificado` | accession inferida do FASTA |
+| `*_origin_code` | classe de quem escolheu o valor | código | o parâmetro | `EXTERNAL_UNVERIFIED` ou `PRESET` no roteador interno executado | que o número seja desconhecido |
 
-Nota de comparador, não resultado do Gene-In: alinhamentos de nucleotídeo menores que 36 pb são filtrados no pipeline descrito pela ajuda do CZ ID; o Kraken 2 com k = 35 não classifica sequência mais curta que k. Com o padrão, não é comparador para 20–34 pb. Este repositório não declara outra ferramenta como validação dessa faixa e não alega conformidade com o Manual Terrestre da WOAH.
+## Braço curto
+
+| Campo | Significado | Unidade | Denominador | Estados | Não significa |
+|---|---|---|---|---|---|
+| `short_fragment_mode_requested` | se o modo foi pedido | execução | a amostra | `true`, `false`, `não verificado` | que o BLAST curto rodou |
+| `short_fragment_mode_executed` | se houve FASTA curto com conteúdo ligado | execução | a amostra | `true`, `false`, `não verificado` | recuperação de 20–100 pb demonstrada |
+| `short_fragment_mode_state` | leitura do par anterior | execução | a amostra | `executed`, `skipped`, `requested`, `não verificado` | política `fragment_recovery_20_100_v1` |
+| `short_fragment_mode_reason` | motivo do estado | texto | a amostra | frase | limiar novo |
+| `short_fragment_blast_requested` | se o BLAST curto foi pedido | execução | a amostra | `true`, `false`, `não verificado` | execução |
+| `short_fragment_blast_executed` | se o TSV curto tem conteúdo | execução | a amostra | `true`, `false`, `não verificado` | hit biológico |
+| `short_fragment_blast_state` | leitura do par | execução | a amostra | os mesmos de `mode_state` | braço demonstrado |
+| `short_fragment_blast_reason` | motivo | texto | a amostra | frase | parâmetro efetivo |
+| `read_rescue_requested` | se o fluxo solicitou resgate | execução | a amostra | `true`, `false`, `não verificado` | que o FASTA exista |
+| `read_rescue_executed` | se o FASTA de resgate tem conteúdo | execução | a amostra | `true`, `false`, `não verificado` | candidato promovido |
+| `read_rescue_state` | leitura do par | execução | a amostra | `executed`, `skipped`, `requested`, `não verificado` | resgate implícito |
+| `read_rescue_reason` | motivo observado pelo fluxo | texto | a amostra | frase | motivo inventado na ausência da flag |
+| `short_arm_executed` | verdadeiro se algum dos três executou | execução | a amostra | `true`, `false`, `não verificado` | que os três tenham rodado |
+| `candidate_recovery_policy` | nome declarado | texto | a execução | `fragment_recovery_20_100_v1` ou `legacy_query_input` | execução do braço |
+| `candidate_recovery_policy_role` | papel desse nome | texto | a execução | `politica_declarada` | resultado |
+
+## Domínio de validação na saída
+
+| Campo | Significado | Unidade | Denominador | Estados | Não significa |
+|---|---|---|---|---|---|
+| `validation_domain` | frase fixa do domínio ainda não decidido | texto | a execução | `PENDENTE DE DECISÃO DO AUTOR` | domínio preenchido |
+| `validation_domain_not_evaluated` | lista do que esta execução não decide | texto | a execução | a frase dos oito campos | que esses campos tenham sido medidos |
+
+## Leitura de documento antigo e RPM de lote
+
+Documento gerado por `0694ec6` tem schema `2.0` e não tem `metrics.unavailable_metric_encoding`. Nesse caso o validador aceita `0` em métrica não medida como placeholder antigo. Documento novo grava `unavailable_metric_encoding=null` e recusa esse `0`. A lista de candidatos não muda.
+
+No coletor de lote, `rpm_post_qc` era `0.00000000` quando `unique_templates` vinha do placeholder. Agora, template não medido (`null`) produz `NA`. Denominador pós-QC medido como zero continua erro. `NA` não é zero medido.
+
+## Notas sobre comparadores
+
+Não são resultado do Gene-In. A ajuda do CZ ID descreve filtro de alinhamentos de nucleotídeo menores que 36 pb. O manual do Kraken 2 registra k = 35 e que sequência mais curta que k não é classificada. Com esse padrão, Kraken 2 não é comparador para 20–34 pb. O sumário do Manual Terrestre da WOAH lista o capítulo 1.1.7 (maio de 2016) como normas de sequenciamento de alto rendimento, bioinformática e genômica computacional, e o 1.1.6 como validação de ensaios. Este repositório não alega conformidade.

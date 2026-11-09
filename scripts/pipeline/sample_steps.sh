@@ -725,8 +725,42 @@ python3 "$SCRIPT_DIR/search_profile_manifest.py" \
   --short-fragment-filtered-tsv "$SF_FILTERED_TSV"
 echo "Perfil de busca registrado em: $SEARCH_PROFILE_MANIFEST"
 REPORT="${WORK_ROOT}/results/reports/${SAMPLE_NAME}_summary.md"
+SF_MODE_REQUESTED="false"
+SF_MODE_EXECUTED="false"
+SF_BLAST_REQUESTED="false"
+SF_BLAST_EXECUTED="false"
+if [[ "${SHORT_FRAGMENT_MODE:-false}" == "true" ]]; then
+  SF_MODE_REQUESTED="true"
+  if [[ -n "${SF_COLLECT_FASTA:-}" && -s "$SF_COLLECT_FASTA" ]]; then
+    SF_MODE_EXECUTED="true"
+  fi
+fi
+if [[ "${SHORT_FRAGMENT_BLAST:-false}" == "true" ]]; then
+  SF_BLAST_REQUESTED="true"
+  if [[ -n "${SF_BLAST_TSV:-}" && -s "$SF_BLAST_TSV" ]]; then
+    SF_BLAST_EXECUTED="true"
+  fi
+fi
+if [[ "${TRIGGER_RESCUE:-0}" -eq 1 ]]; then
+  REPORT_RESCUE_REQ="true"
+  if [[ -n "${RESCUE_QUERY_FASTA:-}" && -s "$RESCUE_QUERY_FASTA" ]]; then
+    REPORT_RESCUE_EXE="true"
+    REPORT_RESCUE_REASON="fluxo 1.1 solicitou resgate e produziu FASTA de resgate com conteúdo"
+  else
+    REPORT_RESCUE_EXE="false"
+    REPORT_RESCUE_REASON="fluxo 1.1 solicitou resgate e não produziu FASTA de resgate com conteúdo"
+  fi
+else
+  REPORT_RESCUE_REQ="false"
+  REPORT_RESCUE_EXE="false"
+  REPORT_RESCUE_REASON="fluxo 1.1 não solicitou resgate nesta execução"
+fi
 "$SCRIPT_DIR/report_minimal.sh" --sample "$SAMPLE_NAME" --contigs "$ASSEMBLY_CONTIGS" --blast "$OUT" --out "$REPORT" \
-  --search-profile "$SEARCH_PROFILE_MANIFEST"
+  --search-profile "$SEARCH_PROFILE_MANIFEST" \
+  --short-fragment-mode "$SF_MODE_REQUESTED" --short-fragment-mode-executed "$SF_MODE_EXECUTED" \
+  --short-fragment-blast "$SF_BLAST_REQUESTED" --short-fragment-blast-executed "$SF_BLAST_EXECUTED" \
+  --rescue-requested "$REPORT_RESCUE_REQ" --rescue-executed "$REPORT_RESCUE_EXE" \
+  --rescue-reason "$REPORT_RESCUE_REASON"
 evidence_state_status running "done" running
 case "${EVIDENCE_V2,,}" in
   true|1|yes)

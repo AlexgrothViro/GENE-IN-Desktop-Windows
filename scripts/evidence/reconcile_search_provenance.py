@@ -307,21 +307,35 @@ def reconcile(
         artifacts = profile_a.get("artifacts") if isinstance(profile_a.get("artifacts"), dict) else {}
         blast_artifact = artifacts.get("blast_tsv") if isinstance(artifacts.get("blast_tsv"), dict) else {}
         artifact_path = _text(blast_artifact.get("path"))
-        matched = any(_same_path(artifact_path, spec_path) for _task, spec_path in specs)
+        matched_path = next((spec_path for _task, spec_path in specs if _same_path(artifact_path, spec_path)), "")
         search = profile_a.get("search") if isinstance(profile_a.get("search"), dict) else {}
         task, word, evalue = _text(search.get("task")), _text(search.get("word_size")), _text(search.get("evalue"))
-        if matched and task and word and evalue:
-            fields["blast_parameter_source"] = "external_search_profile_manifest_verified"
-            fields["blast_external_search_provenance"] = "verified"
+        size_manifest = blast_artifact.get("size")
+        hash_manifest = _text(blast_artifact.get("sha256"))
+        size_observed = ""
+        hash_observed = ""
+        if matched_path and Path(matched_path).is_file():
+            size_observed = str(Path(matched_path).stat().st_size)
+            hash_observed = _sha256(Path(matched_path))
+        fields["blast_tsv_size_manifest"] = "" if size_manifest is None else str(size_manifest)
+        fields["blast_tsv_size_observed"] = size_observed or UNVERIFIED
+        fields["blast_tsv_sha256_manifest"] = hash_manifest or UNVERIFIED
+        fields["blast_tsv_sha256_observed"] = hash_observed or UNVERIFIED
+        size_ok = size_observed != "" and str(size_manifest) == size_observed
+        hash_ok = bool(hash_manifest) and hash_manifest == hash_observed
+        fully_linked = bool(matched_path) and size_ok and hash_ok and bool(task and word and evalue)
+        if fully_linked:
+            fields["blast_parameter_source"] = "external_manifest_path_size_sha256"
+            fields["blast_external_search_provenance"] = "verified_path_size_sha256"
             fields["blast_external_search_provenance_reason"] = (
-                "caminho do TSV em --blast coincide com profiles.A.artifacts.blast_tsv"
+                "caminho, tamanho e SHA-256 do TSV coincidem com profiles.A.artifacts.blast_tsv"
             )
             fields["blast_task"] = task
-            fields["blast_task_origin"] = "manifesto profiles.A.search.task ligado pelo caminho do TSV"
+            fields["blast_task_origin"] = "manifesto profiles.A.search.task após conferência de caminho, tamanho e SHA-256"
             fields["blastn_word_size"] = word
-            fields["blastn_word_size_origin"] = "manifesto profiles.A.search.word_size ligado pelo caminho do TSV"
+            fields["blastn_word_size_origin"] = "manifesto profiles.A.search.word_size após conferência de caminho, tamanho e SHA-256"
             fields["blast_evalue"] = evalue
-            fields["blast_evalue_origin"] = "manifesto profiles.A.search.evalue ligado pelo caminho do TSV"
+            fields["blast_evalue_origin"] = "manifesto profiles.A.search.evalue após conferência de caminho, tamanho e SHA-256"
             database = profile_a.get("database") if isinstance(profile_a.get("database"), dict) else {}
             declared_manifest = ""
             manifest_entry = database.get("manifest")
@@ -375,12 +389,16 @@ def reconcile(
                     "caminho do manifesto de geração informado ao Evidence não coincide com profiles.A.database.manifest; banco não copiado"
                 )
             else:
-                fields["blast_database_origin"] = "TSV ligado, mas nenhum manifesto de geração foi informado para fechar o banco"
+                fields["blast_database_origin"] = "TSV conferido por caminho, tamanho e SHA-256, mas nenhum manifesto de geração foi informado para fechar o banco"
+        elif matched_path:
+            fields["blast_external_search_provenance"] = "path_matched_unverified"
+            fields["blast_external_search_provenance_reason"] = (
+                "o caminho do TSV coincide, mas tamanho ou SHA-256 não confere com o manifesto, "
+                "ou o manifesto não traz SHA-256; parâmetros não foram copiados"
+            )
+            fields["blast_parameter_source"] = "external_input_unverified"
         else:
-            if not matched:
-                reason = "nenhum TSV em --blast coincide com profiles.A.artifacts.blast_tsv"
-            else:
-                reason = "TSV coincide, mas task, word_size ou evalue está vazio no manifesto; valor não preenchido por padrão"
+            reason = "nenhum TSV em --blast coincide com profiles.A.artifacts.blast_tsv"
             fields["blast_external_search_provenance_reason"] = reason
             for key in ("blast_task", "blastn_word_size", "blast_evalue", "blast_database"):
                 fields[f"{key}_origin"] = reason

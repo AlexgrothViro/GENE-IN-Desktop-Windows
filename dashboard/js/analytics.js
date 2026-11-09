@@ -276,7 +276,7 @@ export async function renderComparison(selected = [], options = {}) {
     const runs = [...form.querySelectorAll("input:checked")].map((input) => input.value);
     if (runs.length < 2 || runs.length > 4) { toast("Selecione de duas a quatro execuções."); return; }
     location.hash = `#/compare?${runs.map((run) => `run=${encodeURIComponent(run)}`).join("&")}`;
-  } }, [h("header", { class: "gi-panel__head" }, h("h2", { text: "Execuções validadas" }))]);
+  } }, [h("header", { class: "gi-panel__head" }, h("h2", { text: "Execuções com artefatos conferidos" }))]);
   candidates.forEach((run) => {
     const input = h("input", { type: "checkbox", name: "run", value: run.run_id, id: `compare-${run.run_id}` });
     input.checked = selected.includes(run.run_id);

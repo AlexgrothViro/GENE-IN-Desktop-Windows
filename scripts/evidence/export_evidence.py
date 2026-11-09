@@ -39,6 +39,31 @@ def _load_policy(args: argparse.Namespace) -> dict | None:
     return None
 
 
+def _param(data: dict, key: str) -> str:
+    provenance = data.get("provenance")
+    parameters = provenance.get("parameters") if isinstance(provenance, dict) else None
+    if not isinstance(parameters, dict) or key not in parameters or parameters[key] in ("", None):
+        return "não verificado"
+    return str(parameters[key])
+
+
+def _short_arm_block(data: dict) -> str:
+    return "\n".join([
+        f"- Modo de fragmento curto solicitado: {_param(data, 'short_fragment_mode_requested')}",
+        f"- Modo de fragmento curto executado: {_param(data, 'short_fragment_mode_executed')}",
+        f"- Estado do modo: {_param(data, 'short_fragment_mode_state')}",
+        f"- Motivo do modo: {_param(data, 'short_fragment_mode_reason')}",
+        f"- BLAST curto solicitado: {_param(data, 'short_fragment_blast_requested')}",
+        f"- BLAST curto executado: {_param(data, 'short_fragment_blast_executed')}",
+        f"- Estado do BLAST curto: {_param(data, 'short_fragment_blast_state')}",
+        f"- Motivo do BLAST curto: {_param(data, 'short_fragment_blast_reason')}",
+        f"- Resgate solicitado: {_param(data, 'read_rescue_requested')}",
+        f"- Resgate executado: {_param(data, 'read_rescue_executed')}",
+        f"- Estado do resgate: {_param(data, 'read_rescue_state')}",
+        f"- Motivo do resgate: {_param(data, 'read_rescue_reason')}",
+    ])
+
+
 def render(
     data: dict,
     *,
@@ -122,6 +147,10 @@ Leitura em camadas: candidato, atribuição no catálogo informado, suporte obse
 | Controles | `{controls}` |
 
 {candidate_section}
+
+## Braço curto e resgate
+
+{_short_arm_block(data)}
 
 ## Observações técnicas
 
