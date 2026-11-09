@@ -162,3 +162,13 @@ Nesta VM, com fastp 0.23.4, SPAdes 3.15.5, BLAST+ 2.12.0+, Bowtie2 2.5.2 e dos2u
 `desktop/scripts/verify-pipeline.py` chegou a executar o teste canônico e falhou depois em `python -m genein run` com `GENEIN_ENV_DIR=/usr`, porque o interpretador desta VM é `/usr/bin/python3` e o verificador de ambiente exige `bin/python` nesse prefixo. Não foi criado atalho. Isso não é resultado científico.
 
 A suíte `scripts/tests/evidence` (214 testes) passou depois do ajuste de RPM não medido para `NA`. `scripts/tests/test_search_profile_contract.py` ainda falha em `config.env.example` ausente; esse arquivo já não existia em `0694ec6`.
+
+## Revisão da retomada e identidade da fonte — 09/11/2026
+
+Revisão feita na VM `GENEIN-TEST`, em worktree próprio a partir de `7f482ec152e32ce36191caf39c3c1d39465cb6a0`, preservando a árvore e os commits locais da outra conversa. O fetch dessa revisão já havia terminado com sucesso; não era necessário repetir o download. Node, npm local e caches do empacotador também já estavam disponíveis no prefixo de trabalho da VM.
+
+O empacotamento original foi executado e reproduziu uma divergência: `build.json.desktop_commit` identificava `7f482ec152e32ce36191caf39c3c1d39465cb6a0`, mas `SOURCE_COMMIT` dentro de `source.tar` identificava a base upstream `d3aab5742683a80a74c31f4f3d7786b400ec945b`. Portanto, um laudo poderia atribuir a fonte instalada ao commit histórico errado.
+
+Foi reaplicada à branch do GitHub a correção de metadados já existente na branch local: `SOURCE_COMMIT` recebe o commit exato arquivado, e `DESKTOP_BUILD.json` mantém a base científica separada em `upstream_commit`. A validação recusa a substituição do snapshot pela base. Isso não altera algoritmos, limiares, dependências ou identidade do ambiente.
+
+Verificação: a linha de base passou 32/32 testes Node; após a correção, passaram 34/34, sem falhas, cancelamentos ou skips. `git diff --check` passou. A geração final deve partir deste commit limpo, verificando o marcador dentro do tar, o recibo e o SHA-256 do arquivo gerado. Essa revisão não comprova instalação, primeira execução, análise científica nem os nove critérios de prontidão. O aplicativo instalado deve continuar sendo tratado conforme sua versão e suas evidências próprias.
