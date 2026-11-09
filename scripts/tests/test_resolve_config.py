@@ -49,36 +49,58 @@ class PipelinePrecedenceTests(unittest.TestCase):
         resolved = base_pipeline_config()
         self.assertEqual(resolved["assembler"], "velvet")
         self.assertEqual(resolved["host_name"], "")
+        self.assertEqual(resolved["qc_min_len"], 20)
+        self.assertEqual(resolved["qc_min_qual"], 20)
+        self.assertEqual(resolved["parameter_origins"]["assembler"], "default")
+        self.assertEqual(resolved["parameter_origins"]["threads"], "default")
+        self.assertEqual(resolved["parameter_origins"]["database"], "default")
+        self.assertEqual(resolved["parameter_origins"]["evidence"]["v2"], "default")
 
     def test_sourced_config_file_value_is_used_when_no_env_or_cli(self):
         resolved = base_pipeline_config(sourced={"ASSEMBLER": "spades"})
         self.assertEqual(resolved["assembler"], "spades")
+        self.assertEqual(resolved["parameter_origins"]["assembler"], "user_config")
 
     def test_incoming_environment_beats_the_config_file(self):
         resolved = base_pipeline_config(
             incoming={"ASSEMBLER": "metaspades"}, sourced={"ASSEMBLER": "spades"},
         )
         self.assertEqual(resolved["assembler"], "metaspades")
+        self.assertEqual(resolved["parameter_origins"]["assembler"], "user_environment")
 
     def test_cli_override_beats_incoming_environment(self):
         resolved = base_pipeline_config(
             cli={"ASSEMBLER": "spades"}, incoming={"ASSEMBLER": "metaspades"},
         )
         self.assertEqual(resolved["assembler"], "spades")
+        self.assertEqual(resolved["parameter_origins"]["assembler"], "user_cli")
 
     def test_tier_b_field_config_file_beats_a_value_only_present_as_incoming(self):
-        # THREADS is never captured before sourcing (config_first): the resolver
-        # must ignore any "incoming" layer for it and use the post-source
-        # ("sourced") value, exactly like plain bash `source` overwriting a
-        # pre-existing environment variable.
+        # Incoming is captured for provenance but remains ignored by the
+        # config_first resolver, which uses the post-source value.
         resolved = base_pipeline_config(
             incoming={"THREADS": "16"}, sourced={"THREADS": "8"},
         )
         self.assertEqual(resolved["threads"], 8)
+        self.assertEqual(resolved["parameter_origins"]["threads"], "user_config")
+
+    def test_tier_b_config_origin_is_recorded_when_environment_has_same_value(self):
+        resolved = base_pipeline_config(
+            incoming={"THREADS": "8"}, sourced={"THREADS": "8"},
+        )
+        self.assertEqual(resolved["threads"], 8)
+        self.assertEqual(resolved["parameter_origins"]["threads"], "user_config")
 
     def test_tier_b_cli_override_still_wins(self):
         resolved = base_pipeline_config(cli={"THREADS": "2"}, sourced={"THREADS": "8"})
         self.assertEqual(resolved["threads"], 2)
+        self.assertEqual(resolved["parameter_origins"]["threads"], "user_cli")
+
+    def test_profile_c_marks_its_derived_short_fragment_settings(self):
+        resolved = base_pipeline_config(cli={"SEARCH_PROFILES": "C"})
+        origins = resolved["parameter_origins"]["short_fragment"]
+        self.assertEqual(origins["mode"], "derived_from_search_profile")
+        self.assertEqual(origins["blast"], "derived_from_search_profile")
 
 
 class PipelineValidationTests(unittest.TestCase):

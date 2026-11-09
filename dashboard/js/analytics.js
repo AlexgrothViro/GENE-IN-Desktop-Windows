@@ -109,13 +109,50 @@ function candidateSection(summary) {
 
 function provenanceSection(summary) {
   const provenance = summary.provenance || {};
-  const rows = Object.entries(provenance).map(([key, value]) => ({
-    key, value: typeof value === "object" ? JSON.stringify(value) : value,
-  }));
+  const rows = provenanceRows(provenance);
   const section = panel("Proveniência");
   if (rows.length) section.append(dataTable([{ key: "key", label: "Campo" }, { key: "value", label: "Valor" }], rows, "Proveniência da evidência"));
   else section.append(statusPanel("empty", "Proveniência não disponível", "A execução não expôs proveniência validada."));
   return section;
+}
+
+const PROVENANCE_DETAIL_FIELDS = new Set([
+  "build_identity", "database_identity", "database_identities", "effective_parameters", "parameter_origins",
+]);
+
+const PARAMETER_ORIGIN_LABELS = {
+  user_cli: "alterado pelo usuário (interface/linha de comando)",
+  user_environment: "alterado pelo usuário (ambiente)",
+  user_config: "alterado pelo usuário (configuração)",
+  default: "padrão",
+  derived_from_analysis_profile: "derivado do perfil de análise",
+  derived_from_search_profile: "derivado do perfil de busca",
+  derived_from_database_and_short_fragment_settings: "derivado da configuração do banco e de fragmentos",
+  public_policy: "política pública padrão",
+  experimental_policy: "política experimental selecionada",
+  blast_routing_provenance: "proveniência do roteamento BLAST",
+  execution_context: "contexto desta execução",
+  derived_or_tool_reported: "derivado ou informado pela ferramenta",
+};
+
+export function provenanceRows(provenance) {
+  const rows = [];
+  function append(key, value) {
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      for (const [child, nested] of Object.entries(value)) append(`${key}.${child}`, nested);
+      return;
+    }
+    if (key.startsWith("parameter_origins.")) value = PARAMETER_ORIGIN_LABELS[value] || value;
+    rows.push({
+      key,
+      value: value && typeof value === "object" ? JSON.stringify(value) : value,
+    });
+  }
+  for (const [key, value] of Object.entries(provenance || {})) {
+    if (PROVENANCE_DETAIL_FIELDS.has(key) && value && typeof value === "object") append(key, value);
+    else rows.push({ key, value: value && typeof value === "object" ? JSON.stringify(value) : value });
+  }
+  return rows;
 }
 
 async function datasetSection(summary, dataset) {

@@ -96,14 +96,14 @@ TIER_A_FIELDS = (
     "SEARCH_PROFILES",
 )
 
-# Variables that were never captured before sourcing, so the config file (if
-# it sets them) already wins over a pre-existing environment value by plain
-# bash scoping. Only the post-source value matters here.
+# Variables whose effective precedence remains config-first. Their incoming
+# values are captured for provenance only; resolution still uses the post-
+# source value and therefore preserves bash's existing behavior.
 TIER_B_FIELDS = (
     "VELVET_K", "THREADS", "SPADES_PARAMS", "ADVANCED_KMERS",
     "BLAST_TASK", "BLAST_WORD_SIZE", "BLAST_EVALUE", "CONTIGS",
     "RAW_DIR", "QC_OUT_DIR", "QC_REPORT_DIR", "HOST_REMOVED_DIR",
-    "SAMPLE_R1", "SAMPLE_R2", "SAMPLE_SINGLE",
+    "SAMPLE_R1", "SAMPLE_R2", "SAMPLE_SINGLE", "QC_MIN_LEN", "QC_MIN_QUAL",
 )
 
 DEFAULTS = {
@@ -150,6 +150,8 @@ DEFAULTS = {
     "SAMPLE_R1": "",
     "SAMPLE_R2": "",
     "SAMPLE_SINGLE": "",
+    "QC_MIN_LEN": "20",
+    "QC_MIN_QUAL": "20",
 }
 
 HOST_FILTER_TRUE = {"true", "1", "yes", "sim"}
@@ -281,6 +283,29 @@ def resolve_pipeline_config(
 
     def config_first(name: str) -> str:
         return _layered(cli.get(name, ""), "", sourced.get(name, ""), DEFAULTS.get(name, ""))
+
+    def parameter_origin(name: str, precedence: str) -> str:
+        """Return which user/default layer supplied a non-empty resolved value."""
+        if cli.get(name, ""):
+            return "user_cli"
+        if precedence == "env_first" and incoming.get(name, ""):
+            return "user_environment"
+        if sourced.get(name, ""):
+            return "user_config"
+        if precedence == "config_first" and incoming.get(name, ""):
+            # config_first intentionally ignores this incoming value. Do not
+            # attribute the effective default to an input the resolver ignored.
+            return "default"
+        return "default"
+
+    def database_origin() -> str:
+        for name in ("BLAST_DB", "DB_QUERY", "DB"):
+            if cli.get(name, "") or incoming.get(name, ""):
+                return "user_cli" if cli.get(name, "") else "user_environment"
+        for name in ("BLAST_DB", "DB_QUERY", "DB"):
+            if sourced.get(name, ""):
+                return "user_config"
+        return "default"
 
     # --- DB identity: preserves the historical rule that an explicit
     # env/CLI DB or DB_QUERY discards a stale config-file BLAST_DB, while an
@@ -436,6 +461,62 @@ def resolve_pipeline_config(
         "c_flags": "SHORT_FRAGMENT_MODE,SHORT_FRAGMENT_BLAST",
     }
 
+    parameter_origins = {
+        "database": database_origin(),
+        "analysis_profile": parameter_origin("ANALYSIS_PROFILE", "env_first"),
+        "analysis_strategy": "derived_from_analysis_profile",
+        "assembler": (
+            parameter_origin("ANALYSIS_PROFILE", "env_first")
+            if analysis_strategy == "consensus"
+            else parameter_origin("ASSEMBLER", "env_first")
+        ),
+        "threads": parameter_origin("THREADS", "config_first"),
+        "velvet_k": parameter_origin("VELVET_K", "config_first"),
+        "spades_params": parameter_origin("SPADES_PARAMS", "config_first"),
+        "advanced_kmers": parameter_origin("ADVANCED_KMERS", "config_first"),
+        "blast_task": parameter_origin("BLAST_TASK", "config_first"),
+        "blast_word_size": parameter_origin("BLAST_WORD_SIZE", "config_first"),
+        "blast_evalue": parameter_origin("BLAST_EVALUE", "config_first"),
+        "qc_min_len": parameter_origin("QC_MIN_LEN", "config_first"),
+        "qc_min_qual": parameter_origin("QC_MIN_QUAL", "config_first"),
+        "qc_adapter_r1": parameter_origin("QC_ADAPTER_R1", "env_first"),
+        "qc_adapter_r2": parameter_origin("QC_ADAPTER_R2", "env_first"),
+        "host_filter_enabled": parameter_origin("HOST_FILTER_ENABLED", "env_first"),
+        "host_name": parameter_origin("HOST_NAME", "env_first"),
+        "host_accession": parameter_origin("HOST_ACCESSION", "env_first"),
+        "host_index_prefix": parameter_origin("HOST_INDEX_PREFIX", "env_first"),
+        "composite_database": parameter_origin("EVIDENCE_COMPOSITE_DB", "env_first"),
+        "evidence": {
+            "v2": parameter_origin("EVIDENCE_V2", "env_first"),
+            "profiles": parameter_origin("EVIDENCE_PROFILES", "env_first"),
+            "library_mode": parameter_origin("EVIDENCE_LIBRARY_MODE", "env_first"),
+            "umi_mode": parameter_origin("EVIDENCE_UMI_MODE", "env_first"),
+            "role": parameter_origin("EVIDENCE_ROLE", "env_first"),
+            "expected_target": parameter_origin("EVIDENCE_EXPECTED_TARGET", "env_first"),
+        },
+        "short_fragment": {
+            "mode": parameter_origin("SHORT_FRAGMENT_MODE", "env_first"),
+            "min_len": parameter_origin("SHORT_FRAGMENT_MIN_LEN", "env_first"),
+            "max_len": parameter_origin("SHORT_FRAGMENT_MAX_LEN", "env_first"),
+            "dedup": parameter_origin("SHORT_FRAGMENT_DEDUP", "env_first"),
+            "blast": parameter_origin("SHORT_FRAGMENT_BLAST", "env_first"),
+            "word_size": parameter_origin("SHORT_FRAGMENT_WORD_SIZE", "env_first"),
+            "evalue": parameter_origin("SHORT_FRAGMENT_EVALUE", "env_first"),
+            "min_pid": parameter_origin("SHORT_FRAGMENT_MIN_PID", "env_first"),
+            "min_qcov": parameter_origin("SHORT_FRAGMENT_MIN_QCOV", "env_first"),
+        },
+        "search_profile": (
+            parameter_origin("SEARCH_PROFILES", "env_first")
+            if requested_profiles
+            else "derived_from_database_and_short_fragment_settings"
+            if active_profiles != ["A"]
+            else "default"
+        ),
+    }
+    if "C" in requested_profiles:
+        parameter_origins["short_fragment"]["mode"] = "derived_from_search_profile"
+        parameter_origins["short_fragment"]["blast"] = "derived_from_search_profile"
+
     resolved = {
         "schema_version": SCHEMA_VERSION,
         "repo_root": repo_root,
@@ -471,6 +552,9 @@ def resolve_pipeline_config(
         "sample_single": sample_single,
         "short_fragment": short_fragment,
         "search_profile": search_profile,
+        "parameter_origins": parameter_origins,
+        "qc_min_len": _int("QC_MIN_LEN", config_first("QC_MIN_LEN"), minimum=1),
+        "qc_min_qual": _int("QC_MIN_QUAL", config_first("QC_MIN_QUAL"), minimum=1),
         "evidence": {
             "v2": evidence_v2 == "true",
             "profiles": resolve_path(

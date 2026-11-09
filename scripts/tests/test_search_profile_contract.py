@@ -7,6 +7,7 @@ and the pipeline still turns B and C on only when the run asks for them.
 from __future__ import annotations
 
 import json
+import hashlib
 import os
 import re
 import shutil
@@ -45,6 +46,11 @@ class SearchProfileManifestTests(unittest.TestCase):
         self.assertFalse(manifest["profiles"]["B"]["active"])
         self.assertFalse(manifest["profiles"]["C"]["active"])
         self.assertFalse(manifest["evidence_v2"])
+        self.assertEqual(manifest["parameter_origins"]["assembler"], "default")
+        self.assertEqual(manifest["parameter_origins"]["threads"], "default")
+        self.assertEqual(manifest["effective_parameters"]["threads"], 4)
+        self.assertTrue(manifest["build_identity"]["desktop"]["commit"])
+        self.assertTrue(manifest["build_identity"]["engine"]["version"])
 
     def test_profile_c_manifest_carries_its_own_artifacts_and_the_shared_database(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -57,6 +63,10 @@ class SearchProfileManifestTests(unittest.TestCase):
             db_manifest.write_text(json.dumps({
                 "generation_id": "gen-123",
                 "source_fasta": {"sha256": "abc123"},
+                "produced_files": {
+                    "custom.00.nhr": {"size": 10, "sha256": "a" * 64},
+                    "custom.00.nin": {"size": 20, "sha256": "b" * 64},
+                },
             }), encoding="utf-8")
 
             manifest = build_manifest(
@@ -65,6 +75,7 @@ class SearchProfileManifestTests(unittest.TestCase):
                 short_fragment_fasta=str(fragments),
                 short_fragment_blast_tsv=str(short_tsv),
             )
+            expected_database_manifest_sha256 = hashlib.sha256(db_manifest.read_bytes()).hexdigest()
 
         profile_c = manifest["profiles"]["C"]
         self.assertEqual(manifest["identity"], "search-profile:A+C")
@@ -76,26 +87,46 @@ class SearchProfileManifestTests(unittest.TestCase):
         self.assertEqual(profile_c["database"]["blast_db"], manifest["profiles"]["A"]["database"]["blast_db"])
         self.assertEqual(profile_c["database"]["generation_id"], "gen-123")
         self.assertEqual(profile_c["database"]["source_fasta_sha256"], "abc123")
+        database = manifest["database_identity"]
+        self.assertEqual(database["manifest_sha256"], expected_database_manifest_sha256)
+        self.assertEqual(set(database["index_files"]), {"custom.00.nhr", "custom.00.nin"})
+        self.assertEqual(len(database["index_set_sha256"]), 64)
 
     def test_named_combination_keeps_the_provenance_of_every_profile(self):
-        manifest = build_manifest(
-            config=resolved(
-                cli={"SEARCH_PROFILES": "B,C"},
-                incoming={
-                    "EVIDENCE_COMPOSITE_DB": "/panel/composite",
-                    "EVIDENCE_SUBJECT_LABELS": "/panel/labels.tsv",
+        with tempfile.TemporaryDirectory() as tmp:
+            composite = Path(tmp) / "composite"
+            composite_manifest = Path(str(composite) + ".db-manifest.json")
+            composite_manifest.write_text(json.dumps({
+                "generation_id": "composite-generation",
+                "produced_files": {
+                    "composite.00.nhr": {"size": 12, "sha256": "d" * 64},
                 },
-            ),
-            sample="amostra1",
-        )
+            }), encoding="utf-8")
+            manifest = build_manifest(
+                config=resolved(
+                    cli={"SEARCH_PROFILES": "B,C"},
+                    incoming={
+                        "EVIDENCE_COMPOSITE_DB": str(composite),
+                        "EVIDENCE_SUBJECT_LABELS": "/panel/labels.tsv",
+                    },
+                ),
+                sample="amostra1",
+            )
         self.assertEqual(manifest["identity"], "search-profile:A+B+C")
         self.assertTrue(all(manifest["profiles"][key]["active"] for key in "ABC"))
-        self.assertEqual(manifest["profiles"]["B"]["database"]["composite_db"], "/panel/composite")
+        self.assertEqual(manifest["profiles"]["B"]["database"]["composite_db"], str(composite))
         self.assertEqual(
             manifest["profiles"]["B"]["database"]["subject_labels"]["path"], "/panel/labels.tsv",
         )
         self.assertEqual(manifest["profiles"]["C"]["search"]["task"], "blastn-short")
         self.assertEqual(manifest["profiles"]["A"]["search"]["task"], "blastn")
+        self.assertEqual(
+            manifest["database_identities"]["composite"]["generation_id"],
+            "composite-generation",
+        )
+        self.assertEqual(
+            manifest["parameter_origins"]["composite_database"], "user_environment",
+        )
 
     def test_missing_artifacts_are_reported_as_absent_instead_of_failing(self):
         manifest = build_manifest(
@@ -127,8 +158,13 @@ class SearchProfileManifestTests(unittest.TestCase):
                 check=True, capture_output=True, text=True,
             )
             manifest = json.loads(out.read_text(encoding="utf-8"))
+            expected_config_sha256 = hashlib.sha256(config.read_bytes()).hexdigest()
         self.assertEqual(manifest["identity"], "search-profile:A")
         self.assertEqual(manifest["sample"], "amostra1")
+        self.assertEqual(
+            manifest["resolved_config_sha256"],
+            expected_config_sha256,
+        )
 
 
 class PipelineWiringTests(unittest.TestCase):
@@ -184,7 +220,7 @@ class PipelineWiringTests(unittest.TestCase):
         self.assertEqual(assignments, [])
 
     def test_shipped_configuration_keeps_every_optional_profile_off(self):
-        example = (ROOT / "config.env.example").read_text(encoding="utf-8")
+        example = (ROOT / "config" / "picornavirus.env.example").read_text(encoding="utf-8")
         self.assertIn("SEARCH_PROFILES=\n", example)
         self.assertIn("SHORT_FRAGMENT_MODE=false", example)
         self.assertIn("SHORT_FRAGMENT_BLAST=false", example)
@@ -237,14 +273,27 @@ class MinimalReportTests(unittest.TestCase):
     def test_minimal_report_declares_the_search_profile(self):
         with tempfile.TemporaryDirectory(dir=ROOT / "scripts/tests") as tmp:
             root = Path(tmp)
+            database_manifest = root / "custom.db-manifest.json"
+            database_manifest.write_text(json.dumps({
+                "generation_id": "gen-report",
+                "produced_files": {
+                    "custom.00.nhr": {"size": 10, "sha256": "c" * 64},
+                },
+            }), encoding="utf-8")
             manifest = root / "search_profile.json"
             manifest.write_text(json.dumps(build_manifest(
                 config=resolved(cli={"SEARCH_PROFILES": "C"}), sample="sample",
+                database_manifest=str(database_manifest),
             )), encoding="utf-8")
             text = self.run_report(root, "--search-profile", self.posix(manifest))
         self.assertIn("## Perfil de busca", text)
         self.assertIn("search-profile:A+C", text)
         self.assertIn("| C —", text)
+        self.assertIn("### Identidade do programa", text)
+        self.assertIn("### Banco efetivamente utilizado", text)
+        self.assertIn("SHA-256 do conjunto de índices", text)
+        self.assertIn("### Parâmetros efetivos", text)
+        self.assertIn("alterado pelo usuário (interface/CLI)", text)
 
     @unittest.skipUnless(git_bash.__func__(), "Bash is required for report_minimal.sh")
     def test_minimal_report_without_a_manifest_is_unchanged(self):

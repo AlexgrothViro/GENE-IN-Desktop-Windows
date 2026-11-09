@@ -179,6 +179,87 @@ for key in ("A", "B", "C"):
     active = "Sim" if entry.get("active") else "Não"
     print(f"| {key} — {labels[key]} | {active} | `{entry.get('flags', '')}` |")
 print()
+
+def cell(value):
+    if isinstance(value, (dict, list)):
+        value = json.dumps(value, ensure_ascii=False, sort_keys=True)
+    return str(value).replace("|", "\\|").replace("`", "\\`").replace("\n", " ")
+
+def flatten(value, prefix=""):
+    if isinstance(value, dict):
+        rows = []
+        for name, item in sorted(value.items()):
+            rows.extend(flatten(item, f"{prefix}.{name}" if prefix else name))
+        return rows
+    return [(prefix, value)]
+
+identity = manifest.get("build_identity", {})
+print("### Identidade do programa\n")
+print("| Componente | Versão | Commit |")
+print("|---|---|---|")
+for key, label in (("desktop", "Desktop"), ("engine", "Motor")):
+    item = identity.get(key, {})
+    print(f"| {label} | {cell(item.get('version', 'não avaliado'))} | {cell(item.get('commit', 'não avaliado'))} |")
+if identity.get("engine", {}).get("upstream_base_commit"):
+    print(f"\n- Commit-base upstream do motor: `{cell(identity['engine']['upstream_base_commit'])}`")
+print(f"\n- SHA-256 da configuração efetiva: `{cell(manifest.get('resolved_config_sha256') or 'não avaliado')}`")
+
+databases = manifest.get("database_identities", {})
+if not databases:
+    database = manifest.get("database_identity", {})
+    databases = {"primary": database} if database else {}
+if databases:
+    print("\n### Banco efetivamente utilizado\n")
+    parameter_origins = manifest.get("parameter_origins", {})
+    labels = {"primary": "Banco principal", "composite": "Banco competitivo"}
+    for key, database in sorted(databases.items()):
+        print(f"#### {labels.get(key, key)}\n")
+        origin_key = "database" if key == "primary" else "composite_database"
+        origin = parameter_origins.get(origin_key, "não registrado")
+        origin_labels = {
+            "user_cli": "alterado pelo usuário (interface/CLI)",
+            "user_environment": "alterado pelo usuário (ambiente)",
+            "user_config": "alterado pelo usuário (configuração)",
+            "default": "padrão",
+            "not_applicable": "não aplicável",
+        }
+        print(f"- Prefixo BLAST: `{cell(database.get('blast_db', 'não avaliado'))}`")
+        print(f"- Origem da seleção: `{cell(origin_labels.get(origin, origin))}`")
+        print(f"- Geração: `{cell(database.get('generation_id', 'não avaliado'))}`")
+        print(f"- SHA-256 do manifesto: `{cell(database.get('manifest_sha256', 'não avaliado'))}`")
+        print(f"- SHA-256 do conjunto de índices: `{cell(database.get('index_set_sha256', 'não avaliado'))}`")
+        files = database.get("index_files", {})
+        if files:
+            print("\n| Arquivo do índice | Tamanho | SHA-256 |")
+            print("|---|---:|---|")
+            for name, details in sorted(files.items()):
+                print(f"| `{cell(name)}` | {cell(details.get('size', 'não avaliado'))} | `{cell(details.get('sha256', 'não avaliado'))}` |")
+
+parameters = manifest.get("effective_parameters", {})
+if parameters:
+    origins = dict(flatten(manifest.get("parameter_origins", {})))
+    labels = {
+        "user_cli": "alterado pelo usuário (interface/CLI)",
+        "user_environment": "alterado pelo usuário (ambiente)",
+        "user_config": "alterado pelo usuário (configuração)",
+        "default": "padrão",
+        "derived_from_analysis_profile": "derivado do perfil de análise",
+        "derived_from_search_profile": "derivado do perfil de busca",
+        "derived_from_database_and_short_fragment_settings": "derivado da configuração do banco e de fragmentos",
+        "public_policy": "política pública padrão",
+        "experimental_policy": "política experimental selecionada",
+        "blast_routing_provenance": "proveniência do roteamento BLAST",
+        "execution_context": "contexto desta execução",
+        "derived_or_tool_reported": "derivado ou informado pela ferramenta",
+        "not_applicable": "não aplicável",
+    }
+    print("\n### Parâmetros efetivos\n")
+    print("| Parâmetro | Valor efetivo | Origem |")
+    print("|---|---|---|")
+    for name, value in flatten(parameters):
+        origin = origins.get(name, origins.get(name.rsplit(".", 1)[0], "não registrado"))
+        print(f"| `{cell(name)}` | {cell(value)} | {cell(labels.get(origin, origin))} |")
+    print()
 print(f"_Manifesto do perfil de busca: `{sys.argv[1]}`_")
 print()
 print("## Banco desta execução")

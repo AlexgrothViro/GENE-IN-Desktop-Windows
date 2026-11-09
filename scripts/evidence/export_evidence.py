@@ -63,6 +63,133 @@ def _short_arm_block(data: dict) -> str:
         f"- Motivo do resgate: {_param(data, 'read_rescue_reason')}",
     ])
 
+def _flatten(value: dict, prefix: str = "") -> list[tuple[str, object]]:
+    rows: list[tuple[str, object]] = []
+    for name, item in sorted(value.items()):
+        key = f"{prefix}.{name}" if prefix else name
+        if isinstance(item, dict):
+            rows.extend(_flatten(item, key))
+        else:
+            rows.append((key, item))
+    return rows
+
+
+def _cell(value: object) -> str:
+    if isinstance(value, (dict, list)):
+        value = json.dumps(value, ensure_ascii=False, sort_keys=True)
+    return str(value).replace("|", "\\|").replace("`", "\\`").replace("\n", " ")
+
+
+def _origin_label(value: object) -> str:
+    return {
+        "user_cli": "alterado pelo usuário (interface/linha de comando)",
+        "user_environment": "alterado pelo usuário (ambiente)",
+        "user_config": "alterado pelo usuário (configuração)",
+        "default": "padrão",
+        "derived_from_analysis_profile": "derivado do perfil de análise",
+        "derived_from_search_profile": "derivado do perfil de busca",
+        "derived_from_database_and_short_fragment_settings": "derivado da configuração do banco e de fragmentos",
+        "public_policy": "política pública padrão",
+        "experimental_policy": "política experimental selecionada",
+        "blast_routing_provenance": "proveniência do roteamento BLAST",
+        "execution_context": "contexto desta execução",
+        "derived_or_tool_reported": "derivado ou informado pela ferramenta",
+        "not_applicable": "não aplicável",
+        "not_recorded": "não registrada",
+    }.get(value, str(value))
+
+
+def render_provenance(provenance: dict) -> str:
+    """Render build, database, and effective-parameter identity for a reader."""
+    if not isinstance(provenance, dict) or not provenance:
+        return "## Proveniência da execução\n\n- Não registrada.\n"
+
+    lines = ["## Proveniência da execução", ""]
+    identity = provenance.get("build_identity", {})
+    if isinstance(identity, dict) and identity:
+        lines.extend([
+            "### Identidade do programa", "",
+            "| Componente | Versão | Commit |",
+            "|---|---|---|",
+        ])
+        for key, label in (("desktop", "Desktop"), ("engine", "Motor")):
+            item = identity.get(key, {})
+            lines.append(
+                f"| {label} | {_cell(item.get('version', 'não avaliado'))} | "
+                f"{_cell(item.get('commit', 'não avaliado'))} |"
+            )
+        base_commit = identity.get("engine", {}).get("upstream_base_commit")
+        if base_commit:
+            lines.extend(["", f"- Commit-base upstream do motor: `{_cell(base_commit)}`"])
+    else:
+        lines.extend(["### Identidade do programa", "", "- Não registrada."])
+    lines.extend([
+        "",
+        f"- SHA-256 da configuração do pipeline: `{_cell(provenance.get('pipeline_config_sha256') or 'não avaliado')}`",
+        f"- SHA-256 da configuração Evidence: `{_cell(provenance.get('config_sha256') or 'não avaliado')}`",
+    ])
+
+    databases = provenance.get("database_identities")
+    if not isinstance(databases, dict) or not databases:
+        database = provenance.get("database_identity", {})
+        databases = {"primary": database} if isinstance(database, dict) else {}
+    lines.extend(["", "### Banco efetivamente utilizado", ""])
+    if not databases or all(
+        not isinstance(item, dict) or item.get("status") == "not_recorded"
+        for item in databases.values()
+    ):
+        lines.append("- Identidade e hashes do banco: não registrados nesta execução.")
+    else:
+        origins = provenance.get("parameter_origins", {})
+        pipeline_origins = origins.get("pipeline", {}) if isinstance(origins, dict) else {}
+        for database_key, database in sorted(databases.items()):
+            if not isinstance(database, dict) or database.get("status") == "not_recorded":
+                continue
+            origin_key = "database" if database_key == "primary" else "composite_database"
+            origin = pipeline_origins.get(origin_key, "não registrada") if isinstance(pipeline_origins, dict) else "não registrada"
+            label = "Banco principal" if database_key == "primary" else "Banco competitivo"
+            lines.extend([
+                "", f"#### {label}", "",
+                f"- Prefixo BLAST: `{_cell(database.get('blast_db', 'não avaliado'))}`",
+                f"- Origem da seleção: `{_cell(_origin_label(origin))}`",
+                f"- Geração: `{_cell(database.get('generation_id', 'não avaliado'))}`",
+                f"- SHA-256 do manifesto: `{_cell(database.get('manifest_sha256', 'não avaliado'))}`",
+                f"- SHA-256 do conjunto de índices: `{_cell(database.get('index_set_sha256', 'não avaliado'))}`",
+            ])
+            files = database.get("index_files", {})
+            if isinstance(files, dict) and files:
+                lines.extend([
+                    "", "| Arquivo do índice | Tamanho | SHA-256 |",
+                    "|---|---:|---|",
+                ])
+                for name, record in sorted(files.items()):
+                    if not isinstance(record, dict):
+                        continue
+                    lines.append(
+                        f"| `{_cell(name)}` | {_cell(record.get('size', 'não avaliado'))} | "
+                        f"`{_cell(record.get('sha256', 'não avaliado'))}` |"
+                    )
+
+    parameters = provenance.get("effective_parameters")
+    if not isinstance(parameters, dict) or not parameters:
+        parameters = provenance.get("parameters", {})
+    origins = provenance.get("parameter_origins", {})
+    flat_origins = dict(_flatten(origins)) if isinstance(origins, dict) else {}
+    if isinstance(parameters, dict) and parameters:
+        lines.extend([
+            "", "### Parâmetros efetivos", "",
+            "| Parâmetro | Valor | Origem |",
+            "|---|---|---|",
+        ])
+        for name, value in _flatten(parameters):
+            source = flat_origins.get(
+                name, flat_origins.get(name.rsplit(".", 1)[0], "não registrada"),
+            )
+            lines.append(f"| `{_cell(name)}` | {_cell(value)} | {_cell(_origin_label(source))} |")
+    else:
+        lines.extend(["", "### Parâmetros efetivos", "", "- Não registrados."])
+    return "\n".join(lines) + "\n"
+
 
 def render(
     data: dict,
@@ -157,6 +284,8 @@ Leitura em camadas: candidato, atribuição no catálogo informado, suporte obse
 {caveat_lines}
 
 {details}
+
+{render_provenance(data.get('provenance', {}))}
 
 """
 

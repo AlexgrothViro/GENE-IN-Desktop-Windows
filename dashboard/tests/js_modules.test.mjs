@@ -10,6 +10,7 @@ import { analysisDimensions, outcomePanel } from "../js/components.js";
 import { parseRoute, routeHref, startRouter } from "../js/router.js";
 import { ACTIVE_JOB_STORAGE_KEY, createStore, loadActiveJob, persistActiveJob } from "../js/state.js";
 import { postForm } from "../js/api.js";
+import { provenanceRows } from "../js/analytics.js";
 
 test("upload preserves form bytes, reports progress and retains HTTP errors", async () => {
   const previous = globalThis.XMLHttpRequest;
@@ -229,6 +230,32 @@ test("analysis communication preserves dimensions and integrity status", () => {
   assert.doesNotMatch(operational, /action: "pipeline"/);
   assert.doesNotMatch(`${components}\n${analytics}\n${operational}`, /é um resultado negativo/);
   assert.doesNotMatch(`${components}\n${analytics}`, /ausência viral"/);
+});
+
+test("provenance presents build, database hashes and parameter origins as readable rows", () => {
+  const rows = provenanceRows({
+    build_identity: {
+      desktop: { version: "0.1.7", commit: "desktop-sha" },
+      engine: { version: "2.0.2", commit: "engine-sha" },
+    },
+    database_identity: { index_set_sha256: "index-sha" },
+    effective_parameters: { blast_word_size: 11 },
+    parameter_origins: { blast_word_size: "default" },
+    tools: { blastn: { version: "2.0", sha256: "tool-sha" } },
+  });
+  assert.deepEqual(rows.slice(0, 6), [
+    { key: "build_identity.desktop.version", value: "0.1.7" },
+    { key: "build_identity.desktop.commit", value: "desktop-sha" },
+    { key: "build_identity.engine.version", value: "2.0.2" },
+    { key: "build_identity.engine.commit", value: "engine-sha" },
+    { key: "database_identity.index_set_sha256", value: "index-sha" },
+    { key: "effective_parameters.blast_word_size", value: 11 },
+  ]);
+  assert.equal(rows[6].key, "parameter_origins.blast_word_size");
+  assert.equal(rows[6].value, "padrão");
+  assert.deepEqual(rows[7], {
+    key: "tools", value: JSON.stringify({ blastn: { version: "2.0", sha256: "tool-sha" } }),
+  });
 });
 
 test("visual system exposes one token root and required semantic states", () => {

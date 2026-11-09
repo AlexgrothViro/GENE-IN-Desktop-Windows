@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "pipeline"))
 
 from genein.identity import build_identity, desktop_build_identity, source_commit
 import write_provenance
+from export_evidence import render_provenance
 from write_execution_receipt import build_receipt
 
 
@@ -89,6 +90,51 @@ class DesktopBuildIdentityTests(unittest.TestCase):
         self.assertEqual(receipt["build_identity"], expected)
         self.assertEqual(provenance["source_commit"], expected["engine"]["commit"])
         self.assertEqual(receipt["software_version"], expected["engine"]["version"])
+
+    def test_run_provenance_carries_database_hashes_and_parameter_origin_into_markdown(self):
+        identity = {"build_identity": build_identity(ROOT)}
+        search_profile = {
+            "build_identity": identity["build_identity"],
+            "database_identity": {
+                "blast_db": "/work/blastdb/custom",
+                "generation_id": "generation-1",
+                "manifest_sha256": "a" * 64,
+                "index_set_sha256": "b" * 64,
+                "index_files": {"custom.00.nhr": {"size": 10, "sha256": "c" * 64}},
+            },
+            "database_identities": {
+                "primary": {
+                    "blast_db": "/work/blastdb/custom",
+                    "generation_id": "generation-1",
+                    "manifest_sha256": "a" * 64,
+                    "index_set_sha256": "b" * 64,
+                    "index_files": {"custom.00.nhr": {"size": 10, "sha256": "c" * 64}},
+                },
+                "composite": {
+                    "blast_db": "/work/blastdb/panel",
+                    "generation_id": "panel-generation",
+                    "manifest_sha256": "e" * 64,
+                    "index_set_sha256": "f" * 64,
+                    "index_files": {"panel.00.nhr": {"size": 20, "sha256": "1" * 64}},
+                },
+            },
+            "resolved_config_sha256": "2" * 64,
+            "effective_parameters": {"threads": 4},
+            "parameter_origins": {"database": "user_config", "threads": "default"},
+        }
+        metadata = write_provenance.run_identity_metadata(
+            search_profile, {"blast_parameter_source": "external_input_unverified"}, identity,
+        )
+        report = render_provenance(metadata)
+        self.assertIn(identity["build_identity"]["desktop"]["commit"], report)
+        self.assertIn(identity["build_identity"]["engine"]["version"], report)
+        self.assertIn("SHA-256 do conjunto de índices", report)
+        self.assertIn("custom.00.nhr", report)
+        self.assertIn("Banco competitivo", report)
+        self.assertIn("panel.00.nhr", report)
+        self.assertIn("2" * 64, report)
+        self.assertIn("alterado pelo usuário (configuração)", report)
+        self.assertIn("threads", report)
 
 
 if __name__ == "__main__":
