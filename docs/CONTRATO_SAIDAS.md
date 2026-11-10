@@ -94,7 +94,7 @@ Empate explícito do melhor hit não é campo gravado.
 
 ## Coluna de máquina no TSV de contigs
 
-`confidence_tier` em `*_hit_contigs_summary.tsv` e no cabeçalho FASTA continua com os códigos internos, entre eles `ACTIONABLE`. É código de máquina para compatibilidade. A coluna `reading_label` traz a leitura: candidato para revisão humana, ou candidato para auditoria humana. O relatório em Markdown não repete o código.
+`confidence_tier` em `*_hit_contigs_summary.tsv` e no cabeçalho FASTA continua com os códigos internos, entre eles `ACTIONABLE`. É código de máquina para compatibilidade. A coluna `reading_label` traz a leitura: candidato para revisão humana, ou candidato para revisão humana. O relatório em Markdown não repete o código.
 
 ## Proveniência
 
