@@ -597,6 +597,28 @@ export async function renderResults(store, selectedRunId = "") {
   } else if (run.status === "validation_pending") {
     root.append(statusPanel("empty", "Validando resultados", "Os arquivos estão sendo verificados em segundo plano. Atualize esta página em instantes."));
     root.append(button("Atualizar resultados", () => location.reload(), "secondary"));
+  } else if (run.evidence && run.action === "evidence_batch") {
+    try {
+      const result = await getJSON(`/api/evidence/result?run=${encodeURIComponent(run.id)}`);
+      if (!result.valid_alpha2) {
+        root.append(statusPanel("not_evaluable", "Lote ainda não validado", result.compatibility?.message || "Atualize os resultados após a validação dos arquivos."));
+      } else {
+        root.append(statusPanel("done", "Lote concluído", "Cada amostra conserva sua própria conclusão. Controles sem suporte medido permanecem não avaliados."));
+        root.append(dataTable([
+          { key: "sample_id", label: "Amostra" },
+          { key: "analysis_outcome", label: "Conclusão computacional" },
+          { key: "control_status", label: "Controle", render: row => row.control_status === "NOT_EVALUATED" ? "Não avaliado" : row.control_status },
+        ], result.evidence_v2.samples));
+        const graded = await getJSON(`/api/desktop/graded?run=${encodeURIComponent(run.id)}`);
+        root.append(panel("Evidência graduada por amostra", [dataTable([
+          { key: "sample_id", label: "Amostra" }, { key: "reference_id", label: "Referência" }, { key: "level", label: "Nível" },
+          { key: "tie", label: "Empate", render: row => row.tie === null ? "Não avaliado" : row.tie ? "SIM — atribuição ambígua" : "Não observado no painel" },
+        ], graded.grades), h("p", { text: "Amostras sem candidatos aparecem na tabela de conclusões acima. Os níveis não constituem diagnóstico clínico." }),
+        linkButton("Baixar laudo graduado do lote", `/api/desktop/graded?run=${encodeURIComponent(run.id)}&format=md`, "secondary")]));
+        const files = [["batch_report", "Laudo do lote"], ["control_status", "Avaliação dos controles"], ["provenance", "Rastreabilidade do lote"]];
+        root.append(h("div", { class: "gi-btnrow" }, files.map(([type, label]) => linkButton(label, `/api/evidence/artifact?run=${encodeURIComponent(run.id)}&type=${type}`, "secondary"))));
+      }
+    } catch (error) { root.append(statusPanel("not_evaluable", "Laudo do lote indisponível", error.payload?.error || error.message)); }
   } else if (run.evidence) {
     root.append(button("Revalidar arquivos", async () => {
       try {
@@ -670,7 +692,7 @@ export async function renderResults(store, selectedRunId = "") {
   ]));
   const actions = h("div", { class: "gi-btnrow" });
   if (["failed", "cancelled"].includes(run.status) && run.sample) actions.append(button("Revisar e reexecutar", () => reviewRerun(store, run), "secondary"));
-  if (run.evidence && run.valid) actions.append(linkButton("Abrir explorador avançado", `#/analytics?run=${encodeURIComponent(run.id)}`, "secondary"));
+  if (run.evidence && run.valid && run.action !== "evidence_batch") actions.append(linkButton("Abrir explorador avançado", `#/analytics?run=${encodeURIComponent(run.id)}`, "secondary"));
   if (run.runDir && run.valid !== false) actions.append(artifactActions(run));
   if (run.runDir && run.action && !run.evidence && !run.comparison) actions.append(button("Reexecutar", () => rerunOfficial(store, run), "secondary"));
   root.append(actions);

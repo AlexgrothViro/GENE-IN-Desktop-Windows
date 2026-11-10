@@ -12,6 +12,28 @@ module=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 class AnnotationTests(unittest.TestCase):
+    def test_batch_keeps_sample_identity_and_no_signal_without_external_confirmation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            batch=root/'batch'
+            samples=[]
+            for sample, candidates in [('positive',[{'reference_id':'ref'}]),('negative',[])]:
+                child=batch/'samples'/sample
+                child.mkdir(parents=True)
+                (child/'sample_evidence.json').write_text(json.dumps({'run_id':'run-'+sample,'candidates':candidates}))
+                samples.append({'sample_id':sample,'child_run_id':'run-'+sample})
+            class Service:
+                def result(self, run): return {'valid_alpha2':True,'evidence_v2':{'samples':samples}}
+                def artifact(self, *args): return batch/'batch_evidence.json'
+            with patch('scripts.evidence.export_evidence.render',side_effect=lambda evidence, **kw: evidence['run_id']):
+                result=module.annotated(Service(),'batch')
+                self.assertEqual(len(result['grades']),1)
+                self.assertEqual(result['grades'][0]['sample_id'],'positive')
+                self.assertEqual(result['grades'][0]['level'],'SINAL_POR_SIMILARIDADE')
+                self.assertIn('run-negative',result['report'])
+                self.assertEqual(result['confirmations'],[])
+                with self.assertRaises(ValueError): module.annotated(Service(),'batch',{'method':'PCR'})
+
     def test_records_are_separate_append_only_and_validated(self):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory)

@@ -14,6 +14,22 @@ def records(service, run_id):
 
 def annotated(service, run_id, record=None):
     result = service.result(run_id)
+    if result.get('valid_alpha2') and isinstance(result.get('evidence_v2', {}).get('samples'), list):
+        if record is not None:
+            raise ValueError('Registre o ensaio externo na análise individual da amostra correspondente.')
+        from scripts.evidence.export_evidence import render
+        batch = service.artifact(run_id, 'batch_evidence').parent.resolve()
+        grades, reports = [], ['# Laudo graduado do lote ' + run_id]
+        for sample in result['evidence_v2']['samples']:
+            child = (batch / 'samples' / sample['sample_id']).resolve()
+            child.relative_to(batch / 'samples')
+            evidence = json.loads((child / 'sample_evidence.json').read_text(encoding='utf-8'))
+            if evidence['run_id'] != sample['child_run_id']:
+                raise ValueError('Identidade da amostra do lote divergente.')
+            for candidate in evidence['candidates']:
+                grades.append({'sample_id': sample['sample_id'], 'reference_id': candidate['reference_id'], **grade(candidate)})
+            reports.append(render(evidence, validated=True, run_dir=child))
+        return {'grades': grades, 'confirmations': [], 'report': '\n\n---\n\n'.join(reports)}
     if not result.get('valid_alpha2') or not isinstance(result.get('evidence_v2', {}).get('candidates'), list):
         raise ValueError('Selecione uma análise individual concluída e válida.')
     evidence = result['evidence_v2']
