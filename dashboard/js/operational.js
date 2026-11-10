@@ -616,7 +616,7 @@ export async function renderResults(store, selectedRunId = "") {
           const card = panel("Evidência graduada", [h("p", { text: "Atribuição limitada ao banco e aos dados medidos. Não é diagnóstico clínico." })]);
           card.append(dataTable([
             { key: "reference_id", label: "Referência" }, { key: "level", label: "Nível" },
-            { key: "tie", label: "Empate", render: (row) => row.tie ? "SIM — atribuição ambígua" : "Não marcado" },
+            { key: "tie", label: "Empate", render: (row) => row.tie ? "SIM — atribuição ambígua" : row.tie === null ? "Não avaliado" : "Não observado no painel" },
           ], graded.grades));
           if (!graded.grades.length) card.append(h("p", { text: "SEM_SINAL_RECUPERADO nas condições executadas; não exclui presença." }));
           card.append(linkButton("Baixar laudo com evidência graduada", `/api/desktop/graded?run=${encodeURIComponent(run.id)}&format=md`, "secondary"));

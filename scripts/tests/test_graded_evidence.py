@@ -5,6 +5,7 @@ from scripts.evidence.graded_evidence import grade, render_grades
 def test_grades_require_competition_and_measured_independent_support():
     candidate = {'reference_id': 'r'}
     assert grade(candidate)['level'] == 'SINAL_POR_SIMILARIDADE'
+    assert grade(candidate)['tie'] is None
     candidate.update(specificity_status='TARGET_SPECIFIC', taxonomic_status='PANEL_TAXON_PREFERRED')
     assert grade(candidate)['level'] == 'ATRIBUIDO_A_REFERENCIA'
     candidate['support'] = {'status': 'NOT_EVALUATED', 'unique_templates': None, 'distinct_starts': None}

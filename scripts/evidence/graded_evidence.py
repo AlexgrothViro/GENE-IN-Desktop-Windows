@@ -9,7 +9,8 @@ REVISION = 'desktop_graded_evidence_v1'
 def grade(candidate: dict, confirmation: dict | None = None) -> dict:
     specificity = candidate.get('specificity_status', 'NOT_EVALUATED')
     taxonomy = candidate.get('taxonomic_status', 'NOT_EVALUATED')
-    tie = specificity == 'AMBIGUOUS' or taxonomy == 'AMBIGUOUS'
+    tie = (None if specificity == 'NOT_EVALUATED' and taxonomy == 'NOT_EVALUATED'
+           else specificity == 'AMBIGUOUS' or taxonomy == 'AMBIGUOUS')
     level = LEVELS[0]
     reasons = ['Alinhamento recuperado; atribuição limitada ao banco consultado.']
     if specificity == 'TARGET_SPECIFIC' and taxonomy == 'PANEL_TAXON_PREFERRED' and not tie:
@@ -47,10 +48,11 @@ def render_grades(data: dict, confirmations: list[dict] | None = None) -> str:
         matches = [c for c in confirmations or [] if c.get('reference_id') == candidate.get('reference_id')]
         result = grade(candidate, matches[-1] if matches else None)
         lines.append('| ' + ' | '.join(map(cell, [candidate.get('reference_id'), result['level'],
-                     'SIM — atribuição ambígua' if result['tie'] else 'Não marcado', '; '.join(result['reasons'])])) + ' |')
+                     'SIM — atribuição ambígua' if result['tie'] else 'Não avaliado' if result['tie'] is None else 'Não observado no painel', '; '.join(result['reasons'])])) + ' |')
     if not candidates:
         lines.append('| — | SEM_SINAL_RECUPERADO | Não avaliado | Nenhum candidato nas condições executadas; não exclui presença. |')
     lines += ['', 'Regra: ' + REVISION + '. Ausência de medição permanece nula/não avaliada.', '',
+              'Origem dos critérios: código versionado scripts/evidence/graded_evidence.py. Suporte exige 2 templates e 2 inícios distintos; atribuição exige TARGET_SPECIFIC e PANEL_TAXON_PREFERRED.', '',
               'CONFIRMADO_EXTERNAMENTE exige registro explícito de PCR ou sequenciamento pelo usuário.', '']
     for confirmation in confirmations or []:
         lines.append('Registro externo: ' + cell(confirmation))
