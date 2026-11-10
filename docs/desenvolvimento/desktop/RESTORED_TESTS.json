@@ -1,0 +1,274 @@
+{
+  "repository": "AlexgrothViro/GENE-IN-2.0.0",
+  "files": [
+    {
+      "path": "tests/__init__.py",
+      "sha": "54630cf16c08b0de0f4982325094b12ba3ff3a1e"
+    },
+    {
+      "path": "tests/test_batch.py",
+      "sha": "402783d5c026f76c30e555a795fae9bd0517a387"
+    },
+    {
+      "path": "tests/test_cli.py",
+      "sha": "b99c92e1a73d551771af991db9ca2a8634378e46"
+    },
+    {
+      "path": "tests/test_identity.py",
+      "sha": "c61835a74ec6898c8b0d966a06bce710f22ab08b"
+    },
+    {
+      "path": "tests/test_run_cli.py",
+      "sha": "030518f943d9af19350fbfff2bc08d8679bbc123"
+    },
+    {
+      "path": "tests/test_state_api.py",
+      "sha": "df96f4b728d7358a6c614da9d08344c46f45739d"
+    },
+    {
+      "path": "tests/evidence_graph/__init__.py",
+      "sha": "ead72efc85121cdffd2fb4a653228e931fe8139f"
+    },
+    {
+      "path": "tests/evidence_graph/fixture_graphs.py",
+      "sha": "3298995b2688184dc5419b8ffdf8de209c5bc70b"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/adversarial/SUCCESS.json",
+      "sha": "5cc03bfc314a715114f32f63119018a386f407f7"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/adversarial/artifact_manifest.json",
+      "sha": "c9565385c6176e7d591db027982dad56be1f7681"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/adversarial/competitive_hits.tsv",
+      "sha": "e06ac2c6b5621a22c9b965db3ba0bdc971c27cc5"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/adversarial/coverage.tsv",
+      "sha": "d2e20658857539df5b003d8d3674f27cc061f34a"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/adversarial/evidence_report.md",
+      "sha": "41575a079cf47d0c89d45967174c39f9a272757e"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/adversarial/fragment_evidence.tsv",
+      "sha": "48bddfa811cdccf2fe0f6f8e37d792f636d35cc1"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/adversarial/hsp_evidence.tsv",
+      "sha": "05bd116db5c697c3da4c57c14da91a90c867a6de"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/adversarial/locus_evidence.tsv",
+      "sha": "135189f8d8dd79e729e7e038d906960ba6027f16"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/adversarial/provenance.json",
+      "sha": "faee3a8c85720a5fb4cebdcb73cd29d2533a2166"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/adversarial/read_support.tsv",
+      "sha": "b78debbf790492fa1c8f8afaf5c44e3895af8a7e"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/adversarial/run_state.json",
+      "sha": "18914eebb872048f8de75014ff2de47934bfa316"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/adversarial/runtime_preflight.json",
+      "sha": "6caa56f9c486375b1be78b3caf855da6aae9ff76"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/adversarial/sample_evidence.json",
+      "sha": "26315b9eabc3f46a235627b260d64fa62aad5b10"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/adversarial/template_lineage.tsv",
+      "sha": "80a1dded97b0a5bb120dd6b2883cd6ce44511c86"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/complete_with_hsp/SUCCESS.json",
+      "sha": "ba0018970b8c8753ae807eb94a1a14757251bec5"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/complete_with_hsp/artifact_manifest.json",
+      "sha": "c9565385c6176e7d591db027982dad56be1f7681"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/complete_with_hsp/competitive_hits.tsv",
+      "sha": "e06ac2c6b5621a22c9b965db3ba0bdc971c27cc5"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/complete_with_hsp/coverage.tsv",
+      "sha": "d2e20658857539df5b003d8d3674f27cc061f34a"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/complete_with_hsp/evidence_report.md",
+      "sha": "41575a079cf47d0c89d45967174c39f9a272757e"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/complete_with_hsp/fragment_evidence.tsv",
+      "sha": "b8ef4408c7bbbc6e6e4a9d8478d49c8c657c7602"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/complete_with_hsp/hsp_evidence.tsv",
+      "sha": "e097959f96cf4b55cf3e232780775a769e9e5059"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/complete_with_hsp/locus_evidence.tsv",
+      "sha": "74b0ec8c5e5972b65e0d7697a5a2a964c56ac287"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/complete_with_hsp/provenance.json",
+      "sha": "faee3a8c85720a5fb4cebdcb73cd29d2533a2166"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/complete_with_hsp/read_support.tsv",
+      "sha": "5f5df648fdfc1cd8c0608d967d7b194293630a02"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/complete_with_hsp/run_state.json",
+      "sha": "18914eebb872048f8de75014ff2de47934bfa316"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/complete_with_hsp/runtime_preflight.json",
+      "sha": "6caa56f9c486375b1be78b3caf855da6aae9ff76"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/complete_with_hsp/sample_evidence.json",
+      "sha": "26315b9eabc3f46a235627b260d64fa62aad5b10"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/complete_with_hsp/template_lineage.tsv",
+      "sha": "951a0cd5c10a229acc72ba98cdbd1954546c9305"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/missing_fields/SUCCESS.json",
+      "sha": "89f9fa9babb9eeb71729f506efffe9a726cab69a"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/missing_fields/artifact_manifest.json",
+      "sha": "c9565385c6176e7d591db027982dad56be1f7681"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/missing_fields/competitive_hits.tsv",
+      "sha": "e06ac2c6b5621a22c9b965db3ba0bdc971c27cc5"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/missing_fields/coverage.tsv",
+      "sha": "d2e20658857539df5b003d8d3674f27cc061f34a"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/missing_fields/evidence_report.md",
+      "sha": "41575a079cf47d0c89d45967174c39f9a272757e"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/missing_fields/fragment_evidence.tsv",
+      "sha": "428aa6cd21858f642181ebf1558a2e9bc369ad0c"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/missing_fields/hsp_evidence.tsv",
+      "sha": "2885e3fa4646af2eafed52d72516de91a960e017"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/missing_fields/locus_evidence.tsv",
+      "sha": "c99cae2a33853f55a9c2706171da1de90e7cb0b4"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/missing_fields/provenance.json",
+      "sha": "faee3a8c85720a5fb4cebdcb73cd29d2533a2166"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/missing_fields/read_support.tsv",
+      "sha": "b78debbf790492fa1c8f8afaf5c44e3895af8a7e"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/missing_fields/run_state.json",
+      "sha": "18914eebb872048f8de75014ff2de47934bfa316"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/missing_fields/runtime_preflight.json",
+      "sha": "6caa56f9c486375b1be78b3caf855da6aae9ff76"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/missing_fields/sample_evidence.json",
+      "sha": "26315b9eabc3f46a235627b260d64fa62aad5b10"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/missing_fields/template_lineage.tsv",
+      "sha": "ac659956024c5c88050b57b57dfa58fbcb302343"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/no_hsp/SUCCESS.json",
+      "sha": "a59270ff1d6bbb7a12a49ea87d7f5b7496fd39b0"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/no_hsp/artifact_manifest.json",
+      "sha": "c9565385c6176e7d591db027982dad56be1f7681"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/no_hsp/competitive_hits.tsv",
+      "sha": "e06ac2c6b5621a22c9b965db3ba0bdc971c27cc5"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/no_hsp/coverage.tsv",
+      "sha": "d2e20658857539df5b003d8d3674f27cc061f34a"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/no_hsp/evidence_report.md",
+      "sha": "41575a079cf47d0c89d45967174c39f9a272757e"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/no_hsp/fragment_evidence.tsv",
+      "sha": "2c655481d3cd4d089182da25aa2f5c489216a80d"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/no_hsp/locus_evidence.tsv",
+      "sha": "11144d3a9394fdc7cc12fc2264fc57b97b4faa8c"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/no_hsp/provenance.json",
+      "sha": "faee3a8c85720a5fb4cebdcb73cd29d2533a2166"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/no_hsp/read_support.tsv",
+      "sha": "db2999ad4a577e008554bc610ea641d8aa093a3a"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/no_hsp/run_state.json",
+      "sha": "18914eebb872048f8de75014ff2de47934bfa316"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/no_hsp/runtime_preflight.json",
+      "sha": "6caa56f9c486375b1be78b3caf855da6aae9ff76"
+    },
+    {
+      "path": "tests/evidence_graph/fixtures/mapper/no_hsp/sample_evidence.json",
+      "sha": "26315b9eabc3f46a235627b260d64fa62aad5b10"
+    },
+    {
+      "path": "tests/evidence_graph/mapper_fixtures.py",
+      "sha": "e02ee9997181e3926a5671116ebe6e59894b9647"
+    },
+    {
+      "path": "tests/evidence_graph/test_contract_v0_2_1.py",
+      "sha": "b6a90fcd652385e4c7a50378429e4f249e421d9b"
+    },
+    {
+      "path": "tests/evidence_graph/test_invariants.py",
+      "sha": "095012870b563ead8b9a4cc48e944e5224b517de"
+    },
+    {
+      "path": "tests/evidence_graph/test_mapper.py",
+      "sha": "cf0ea51f03669490870b8127886272dfb1439aab"
+    },
+    {
+      "path": "tests/evidence_graph/test_mapper_roundtrip.py",
+      "sha": "8915f93916c64dc7457a0a6ab643d3668a626cc6"
+    }
+  ],
+  "blob_hashes_verified": true
+}
