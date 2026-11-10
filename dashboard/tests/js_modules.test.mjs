@@ -59,8 +59,8 @@ function fakeDocument() {
 }
 
 test("recovery labels never turn a candidate into confirmed viral detection", () => {
-  assert.equal(evidenceLabel("DETECTED"), "Candidatos para revisão");
-  assert.equal(evidenceLabel("EVIDENCE_RECOVERED"), "Candidatos para revisão");
+  assert.equal(evidenceLabel("DETECTED"), "Candidatos para revisão humana");
+  assert.equal(evidenceLabel("EVIDENCE_RECOVERED"), "Candidatos para revisão humana");
   assert.equal(evidenceLabel("NO_SIGNAL"), "Sem candidatos para revisão");
   assert.equal(evidenceLabel("NOT_EVALUABLE"), "Não avaliável");
 });
@@ -179,8 +179,8 @@ test("home uses the Gene-In masthead and route list instead of generic marketing
   assert.match(operational, /gi-masthead/);
   assert.match(operational, /hero-bg\.png/);
   assert.match(operational, /gi-routes/);
-  assert.match(operational, /Recuperação de sequências candidatas para revisão/);
-  assert.match(operational, /caso-modelo de validação/);
+  assert.match(operational, /Análise metagenômica viral com evidência graduada/);
+  assert.match(operational, /A recuperação de fragmentos curtos é complementar/);
   assert.doesNotMatch(operational, /Da amostra ao resultado/);
   assert.doesNotMatch(operational, /Próxima ação/);
   assert.match(html, /gi-appbar__brand[\s\S]*gene-in-logo\.png/);

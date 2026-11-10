@@ -17,7 +17,7 @@ test("comparison distinguishes absent, unmeasured, inapplicable and invalid cove
     assert.equal(comparisonMetricValue(run, "breadth_1x"), expected);
     assert.equal(run.metrics.breadth_1x, 0);
   }
-  assert.equal(comparisonMetricValue({ metrics: {} }, "breadth_1x"), "Não medido");
+  assert.equal(comparisonMetricValue({ metrics: {} }, "breadth_1x"), "não avaliado");
   assert.equal(comparisonMetricValue({ metrics: { qualification_status: "NOT_EVALUATED" } }, "qualification_status"), "Não avaliado");
 });
 
