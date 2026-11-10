@@ -3,33 +3,53 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 import uuid
-from scripts.evidence.graded_evidence import grade
+from scripts.evidence.common import read_tsv
+from scripts.evidence.graded_evidence import (CONTROL_NOTE, SHORT_NOTE, SUPPORT_NOTE, canonical_level,
+                                             control_missing_note, grade, negative_reference_support)
 
 
 def records(service, run_id):
     service._safe_id(run_id, 'run_id')
     root = service.root / 'results/desktop-confirmations' / run_id
-    return [json.loads(p.read_text(encoding='utf-8')) for p in sorted(root.glob('*.json'))]
+    stored = [json.loads(p.read_text(encoding='utf-8')) for p in sorted(root.glob('*.json'))]
+    for item in stored:
+        if 'level' in item:
+            item['level'] = canonical_level(item['level'])
+    return stored
 
 
 def annotated(service, run_id, record=None):
+    notes = [SUPPORT_NOTE, CONTROL_NOTE, SHORT_NOTE + '.']
     result = service.result(run_id)
     if result.get('valid_alpha2') and isinstance(result.get('evidence_v2', {}).get('samples'), list):
         if record is not None:
             raise ValueError('Registre o ensaio externo na análise individual da amostra correspondente.')
         from scripts.evidence.export_evidence import render
         batch = service.artifact(run_id, 'batch_evidence').parent.resolve()
-        grades, reports = [], ['# Laudo graduado do lote ' + run_id]
+        grades, reports, loaded, control_notes = [], ['# Laudo graduado do lote ' + run_id], [], []
+        roles = {row['sample_id']: row['role'] for row in read_tsv(batch / 'batch_manifest.tsv')}
         for sample in result['evidence_v2']['samples']:
             child = (batch / 'samples' / sample['sample_id']).resolve()
             child.relative_to(batch / 'samples')
             evidence = json.loads((child / 'sample_evidence.json').read_text(encoding='utf-8'))
             if evidence['run_id'] != sample['child_run_id']:
                 raise ValueError('Identidade da amostra do lote divergente.')
+            loaded.append((sample, child, evidence))
+        for sample, child, evidence in loaded:
+            negative_support = negative_reference_support(
+                doc for other, _, doc in loaded
+                if other['sample_id'] != sample['sample_id'] and roles[other['sample_id']].startswith('negative_')
+            )
+            metrics = sample.get('control_metrics')
+            if note := control_missing_note(evidence, metrics):
+                control_notes.append({'sample_id': sample['sample_id'], 'note': note})
             for candidate in evidence['candidates']:
-                grades.append({'sample_id': sample['sample_id'], 'reference_id': candidate['reference_id'], **grade(candidate)})
-            reports.append(render(evidence, validated=True, run_dir=child))
-        return {'grades': grades, 'confirmations': [], 'report': '\n\n---\n\n'.join(reports)}
+                grades.append({'sample_id': sample['sample_id'], 'reference_id': candidate['reference_id'],
+                               **grade(candidate, negative_support=negative_support)})
+            reports.append(render(evidence, validated=True, run_dir=child, negative_support=negative_support,
+                                  control_metrics=metrics))
+        return {'grades': grades, 'confirmations': [], 'notes': notes, 'control_notes': control_notes,
+                'report': '\n\n---\n\n'.join(reports)}
     if not result.get('valid_alpha2') or not isinstance(result.get('evidence_v2', {}).get('candidates'), list):
         raise ValueError('Selecione uma análise individual concluída e válida.')
     evidence = result['evidence_v2']
@@ -56,5 +76,5 @@ def annotated(service, run_id, record=None):
                        **grade(candidate, matches[-1] if matches else None)})
     from scripts.evidence.export_evidence import render
     run_dir = service.artifact(run_id, 'sample_evidence').parent
-    return {'grades': grades, 'confirmations': confirmations,
+    return {'grades': grades, 'confirmations': confirmations, 'notes': notes,
             'report': render(evidence, validated=True, run_dir=run_dir, confirmations=confirmations)}

@@ -22,6 +22,7 @@ class AnnotationTests(unittest.TestCase):
                 child.mkdir(parents=True)
                 (child/'sample_evidence.json').write_text(json.dumps({'run_id':'run-'+sample,'candidates':candidates}))
                 samples.append({'sample_id':sample,'child_run_id':'run-'+sample})
+            (batch/'batch_manifest.tsv').write_text('sample_id\trole\npositive\tsample\nnegative\tnegative_library\n')
             class Service:
                 def result(self, run): return {'valid_alpha2':True,'evidence_v2':{'samples':samples}}
                 def artifact(self, *args): return batch/'batch_evidence.json'
@@ -52,7 +53,7 @@ class AnnotationTests(unittest.TestCase):
             with patch('scripts.evidence.export_evidence.render',return_value='report'):
                 self.assertIsNone(module.annotated(service,'validrun')['grades'][0]['external_confirmation'])
                 result=module.annotated(service,'validrun',record)
-                self.assertEqual(result['grades'][0]['level'],'CONFIRMADO_EXTERNAMENTE')
+                self.assertEqual(result['grades'][0]['level'],'CONFIRMACAO_EXTERNA_REGISTRADA')
                 self.assertEqual(len(module.records(service,'validrun')),1)
                 module.annotated(service,'validrun',record)
                 self.assertEqual(len(module.records(service,'validrun')),2)

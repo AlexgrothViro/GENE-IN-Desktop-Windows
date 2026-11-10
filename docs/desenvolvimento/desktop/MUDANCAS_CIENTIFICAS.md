@@ -53,3 +53,13 @@ Antes/depois no mesmo artefato de uma execução real na GENEIN-TEST, `audit-sci
 | T7 `NC_001604.1`, sem locus medido | 99.875 RPM e QUALIFIED | NA e NOT_QUALIFIED |
 
 O teste de regressão cobre identificador de referência, rótulo do painel, zero medido, ausência de medição e hashes restritos ao alvo. A revisão conserva a política de não comparar grupos com RPM indisponível.
+
+## 10/11/2026 — Identidade dos pares SRA no resgate
+
+O cherry-pick `f86b779` (PR #2, origem `ca0e89e`) substitui a conversão AWK que confundia o ordinal do spot `.1` ou `.2` com um marcador do mate. O conversor preserva a identidade do spot e usa o arquivo ou a descrição do FASTQ para distinguir os mates. Os mesmos FASTQs ENA da SRR35877151, com MD5 `0c84b83d9d699402f3115adf40ac94e5` e `2a1b9bcd044057d3c83b98bf8175418a`, antes falharam na validação do FASTA por identificador duplicado. Depois, SPAdes e Velvet encaminharam ao BLAST 118.158 queries de resgate, com `SRR35877151.1/1`, `SRR35877151.1/2`, `SRR35877151.2/1` e `SRR35877151.2/2` distintos. A elegibilidade do resgate, a busca e os limiares não foram alterados por esse commit.
+
+## 10/11/2026 — Apresentação da evidência e dos controles
+
+Motivo: separar a triagem exploratória de atribuição, suporte medido e registro do ensaio externo. O nível externo passa a `CONFIRMACAO_EXTERNA_REGISTRADA`, com alias de leitura de `CONFIRMADO_EXTERNAMENTE`. O laudo exibe os valores observados por candidato e discrimina zero medido de NA. Dois templates e dois inícios continuam a mesma convenção interna de suporte. O painel e o Markdown mostram a contagem dos sinais por similaridade, com linhas consultáveis em uma seção recolhida. Em lote, o relatório usa a presença e o maior suporte medido da mesma referência nas amostras negativas, separadamente da avaliação de RPM. Nenhum limiar, busca, alinhamento, métrica ou grau computacional foi alterado.
+
+Antes/depois com os mesmos documentos assinados do lote `audit-science-dilutions-71d3816`. Antes todos os sinais ficavam na tabela principal. Depois, `POS_CTRL` tem 821 sinais recolhidos e 6 linhas com suporte, `DIL_000_1` tem 448 sinais recolhidos e zero linhas com suporte, e `DIL_384_1` tem 794 sinais recolhidos e 6 linhas com suporte. Todos esses sinais nível 1 receberam a marca de referência também observada no negativo do lote. Um registro PCR de teste sobre o mesmo candidato passou do rótulo antigo ao novo. Nenhum ensaio externo real foi declarado. Comparação e trechos integrais em `outputs/evidence/approved-report-comparison/`. O laudo de RPM explica o numerador por locus e por que alvo sem correspondência permanece NA.

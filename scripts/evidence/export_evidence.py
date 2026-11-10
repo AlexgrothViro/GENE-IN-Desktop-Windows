@@ -204,6 +204,8 @@ def render(
     compatibility_mode: str | None = None,
     run_dir=None,
     confirmations=None,
+    negative_support=None,
+    control_metrics=None,
 ) -> str:
     if not validated:
         data = promote_for_public_output(data, compatibility_mode=compatibility_mode)
@@ -264,7 +266,10 @@ def render(
             confirmations = json.loads(confirmation_path.read_text(encoding='utf-8'))
             if not isinstance(confirmations, list):
                 raise ValueError('Registro externo precisa ser uma lista.')
-    graded = render_grades(data, confirmations or [])
+    graded = render_grades(data, confirmations or [], negative_support=negative_support,
+                           control_metrics=control_metrics)
+    if details:
+        details = '<details>\n<summary>Tabelas técnicas de evidência</summary>\n\n' + details + '\n</details>'
     return f"""# Gene-In 2.0 — relatório de evidência — {data['sample_id']}
 
 ## Domínio de validação

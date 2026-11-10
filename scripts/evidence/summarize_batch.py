@@ -9,10 +9,12 @@ try:
     from .common import read_tsv, write_json_atomic, write_text_atomic
     from .activation_policy import conclusion_for, load_public_activation_policy, policy_identity
     from .evidence_contract import evidence_label, promote_for_public_output, validate_document
+    from .graded_evidence import negative_reference_support, render_grades
 except ImportError:
     from common import read_tsv, write_json_atomic, write_text_atomic
     from activation_policy import conclusion_for, load_public_activation_policy, policy_identity
     from evidence_contract import evidence_label, promote_for_public_output, validate_document
+    from graded_evidence import negative_reference_support, render_grades
 
 
 def main() -> None:
@@ -28,10 +30,13 @@ def main() -> None:
     policy = load_public_activation_policy()
     identity = policy_identity(policy)
     statuses = {row["sample_id"]: row for row in read_tsv(args.statuses)}
+    roles = {row["sample_id"]: row["role"] for row in read_tsv(args.root / "batch_manifest.tsv")}
+    evidence = {}
     samples = []
     for row in read_tsv(args.run_map):
         path = args.root / "samples" / row["sample_id"] / "sample_evidence.json"
         data = validate_document(json.loads(path.read_text(encoding="utf-8", errors="strict")))
+        evidence[row["sample_id"]] = data
         sample_identity = {field: data[field] for field in identity}
         if sample_identity != identity:
             raise ValueError(f"sample {row['sample_id']} policy identity does not match batch policy")
@@ -68,6 +73,11 @@ def main() -> None:
             f"| {item['sample_id']} | {item['analysis_outcome']} | {item['evidence_label']} | "
             f"{item['specificity_status']} | {item['coverage_status']} | {item['control_status']} |"
         )
+    negatives = {sample: data for sample, data in evidence.items() if roles[sample].startswith("negative_")}
+    for sample, data in evidence.items():
+        negative_support = negative_reference_support(doc for key, doc in negatives.items() if key != sample)
+        lines.extend(("", f"## Amostra {sample}", "",
+                      render_grades(data, negative_support=negative_support, control_metrics=statuses.get(sample))))
     write_text_atomic(args.report, "\n".join(lines) + "\n")
 
 

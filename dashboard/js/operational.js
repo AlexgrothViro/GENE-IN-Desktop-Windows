@@ -577,6 +577,36 @@ function reviewRerun(store, run) {
   location.hash = "#/new";
 }
 
+function gradedContent(graded, sampleIds = []) {
+  const columns = [
+    ...(sampleIds.length ? [{ key: "sample_id", label: "Amostra" }] : []),
+    { key: "reference_id", label: "Referência" }, { key: "level", label: "Nível" },
+    { key: "unique_templates", label: "Templates", render: row => row.unique_templates ?? "NA" },
+    { key: "distinct_starts", label: "Inícios distintos", render: row => row.distinct_starts ?? "NA" },
+    ...[["breadth_1x", "1×"], ["breadth_3x", "3×"]].map(([key, depth]) => ({
+      key, label: `Cobertura ${depth}`,
+      render: row => row[key] == null ? "NA" : `${(row[key] * 100).toFixed(2)}%`,
+    })),
+    { key: "tie", label: "Empate", render: row => row.tie ? "SIM — atribuição ambígua" : row.tie === null ? "Não avaliado" : "Não observado no painel" },
+    { key: "negative_note", label: "Negativo do lote" },
+  ];
+  const primary = graded.grades.filter(row => !row.similarity_only);
+  const groups = new Map((sampleIds.length ? sampleIds : [""]).map(id => [id, []]));
+  graded.grades.filter(row => row.similarity_only).forEach(row => groups.get(row.sample_id || "").push(row));
+  const content = (graded.notes || []).map(text => h("p", { text }));
+  if (primary.length) content.push(dataTable(columns, primary));
+  for (const [id, signals] of groups) {
+    const label = `${id ? id + " · " : ""}Sinais por similaridade (${signals.length})`;
+    content.push(signals.length
+      ? h("details", {}, [h("summary", { text: label }), dataTable(columns, signals)])
+      : h("p", { text: label }));
+  }
+  for (const {sample_id, note} of graded.control_notes || []) {
+    content.push(h("p", { text: `${sample_id} · ${note}` }));
+  }
+  return content;
+}
+
 export async function renderResults(store, selectedRunId = "") {
   const root = h("div", { class: "stack" }, [pageHeader("Operação", "Resultados", "Conclusões e artefatos da análise com sua rastreabilidade técnica.")]);
   const history = await getJSON("/api/history").catch(() => ({ runs: [] }));
@@ -611,10 +641,9 @@ export async function renderResults(store, selectedRunId = "") {
           { key: "control_status", label: "Controle", render: row => row.control_status === "NOT_EVALUATED" ? "Não avaliado" : row.control_status },
         ], result.evidence_v2.samples));
         const graded = await getJSON(`/api/desktop/graded?run=${encodeURIComponent(run.id)}`);
-        root.append(panel("Evidência graduada por amostra", [dataTable([
-          { key: "sample_id", label: "Amostra" }, { key: "reference_id", label: "Referência" }, { key: "level", label: "Nível" },
-          { key: "tie", label: "Empate", render: row => row.tie === null ? "Não avaliado" : row.tie ? "SIM — atribuição ambígua" : "Não observado no painel" },
-        ], graded.grades), h("p", { text: "Amostras sem candidatos aparecem na tabela de conclusões acima. Os níveis não constituem diagnóstico clínico." }),
+        root.append(panel("Evidência graduada por amostra", [
+        ...gradedContent(graded, result.evidence_v2.samples.map(sample => sample.sample_id)),
+        h("p", { text: "Amostras sem candidatos aparecem na tabela de conclusões acima. Os níveis não constituem diagnóstico clínico." }),
         linkButton("Baixar laudo graduado do lote", `/api/desktop/graded?run=${encodeURIComponent(run.id)}&format=md`, "secondary")]));
         const files = [["batch_report", "Laudo do lote"], ["control_status", "Avaliação dos controles"], ["provenance", "Rastreabilidade do lote"]];
         root.append(h("div", { class: "gi-btnrow" }, files.map(([type, label]) => linkButton(label, `/api/evidence/artifact?run=${encodeURIComponent(run.id)}&type=${type}`, "secondary"))));
@@ -637,10 +666,7 @@ export async function renderResults(store, selectedRunId = "") {
         try {
           const graded = await getJSON(`/api/desktop/graded?run=${encodeURIComponent(run.id)}`);
           const card = panel("Evidência graduada", [h("p", { text: "Atribuição limitada ao banco e aos dados medidos. Não é diagnóstico clínico." })]);
-          card.append(dataTable([
-            { key: "reference_id", label: "Referência" }, { key: "level", label: "Nível" },
-            { key: "tie", label: "Empate", render: (row) => row.tie ? "SIM — atribuição ambígua" : row.tie === null ? "Não avaliado" : "Não observado no painel" },
-          ], graded.grades));
+          card.append(...gradedContent(graded));
           if (!graded.grades.length) card.append(h("p", { text: "SEM_SINAL_RECUPERADO nas condições executadas; não exclui presença." }));
           card.append(linkButton("Baixar laudo com evidência graduada", `/api/desktop/graded?run=${encodeURIComponent(run.id)}&format=md`, "secondary"));
           if (graded.grades.length) {
