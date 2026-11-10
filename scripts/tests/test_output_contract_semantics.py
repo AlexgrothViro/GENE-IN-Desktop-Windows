@@ -226,6 +226,7 @@ class ClaimsLintTests(unittest.TestCase):
         "Revalidar arquivos",
         "avaliação posterior da especificidade e do suporte",
         "Não é diagnóstico clínico",
+        "não constituem diagnóstico clínico",
         "Referência confirmada",
         "Registrar confirmação externa",
         "Registre apenas um ensaio externo realizado. A confirmação é declarada pelo usuário; o Gene-In não verifica o ensaio. A data e o registro são preservados separadamente da análise original.",
