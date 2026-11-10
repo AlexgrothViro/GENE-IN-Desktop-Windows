@@ -593,66 +593,46 @@ if [[ $TRIGGER_RESCUE -eq 1 && "$INPUT_MODE" == "READS" ]]; then
   RESCUE_FA="${WORK_ROOT}/data/assemblies/${SAMPLE_NAME}_assembly/rescue_reads.fa"
   mkdir -p "$(dirname "${RESCUE_FA}")"
   RESCUE_FA_TMP="${RESCUE_FA}.tmp.$$"
-  : > "$RESCUE_FA_TMP"
-
-  cat_fastq_to_fasta() {
-    local infile="$1"
-    local outfile="$2"
-    local mate_suffix="${3:-}"
-    if [[ "$infile" =~ \.gz$ ]]; then
-      gzip -dc "$infile" | awk -v mate="$mate_suffix" 'NR%4==1{
-        header=$0
-        sub(/^@/, "", header)
-        split(header, parts, /[[:space:]]+/)
-        id=parts[1]
-        rest=substr(header, length(id) + 1)
-        if (mate != "" && id !~ /(\/[12]|[.][12])$/) id=id "/" mate
-        print ">" id rest
-      } NR%4==2{print}' >> "$outfile"
-    else
-      awk -v mate="$mate_suffix" 'NR%4==1{
-        header=$0
-        sub(/^@/, "", header)
-        split(header, parts, /[[:space:]]+/)
-        id=parts[1]
-        rest=substr(header, length(id) + 1)
-        if (mate != "" && id !~ /(\/[12]|[.][12])$/) id=id "/" mate
-        print ">" id rest
-      } NR%4==2{print}' "$infile" >> "$outfile"
+  RESCUE_ERR="${RESCUE_FA_TMP}.err"
+  # O .1/.2 de @SRR.spot é ordinal de spot, compartilhado pelos dois mates.
+  # O conversor acrescenta /1 e /2 só nesse caso. Sem leituras, o FASTA vazio
+  # é resultado válido; FASTQ malformado aborta com a causa.
+  RESCUE_CONV_ARGS=(--out "$RESCUE_FA_TMP")
+  if [[ -n "${SAMPLE_SINGLE:-}" && -s "$SAMPLE_SINGLE" ]]; then
+    RESCUE_CONV_ARGS+=(--single "$SAMPLE_SINGLE")
+  else
+    if [[ -n "${SAMPLE_R1:-}" && -s "$SAMPLE_R1" ]]; then
+      RESCUE_CONV_ARGS+=(--r1 "$SAMPLE_R1")
     fi
-  }
+    if [[ -n "${SAMPLE_R2:-}" && -s "$SAMPLE_R2" ]]; then
+      RESCUE_CONV_ARGS+=(--r2 "$SAMPLE_R2")
+    fi
+  fi
+  if ! python3 "${SCRIPT_DIR}/rescue_fastq_to_fasta.py" "${RESCUE_CONV_ARGS[@]}" 2>"$RESCUE_ERR"; then
+    reason="$(tr '\n' ' ' <"$RESCUE_ERR" | sed 's/[[:space:]]*$//')"
+    rm -f "$RESCUE_FA_TMP" "$RESCUE_ERR"
+    log_fatal "FASTA temporario de resgate invalido. ${reason:-causa nao informada.}"
+  fi
+  rm -f "$RESCUE_ERR"
 
   assert_unique_fasta_headers() {
     local fasta="$1"
     local total unique
     total="$(grep -c '^>' "$fasta" || true)"
-    unique="$(awk '/^>/ {print}' "$fasta" | LC_ALL=C sort -u | wc -l | awk '{print $1}')"
+    unique="$(awk '/^>/ {id=substr($0,2); split(id, parts, /[[:space:]]+/); print parts[1]}' "$fasta" | LC_ALL=C sort -u | wc -l | awk '{print $1}')"
     if [[ "$total" != "$unique" ]]; then
-      log_fatal "FASTA de resgate possui headers duplicados (${unique}/${total} unicos). Abortando para evitar BLAST com IDs corrompidos."
+      log_fatal "FASTA de resgate possui qseqid duplicado (${unique}/${total} unicos). Abortando para evitar BLAST com IDs corrompidos."
     fi
   }
 
-  if [[ -n "${SAMPLE_SINGLE:-}" && -s "$SAMPLE_SINGLE" ]]; then
-    cat_fastq_to_fasta "$SAMPLE_SINGLE" "$RESCUE_FA_TMP"
-  else
-    if [[ -n "${SAMPLE_R1:-}" && -s "$SAMPLE_R1" ]]; then
-      cat_fastq_to_fasta "$SAMPLE_R1" "$RESCUE_FA_TMP" "1"
-    fi
-    if [[ -n "${SAMPLE_R2:-}" && -s "$SAMPLE_R2" ]]; then
-      cat_fastq_to_fasta "$SAMPLE_R2" "$RESCUE_FA_TMP" "2"
-    fi
-  fi
-
   if [[ -s "$RESCUE_FA_TMP" ]]; then
-    python3 "${SCRIPTS_ROOT}/lib/input_validation.py" fasta "$RESCUE_FA_TMP" >/dev/null || \
-      log_fatal "FASTA temporario de resgate invalido."
+    assert_unique_fasta_headers "$RESCUE_FA_TMP"
     mv -f "$RESCUE_FA_TMP" "$RESCUE_FA"
   else
     rm -f "$RESCUE_FA_TMP"
   fi
 
   if [[ -s "$RESCUE_FA" ]]; then
-    assert_unique_fasta_headers "$RESCUE_FA"
     rescue_query_count=$(grep -c '^>' "$RESCUE_FA" || true)
     echo "[INFO] Resgate: ${rescue_query_count} leituras no FASTA de busca; ${SHORT_READ_COUNT:-0} leituras de 20–100 pb motivaram a ativação automática. A busca preserva todas as leituras encaminhadas pelo fluxo atual."
     RESCUE_RAW_OUT="${WORK_ROOT}/results/blast/${SAMPLE_NAME}_read_level_vs_db_raw.tsv"
@@ -672,7 +652,7 @@ if [[ $TRIGGER_RESCUE -eq 1 && "$INPUT_MODE" == "READS" ]]; then
         mv -f "$METADATA_UPDATED" "${METADATA_FILE}" || rm -f "$METADATA_UPDATED"
     fi
   else
-    echo "[AVISO] Nenhuma read de entrada válida encontrada para o resgate."
+    echo "[AVISO] Resgate executado e não encontrou leituras para buscar. FASTA vazio é resultado válido, não falha."
   fi
 fi
 
@@ -748,7 +728,7 @@ if [[ "${TRIGGER_RESCUE:-0}" -eq 1 ]]; then
     REPORT_RESCUE_REASON="fluxo 1.1 solicitou resgate e produziu FASTA de resgate com conteúdo"
   else
     REPORT_RESCUE_EXE="false"
-    REPORT_RESCUE_REASON="fluxo 1.1 solicitou resgate e não produziu FASTA de resgate com conteúdo"
+    REPORT_RESCUE_REASON="fluxo 1.1 executou o resgate e não encontrou leituras para buscar; FASTA vazio é resultado válido, não falha"
   fi
 else
   REPORT_RESCUE_REQ="false"
@@ -833,7 +813,7 @@ case "${EVIDENCE_V2,,}" in
         EVIDENCE_ARGS+=(--observed-rescue-reason "fluxo 1.1 solicitou resgate e produziu FASTA de resgate com conteúdo")
       else
         EVIDENCE_ARGS+=(--observed-rescue-executed false)
-        EVIDENCE_ARGS+=(--observed-rescue-reason "fluxo 1.1 solicitou resgate e não produziu FASTA de resgate com conteúdo")
+        EVIDENCE_ARGS+=(--observed-rescue-reason "fluxo 1.1 executou o resgate e não encontrou leituras para buscar; FASTA vazio é resultado válido, não falha")
       fi
     else
       EVIDENCE_ARGS+=(--observed-rescue-requested false --observed-rescue-executed false)

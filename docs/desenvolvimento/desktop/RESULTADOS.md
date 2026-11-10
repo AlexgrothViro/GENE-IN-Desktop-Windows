@@ -172,3 +172,13 @@ O empacotamento original foi executado e reproduziu uma divergência: `build.jso
 Foi reaplicada à branch do GitHub a correção de metadados já existente na branch local: `SOURCE_COMMIT` recebe o commit exato arquivado, e `DESKTOP_BUILD.json` mantém a base científica separada em `upstream_commit`. A validação recusa a substituição do snapshot pela base. Isso não altera algoritmos, limiares, dependências ou identidade do ambiente.
 
 Verificação: a linha de base passou 32/32 testes Node; após a correção, passaram 34/34, sem falhas, cancelamentos ou skips. `git diff --check` passou. A geração final deve partir deste commit limpo, verificando o marcador dentro do tar, o recibo e o SHA-256 do arquivo gerado. Essa revisão não comprova instalação, primeira execução, análise científica nem os nove critérios de prontidão. O aplicativo instalado deve continuar sendo tratado conforme sua versão e suas evidências próprias.
+
+## Resgate SRA — FASTA temporário inválido — 10/11/2026
+
+Branch `fix/rescue-reads-fasta-srr`, a partir de `fix/windows-ready-20261109` em `1badf627edca488cb04298fb5d45d9cd4f263625`. Os commits locais da VM `d031063`, `71d3816` e `8c8a04c` não estavam neste checkout.
+
+Causa reproduzida, sem a SRR35877151 real: o awk do resgate tratava `.1` e `.2` no fim do primeiro token como etiqueta de mate. No defline padrão do fasterq-dump/fastq-dump (`@SRR35877151.1 1 length=151` e `@SRR35877151.1 2 length=151`) esse sufixo é o ordinal do spot, igual nos dois arquivos. Os spots 1 e 2 repetem o qseqid. `validate_fasta` rejeita o temporário e o shell encerrava com `[FATAL] [RESCUE_READS] — FASTA temporario de resgate invalido.` Cabeçalhos `/1` `/2`, Casava e `@SRR.spot.read` já passavam, o que cobre sintéticos e PhiX com esses formatos. CRLF, gzip, só N, IUPAC e arquivo sem leituras não produzem essa falha. FASTA vazio continua sucesso: o braço avisa e não aborta. `read_rescue_executed` segue o contrato e permanece `false` quando o FASTA não tem conteúdo.
+
+Não houve mudança de word size, e-value, limiar, perfil ou de quais leituras entram no resgate. `desktop/environment-recipe.json` não foi alterado: os scripts listados na receita não mudaram e a versão permanece 2.
+
+Verificação neste ambiente: `python3 -m pytest` nos módulos de resgate, validação de entrada, estágio, inventário curto, contrato de saída, filtro de hospedeiro e integridade de BLAST — 99 aprovados, 9 pulados por ausência de Bowtie2, samtools, fastp ou BLAST+ reais. `bash -n scripts/pipeline/sample_steps.sh` aprovado. ShellCheck não está instalado. Não houve execução da SRR35877151, nem BLAST de resgate, nem instalador.
