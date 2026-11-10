@@ -14,6 +14,8 @@ export GENEIN_BUNDLE_DIR="$bundle_dir"
 export GENEIN_ENV_DIR="$bundle_dir/env"
 export TMPDIR="$GENEIN_WORK_ROOT/tmp"
 export PATH="$bundle_dir/env/bin:$PATH"
-export PYTHONPATH="$source_dir/src:$source_dir/scripts:$source_dir/scripts/lib:$source_dir/scripts/evidence:$source_dir/scripts/pipeline"
+# Entry points add their own script directories. Exporting generic modules
+# such as evidence/common.py shadows SPAdes' own common package in children.
+export PYTHONPATH="$source_dir/src"
 cd "$source_dir"
 exec "$bundle_dir/env/bin/python" "$source_dir/desktop/linux/server.py" --ready-file "$ready_file" "${@:4}"
