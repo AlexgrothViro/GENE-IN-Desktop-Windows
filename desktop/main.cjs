@@ -233,6 +233,11 @@ else {
     Menu.setApplicationMenu(Menu.buildFromTemplate([
       {label:'Gene-In',submenu:[{label:'Abrir painel',click:()=>openPanel().catch(e=>dialog.showErrorBox('Gene-In',e.message))},{label:'Ambiente e importação de arquivos',click:showSetup},{type:'separator'},{label:'Encerrar',click:requestQuit}]},
       {label:'Editar',submenu:[{role:'undo'},{role:'redo'},{type:'separator'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}]},
+      {label:'Navegação',submenu:[
+        {label:'Voltar',accelerator:'Alt+Left',click:()=>{const history=main?.webContents.navigationHistory;if(history?.canGoBack())history.goBack();}},
+        {label:'Avançar',accelerator:'Alt+Right',click:()=>{const history=main?.webContents.navigationHistory;if(history?.canGoForward())history.goForward();}},
+        {label:'Página inicial',accelerator:'CmdOrCtrl+Home',click:()=>{if(main&&backend)main.loadURL(backend.url+'#/home');}}
+      ]},
       {label:'Visualizar',submenu:[{role:'resetZoom'},{role:'zoomIn'},{role:'zoomOut'},{role:'togglefullscreen'}]}
     ]));
     await showSetup();

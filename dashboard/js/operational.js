@@ -92,7 +92,7 @@ function databaseSummary(wizard) {
 }
 
 const HISTORY_ARTIFACT_TYPES = {
-  run_qc_html: ["Relatório QC", "qc_html"], run_qc_json: ["QC JSON", "qc_json"],
+  run_qc_html: ["Baixar relatório QC (HTML)", "qc_html"], run_qc_json: ["QC JSON", "qc_json"],
   run_cleaned_r1: ["Leituras limpas R1", "cleaned_r1"], run_cleaned_r2: ["Leituras limpas R2", "cleaned_r2"],
   run_report: ["Relatório", "report"], run_log: ["Log", "log"], run_blast_tsv: ["BLAST bruto", "blast"],
   run_labeled_hits_tsv: ["Hits classificados", "labeled"], run_adj_identity_tsv: ["Identidade ajustada", "adj_identity"],

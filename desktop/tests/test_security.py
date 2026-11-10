@@ -82,6 +82,32 @@ class SecurityTests(unittest.TestCase):
                 self.request('/api/desktop/health', **{'X-GeneIn-Session': 'a'*64, **extra})
             self.assertEqual(error.exception.code, 403)
 
+    def test_browser_artifact_has_safe_return_navigation_and_original_download(self):
+        with tempfile.TemporaryDirectory() as directory:
+            artifact = Path(directory) / 'report.md'
+            original = b'<script>alert("artifact")</script>\nscientific evidence\n'
+            artifact.write_bytes(original)
+            headers = {'X-GeneIn-Session': 'a'*64, 'Sec-Fetch-Mode': 'navigate'}
+            with patch.object(module, 'resolve_history_file', return_value=artifact):
+                with self.request('/api/history/file?run=run-test&type=report', **headers) as response:
+                    page = response.read().decode()
+                    self.assertIn('/#/results?run=run-test', page)
+                    self.assertIn('Voltar aos resultados', page)
+                    self.assertIn('&lt;script&gt;', page)
+                    self.assertNotIn('<script>', page)
+                with self.request('/api/history/file?run=run-test&type=report&download=1', **headers) as response:
+                    self.assertEqual(response.read(), original)
+                    self.assertIn('attachment', response.headers['Content-Disposition'])
+
+    def test_html_artifact_downloads_instead_of_executing_in_application_origin(self):
+        with tempfile.TemporaryDirectory() as directory:
+            artifact = Path(directory) / 'qc.html'
+            artifact.write_text('<script>artifact</script>')
+            headers = {'X-GeneIn-Session': 'a'*64, 'Sec-Fetch-Mode': 'navigate'}
+            with patch.object(module, 'resolve_history_file', return_value=artifact):
+                with self.request('/api/history/file?run=run-test&type=qc_html', **headers) as response:
+                    self.assertIn('attachment', response.headers['Content-Disposition'])
+
     def test_artifact_stream_preserves_content_and_unicode_filename(self):
         class Response:
             def __init__(self):

@@ -58,7 +58,7 @@ function updateNavigation(route) {
 }
 
 async function viewFor(route, params, readOptions) {
-  const rerender = () => renderRoute(currentRoute);
+  const rerender = () => renderRoute(currentRoute, { preserveView: route === 'track' });
   if (route === "home") return renderHome(appStore);
   if (route === "new") return renderNewAnalysis(appStore, rerender);
   if (route === "track") return renderTrack(appStore, rerender, params.get("job") || "");
@@ -73,14 +73,15 @@ async function viewFor(route, params, readOptions) {
   return statusPanel("unavailable", "Página não encontrada", "Use a navegação principal.");
 }
 
-export async function renderRoute(routeState) {
+export async function renderRoute(routeState, { preserveView = false } = {}) {
   routeReadController?.abort();
   routeReadController = new AbortController();
   currentRoute = routeState;
   const request = ++routeRequest;
   const root = document.getElementById("route-view");
   root.setAttribute("aria-busy", "true");
-  root.replaceChildren(loading());
+  const scroll = { x: window.scrollX, y: window.scrollY };
+  if (!preserveView) root.replaceChildren(loading());
   updateNavigation(routeState.route);
   appStore.set({ route: routeState.route });
   try {
@@ -95,8 +96,12 @@ export async function renderRoute(routeState) {
     root.replaceChildren(view);
     root.setAttribute("aria-busy", "false");
     document.title = `${view.querySelector("h1")?.textContent || "Gene-In"} · Gene-In`;
-    document.getElementById("app-main").focus({ preventScroll: true });
-    window.scrollTo({ top: 0, behavior: "instant" });
+    if (!preserveView) {
+      document.getElementById("app-main").focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: "instant" });
+    } else {
+      window.scrollTo({ top: scroll.y, left: scroll.x, behavior: "instant" });
+    }
   } catch (error) {
     if (request !== routeRequest || error.name === "AbortError") return;
     root.replaceChildren(statusPanel("error", "Não foi possível abrir esta área", error.payload?.error || error.payload || error.message));
