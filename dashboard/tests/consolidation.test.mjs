@@ -4,7 +4,7 @@ import { comparisonMetricValue, runIdentity } from "../js/adapters.js";
 import { ValidationPendingError, waitForValidation } from "../js/api.js";
 
 test("completed batch status does not inherit the unused individual legacy stage", () => {
-  const run = runIdentity({ action: "evidence_batch", execution_status: "done", official_v1_status: "not_started" });
+  const run = runIdentity({ action: "evidence_batch", execution_status: "done", job_status: "not_started", official_v1_status: "not_started" });
   assert.equal(run.jobStatus, "done");
   assert.equal(run.status, "done");
 });

@@ -583,6 +583,7 @@ export async function renderResults(store, selectedRunId = "") {
   const completed = (history.runs || []).map(runIdentity).filter((run) => ["done", "partial", "failed", "cancelled", "not_evaluable"].includes(run.status) || run.evidence);
   if (!completed.length) { root.append(statusPanel("empty", "Nenhum resultado concluído", "Execuções em andamento ou falhas permanecem disponíveis em Acompanhar e Histórico.")); return root; }
   const run = completed.find((item) => item.id === selectedRunId) || completed[0];
+  store.set({ context: { sample: run.sample, job: jobLabel(run.status), database: run.effectiveConfig.db || run.params.db || "Registrado no laudo" } });
   const select = h("select", { id: "results-run" });
   completed.forEach((item) => select.append(h("option", { value: item.id, text: `${item.sample} · ${item.id}` })));
   select.value = run.id;
@@ -706,7 +707,7 @@ export async function renderHistory(store) {
     const runs = (payload.runs || []).map(runIdentity);
     if (!runs.length) { root.append(statusPanel("empty", "Histórico vazio", "Nenhuma execução foi registrada.")); return root; }
     root.append(dataTable([
-      { key: "id", label: "Execução", render: (run) => run.evidence ? h("a", { href: `#/analytics?run=${encodeURIComponent(run.id)}`, text: run.id }) : run.id },
+      { key: "id", label: "Execução", render: (run) => run.evidence ? h("a", { href: `#/results?run=${encodeURIComponent(run.id)}`, text: run.id }) : run.id },
       { key: "sample", label: "Amostra" }, { key: "status", label: "Estado técnico", render: (run) => badge(jobLabel(run.status), run.status) },
       { key: "label", label: "Rótulo" },
       { key: "params", label: "Configuração da execução", render: (run) => {

@@ -50,7 +50,7 @@ export function runIdentity(run = {}) {
     id: run.run_id || run.id || "",
     sample: run.sample || "—",
     status: normalizeStatus(run.execution_status || run.status),
-    jobStatus: normalizeStatus(run.job_status || (run.action === "evidence_batch" ? run.execution_status || run.status : run.official_v1_status) || ""),
+    jobStatus: normalizeStatus(run.action === "evidence_batch" ? run.execution_status || run.evidence_v2_status || run.status : run.job_status || run.official_v1_status || ""),
     started: run.start || run.created_at || null,
     finished: run.end || run.finished_at || null,
     evidence: Boolean(run.evidence_v2),
