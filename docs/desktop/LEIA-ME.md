@@ -1,6 +1,6 @@
 # Gene-In Desktop — Windows e WSL2
 
-Aplicação desktop em desenvolvimento 0.1.5 sobre Gene-In 2.0.2, base d3aab5742683a80a74c31f4f3d7786b400ec945b. Interface Electron 45.2.3 e motor original Linux. REA/Bancada/Geneious e Builder separado não integram este produto.
+Aplicação desktop em avaliação 0.1.7 sobre Gene-In 2.0.2, base d3aab5742683a80a74c31f4f3d7786b400ec945b. Gene-In apoia detecção e identificação viral por metagenômica com relatório de evidência graduada; a recuperação de fragmentos curtos é complementar. Os resultados apoiam revisão especializada e não constituem diagnóstico clínico. Interface Electron 45.2.3 e motor original Linux. REA/Bancada/Geneious e Builder separado não integram este produto.
 
 Alvo técnico desta candidata: Windows 11 x64, build 22000 ou posterior. Windows 10 e ARM não foram validados e ficam fora da promessa de suporte atual. Essa restrição é uma decisão técnica registrada, não uma afirmação de incompatibilidade universal do WSL com Windows 10.
 
@@ -12,7 +12,7 @@ Alvo técnico desta candidata: Windows 11 x64, build 22000 ou posterior. Windows
 4. Clique em **Abrir Gene-In**. O painel abre dentro do programa, com suas opções existentes de análise, bancos, lotes, montagem, comparação e filogenia condicionada aos requisitos.
 5. Use **Gene-In → Ambiente e importação** para importar FASTQ grandes por seleção de arquivos, construir Evidence Graph de uma execução já promovida ou abrir a pasta de dados.
 
-Bancos não acompanham o instalador. Prepare ou importe as referências pelos percursos existentes do painel. Falha de requisito continua sendo falha, nunca resultado negativo.
+Bancos não acompanham o instalador. No painel, abra **Nova análise → Banco viral**, escolha um perfil disponível ou **Outro vírus — query NCBI**, e clique em **Preparar banco selecionado**. Essa ação baixa referências do NCBI e cria índices locais; exige internet, espaço e tempo. Escolher um banco não o prepara automaticamente: aguarde a conclusão e confira o manifesto local antes de continuar. Esta tela não importa um arquivo FASTA local. Falha de requisito continua sendo falha, nunca resultado negativo.
 
 ## Dados e processos
 
@@ -44,6 +44,6 @@ O arquivo fonte do motor inclui apenas diretórios e arquivos explicitamente enu
 
 ## Alcance da candidata
 
-Esta é uma candidata de engenharia 0.1.5. A existência do instalador não comprova instalação em Windows sem WSL, compatibilidade universal, todos os percursos científicos, equivalência biológica, recuperação de falhas de sistema ou verificação completa de segurança. Consulte [os resultados](../desenvolvimento/desktop/RESULTADOS.md). Qualificação científica e testes de instalação são dimensões distintas; os limites originais do Gene-In continuam vigentes.
+Esta é a versão desktop 0.1.7 em avaliação. O instalador final desta revisão ainda não foi gerado nem validado; os artefatos existentes são intermediários. Isso não comprova instalação limpa, compatibilidade universal, todos os percursos científicos, equivalência biológica, recuperação de falhas de sistema ou verificação completa de segurança. Consulte [os resultados](../desenvolvimento/desktop/RESULTADOS.md). Qualificação científica e testes de instalação são dimensões distintas; os limites originais do Gene-In continuam vigentes.
 
 Pendências: instalação em Windows realmente limpo/reboot, política completa de rollback e backup e ensaio integral de cada percurso acessório. A rota desktop de arquivos estáticos/resultados transmite em blocos; endpoints JSON de relatórios ainda precisam de ensaio de volume. Downloads Ubuntu retomam quando o servidor aceita Range, e a integridade é verificada antes da importação.

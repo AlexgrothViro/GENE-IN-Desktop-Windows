@@ -114,8 +114,8 @@ export function renderHome() {
   const root = h("div", { class: "stack" });
   root.append(h("section", { class: "gi-masthead" }, [
     h("div", { class: "gi-masthead__text" }, [
-      h("h1", { text: "Recuperação de sequências candidatas para revisão" }),
-      h("p", { text: "Hospedeiro e banco são escolhas da análise. Estudos suínos e de picornavírus já feitos são registro histórico, não o domínio atual. Execução local." }),
+      h("h1", { text: "Análise metagenômica viral com evidência graduada" }),
+      h("p", { text: "Gene-In organiza resultados com rastreabilidade para revisão especializada. A recuperação de fragmentos curtos é complementar; os resultados não têm finalidade clínica. Execução local." }),
       h("div", { class: "gi-btnrow" }, [linkButton("Iniciar nova análise", "#/new"), linkButton("Acompanhar execução", "#/track", "quiet")]),
       h("a", { href: "/help", text: "Ajuda, instalação, bancos e licenças" }),
     ]),
@@ -276,14 +276,14 @@ export async function renderNewAnalysis(store, rerender) {
     card.append(environment.ok ? statusPanel("success", "Ambiente pronto", environment.summary || "Ferramentas obrigatórias disponíveis.") : statusPanel("blocked", "Ambiente com pendências", environment.summary || wizard.loadError || "Conclua a verificação de ferramentas antes de executar."));
   }
   if (wizard.step === 1) {
-    card.append(panelHead("2. Banco de referência"));
+    card.append(panelHead("2. Banco viral"));
     const select = h("select", { id: "wizard-db" });
     select.append(h("option", { value: "", text: "Selecione" }));
     let group;
     let groupName;
     (wizard.databases || []).forEach((item) => {
       const value = databaseValue(item);
-      const name = value.startsWith("picornaviridae_") ? "Família Picornaviridae" : "Perfis históricos";
+      const name = value.startsWith("picornaviridae_") ? "Família Picornaviridae" : "Alvos específicos";
       if (name !== groupName) { group = h("optgroup", { label: name }); select.append(group); groupName = name; }
       group.append(h("option", { value, text: databaseLabel(item) + (item.reference_size_bytes != null ? ` — referência local: ${item.reference_size_bytes} bytes` : " — tamanho local indisponível") }));
     });
@@ -310,7 +310,7 @@ export async function renderNewAnalysis(store, rerender) {
     card.append(field("Banco de referência", select, "A seleção delimita a busca por homologia; não altera limiares científicos."));
     card.append(field("Outro vírus / banco customizado — query NCBI", query, "Preencha para qualquer vírus fora da lista. Aceita qualquer query NCBI válida; obrigatório se escolher Outro vírus."));
     card.append(h("p", { text: "Query é a expressão de busca no NCBI: [Organism] indica o organismo; OR combina alternativas; AND exige ambas as condições; refseq[filter] limita às referências RefSeq. A análise inclui relatórios e rastreabilidade das sequências candidatas." }));
-    card.append(h("p", { text: "Bancos não acompanham o pacote. Preparar baixa referências do NCBI e cria índices locais; requer internet, espaço e tempo. Selecionar um banco não o prepara automaticamente nesta tela." }));
+    card.append(h("p", { text: "Bancos não acompanham o pacote. Preparar baixa referências do NCBI e cria índices locais; requer internet, espaço e tempo. Selecionar um banco não o prepara automaticamente nesta tela. Esta tela não importa arquivos FASTA locais." }));
     const dbStatus = h("p");
     const refreshStatus = () => {
       const selected = (wizard.databases || []).find((item) => databaseValue(item) === select.value);
@@ -371,7 +371,7 @@ export async function renderNewAnalysis(store, rerender) {
     const details = h("details", { open: "open" }, [h("summary", { text: "Limpeza das leituras e configurações técnicas" })]);
     const kmer = h("input", { id: "wizard-kmer", type: "number", min: "15", max: "127", value: wizard.kmer });
     kmer.addEventListener("change", () => store.set({ wizard: { kmer: kmer.value } }));
-    const host = h("select", { id: "wizard-host" }, [h("option", { value: "none", text: "Sem filtro de hospedeiro" }), h("option", { value: "sus_scrofa", text: "Sus scrofa (exemplo opcional de hospedeiro; exige índice preparado separadamente)" }), h("option", { value: "custom", text: "Hospedeiro personalizado" })]);
+    const host = h("select", { id: "wizard-host" }, [h("option", { value: "none", text: "Sem filtro de hospedeiro" }), h("option", { value: "sus_scrofa", text: "Sus scrofa — exige índice preparado separadamente" }), h("option", { value: "custom", text: "Hospedeiro personalizado" })]);
     host.value = wizard.hostMode;
     host.addEventListener("change", () => {
       const saved = wizard.savedConfig || {};
@@ -385,7 +385,7 @@ export async function renderNewAnalysis(store, rerender) {
     hostName.addEventListener("change", () => store.set({ wizard: { hostName: hostName.value.trim() } }));
     hostIndex.addEventListener("change", () => store.set({ wizard: { hostIndexPrefix: hostIndex.value.trim() } }));
     details.append(field("Nome do hospedeiro personalizado", hostName, "Obrigatório para hospedeiro personalizado."), field("Prefixo do índice Bowtie2", hostIndex, "Informe o prefixo sem .1.bt2. O índice deve ser preparado previamente; não acompanha o pacote. Para Sus scrofa, vazio usa o prefixo salvo para esse hospedeiro."));
-    details.append(button("Conferir índice de hospedeiro", async () => {
+    details.append(button("Validar índice de hospedeiro", async () => {
       try {
         const response = await postJSON("/api/host-index/validate", { prefix: hostIndex.value.trim() });
         toast(response.valid ? "Índice completo disponível." : response.reason || "Índice indisponível.", response.valid ? "success" : "error");
@@ -524,7 +524,7 @@ export async function renderTrack(store, rerender, requestedJobId = "") {
     if (status === "running") {
       root.append(h("div", { class: "gi-btnrow" }, button("Cancelar execução", (event) => {
         let close;
-        const confirm = button("Seguir com o cancelamento", async () => {
+        const confirm = button("Confirmar cancelamento", async () => {
           confirm.disabled = true;
           try { await postJSON(`/api/job/${encodeURIComponent(active.id)}/cancel`, {}); close(); rerender(); }
           catch (error) { confirm.disabled = false; toast(error.message, "error"); }
@@ -598,7 +598,7 @@ export async function renderResults(store, selectedRunId = "") {
     root.append(statusPanel("empty", "Validando resultados", "Os arquivos estão sendo verificados em segundo plano. Atualize esta página em instantes."));
     root.append(button("Atualizar resultados", () => location.reload(), "secondary"));
   } else if (run.evidence) {
-    root.append(button("Conferir arquivos de novo", async () => {
+    root.append(button("Revalidar arquivos", async () => {
       try {
         await getJSON(`/api/evidence/result?run=${encodeURIComponent(run.id)}&refresh=1`);
         toast("Revalidação solicitada. Atualize os resultados em instantes.");
@@ -617,7 +617,7 @@ export async function renderResults(store, selectedRunId = "") {
         [["candidate_fasta", "Sequências candidatas (FASTA)"], ["candidate_sequences", "Tabela de candidatos"], ["candidate_queries", "Origens e rastreabilidade"]].forEach(([type, label]) => {
           if (available.has(type)) recoveryActions.append(linkButton(label, `/api/evidence/artifact?run=${encodeURIComponent(run.id)}&type=${encodeURIComponent(type)}`, "secondary"));
         });
-        if (recoveryActions.childNodes.length) root.append(panel("Sequências recuperadas para revisão", [h("p", { text: "Contigs e reads candidatos são preservados com seu comprimento e origem. Um alinhamento pede revisão humana do suporte e do painel." }), recoveryActions]));
+        if (recoveryActions.childNodes.length) root.append(panel("Sequências recuperadas para revisão", [h("p", { text: "Contigs e reads candidatos são preservados com seu comprimento e origem. A presença de um alinhamento exige avaliação posterior da especificidade e do suporte." }), recoveryActions]));
         root.append(panel("Dimensões da análise", [
           analysisDimensions({
             execution_status: summary.metadata.execution_status,
