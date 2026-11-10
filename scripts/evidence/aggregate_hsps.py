@@ -7,6 +7,7 @@ import heapq
 import json
 import math
 import os
+import re
 import shutil
 import signal
 import sys
@@ -165,7 +166,7 @@ def parse_blast_line(raw: str, path: str | Path, line_number: int, task: str) ->
     if max(qstart, qend) > qlen or max(sstart, send) > slen:
         raise ValueError(f"{path}:{line_number}: BLAST coordinates exceed sequence length")
     return {
-        "qseqid": cols[0], "sseqid": cols[1], "pident": pident,
+        "qseqid": cols[0], "sseqid": canonical_subject_id(cols[1]), "pident": pident,
         "length": length, "mismatch": mismatch, "gapopen": gapopen,
         "qstart": qstart, "qend": qend, "sstart": sstart, "send": send,
         "evalue": evalue, "bitscore": bitscore, "qlen": qlen,
@@ -180,6 +181,16 @@ def iter_blast(path: str | Path, task: str):
             if not raw.strip():
                 continue
             yield parse_blast_line(raw, path, line_number, task)
+
+
+def canonical_subject_id(identifier: str) -> str:
+    """Match standard BLAST accession wrappers to NCBI FASTA accession.version.
+
+    Keep custom identifiers and the original BLAST fields unchanged. This only
+    removes recognized database wrappers, never versions or arbitrary pipes.
+    """
+    match = re.fullmatch(r"(?:gi\|[0-9]+\|)?(?:ref|gb|emb|dbj|tpg|tpe|tpd)\|([^|]+)\|", identifier)
+    return match.group(1) if match else identifier
 
 
 def parse_blast(path: str | Path, task: str) -> list[dict]:
