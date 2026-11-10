@@ -37,3 +37,19 @@ Mudança: somente wrappers reconhecidos ref/gb/emb/dbj/tpg/tpe/tpd, opcionalment
 Antes/depois nas mesmas reads VM_PHIX_POS, mesmo FASTA de referência, banco competitivo, rótulos, índice Bowtie2 e parâmetros: ncbi-identity-comparison/comparison.json. Antes (vm-supported-confirmed): falha `locus references unknown sequence ref|NC_001422.1|`. Depois (vm-supported-after): EVIDENCE_RECOVERED, remapeamento real SUPPORT_AVAILABLE; candidato principal com 286 templates únicos e 572 inícios distintos. Os TSVs BLAST brutos são byte a byte idênticos: SHA-256 61e851b8f48948139cb393d6aa8e2d26329d21b1ed5ba3158f4d3dda6d6d8397 antes e depois. Apenas run-id/diretório de saída diferem para preservar os resultados anteriores.
 
 A graduação permanece SINAL_POR_SIMILARIDADE, com empate AMBIGUOUS marcado, pois a regra competitiva existente exige comparabilidade da cobertura da query e o decoy apresentou alinhamento muito curto. O suporte por reads não remove essa ambiguidade nem promove atribuição indevida. Essa comparação não valida sensibilidade/especificidade clínica. Regressão: test_ncbi_subject_identity.py cobre o wrapper NCBI, versão, classificação por rótulo, escores preservados, raw_fields e identificadores customizados intocados.
+
+## 10/11/2026 — Suporte do controle de lote por alvo
+
+O coletor rotulava o maior suporte da biblioteca com o alvo informado no manifesto, mesmo quando o suporte pertencia a outro vírus. Com a política pública, o controle positivo podia ser qualificado sem comprovar suporte para o alvo esperado.
+
+Agora o numerador e os hashes de fragmentos usam a referência ou o rótulo taxonômico exato do alvo. O numerador é o máximo de templates únicos entre os loci correspondentes com suporte medido, preservando a regra de máximo dentro desse escopo. Loci do alvo medidos com zero continuam em zero. Um alvo sem locus com medição fica em NA. Um positivo exige suporte acima de zero para o alvo esperado e os gates aplicáveis. Se não houver alvo explícito ou um único alvo positivo no lote, as métricas por alvo ficam indisponíveis. A coleta das métricas de QC, a busca, a montagem, os alinhamentos, o remapeamento e a graduação por candidato permanecem iguais.
+
+Antes/depois no mesmo artefato de uma execução real na GENEIN-TEST, `audit-science-dilutions-71d3816-POS_CTRL`. A amostra tem 4.000 pares, dos quais 800 vieram de PhiX `NC_001422.1`. FASTQ R1 SHA-256 `315e0c92e790938413f7a0f69b0e42f4e74eab41c4a486a2ecb9ef7c1ccece4d`. FASTQ R2 SHA-256 `3f814aeecdce3910e5016253bdea3de572e1bc23f087feda7e9bc84098b9bf55`. `sample_evidence.json` SHA-256 `eab37057167285e50e68150e65f519440b7179699c796226efff615400b56aba`. O remapeamento mediu 799 templates no PhiX. A comparação mudou apenas o alvo esperado da linha de controle para testar identidade e reutilizou a mesma evidência e o mesmo denominador de 8.000 reads.
+
+| Alvo declarado | Antes em `71d3816` | Depois desta revisão |
+|---|---|---|
+| PhiX `NC_001422.1` | 99.875 RPM e QUALIFIED | 99.875 RPM e QUALIFIED |
+| Lambda `NC_001416.1`, loci medidos sem suporte | 99.875 RPM e QUALIFIED | 0 RPM e NOT_QUALIFIED |
+| T7 `NC_001604.1`, sem locus medido | 99.875 RPM e QUALIFIED | NA e NOT_QUALIFIED |
+
+O teste de regressão cobre identificador de referência, rótulo do painel, zero medido, ausência de medição e hashes restritos ao alvo. A revisão conserva a política de não comparar grupos com RPM indisponível.

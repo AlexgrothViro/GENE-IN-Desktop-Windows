@@ -27,7 +27,11 @@ FIELDS = [
 ]
 
 
-def positive_control_qualification(evidence: dict, policy: dict | None = None) -> str:
+def positive_control_qualification(
+    evidence: dict, target_templates: float | None, policy: dict | None = None,
+) -> str:
+    if target_templates is None or target_templates == 0:
+        return "NOT_QUALIFIED"
     gates = {
         gate.get("gate_id"): gate.get("status")
         for gate in evidence.get("promotion_gates", [])
@@ -43,6 +47,10 @@ def positive_control_qualification(evidence: dict, policy: dict | None = None) -
         if all(gates.get(gate_id) == "PASS" for gate_id in required)
         else "NOT_QUALIFIED"
     )
+
+
+def matches_target(target: str, reference_id: str | None, taxon: str | None) -> bool:
+    return bool(target and (target == reference_id or target == taxon))
 
 
 def fastq_reads(path: Path) -> int | None:
@@ -94,8 +102,9 @@ def collect(
     output = []
     positive_targets: dict[str, set[str]] = {}
     for row in manifest_rows:
-        if row.get("role") == "positive" and row.get("expected_target"):
-            positive_targets.setdefault(row["batch_id"], set()).add(row["expected_target"])
+        expected = row.get("expected_target", "").strip()
+        if row.get("role") == "positive" and expected:
+            positive_targets.setdefault(row["batch_id"], set()).add(expected)
     for item in manifest_rows:
         sample = item["sample_id"]
         if sample not in run_ids:
@@ -105,17 +114,26 @@ def collect(
             raise ValueError(f"execução incompleta para amostra {sample}")
         with (evidence_dir / "sample_evidence.json").open("r", encoding="utf-8") as handle:
             evidence = validate_document(json.load(handle))
+        expected = item.get("expected_target", "").strip()
+        batch_targets = positive_targets.get(item["batch_id"], set())
+        target = expected or (next(iter(batch_targets)) if len(batch_targets) == 1 else "")
+        target_support = (
+            candidate["support"]["unique_templates"] for candidate in evidence["candidates"]
+            if matches_target(target, candidate.get("reference_id"), candidate.get("taxon"))
+            and candidate["support"]["status"] == "SUPPORT_AVAILABLE"
+            and candidate["support"]["unique_templates"] is not None
+        )
+        templates = max(
+            (nonnegative_number(count, f"unique template count for sample {sample}") for count in target_support),
+            default=None,
+        )
         hashes = []
         fragment_path = evidence_dir / "fragment_evidence.tsv"
         if fragment_path.is_file():
             hashes = sorted({
                 row["sequence_sha256"] for row in read_tsv(fragment_path)
-                if row.get("sequence_sha256")
+                if row.get("sequence_sha256") and matches_target(target, row.get("sseqid"), row.get("taxon"))
             })
-        raw_templates = evidence.get("metrics", {}).get("unique_templates")
-        templates = None if raw_templates is None else nonnegative_number(
-            raw_templates, f"unique template count for sample {sample}",
-        )
         post_qc = post_qc_reads(root, sample)
         nonhost_path = root / "data" / "host_removed" / f"{sample}_R1.host_removed.fastq.gz"
         nonhost_count = fastq_reads(nonhost_path)
@@ -131,17 +149,18 @@ def collect(
         else:
             rpm_nonhost = None if nonhost is None else templates * 1_000_000 / nonhost
             rpm_post = templates * 1_000_000 / post_qc
-        batch_targets = positive_targets.get(item["batch_id"], set())
-        fallback_target = sorted(batch_targets)[0] if len(batch_targets) == 1 else "UNSPECIFIED"
         output.append({
             "batch_id": item["batch_id"], "sample_id": sample,
-            "target": item.get("expected_target", "") or fallback_target,
-            "expected_target": item.get("expected_target", ""),
+            "target": target or "UNSPECIFIED",
+            "expected_target": expected,
             "rpm_post_qc": "NA" if rpm_post is None else f"{rpm_post:.8f}",
             "rpm_nonhost": f"{rpm_nonhost:.8f}" if rpm_nonhost is not None else "NA",
             "sequence_hashes": ";".join(hashes), "evidence_level": evidence["evidence_level"],
             "analysis_outcome": evidence["analysis_outcome"],
-            "positive_control_qualification": positive_control_qualification(evidence),
+            "positive_control_qualification": (
+                positive_control_qualification(evidence, templates)
+                if item.get("role") == "positive" else "NOT_QUALIFIED"
+            ),
         })
     return output
 

@@ -153,7 +153,9 @@ Use papéis explícitos: `sample`, `positive`, `negative_extraction`, `negative_
 
 O manifesto de lote é um TSV com colunas `batch_id`, `sample_id`, `role`, `library_mode`, `umi_mode`, `r1`, `r2` e `expected_target`. Deve ter um único `batch_id`, identificadores de amostra únicos, pelo menos uma linha `sample` e pares FASTQ válidos sem reutilizar os mesmos arquivos em outra amostra. Caminhos relativos são resolvidos a partir da pasta do TSV.
 
-`library_mode` aceita `shotgun`, `amplicon`, `targeted` ou `unknown`; `umi_mode` aceita `none`, `read_name` ou `tag`. Use somente o modo que corresponda aos dados; UMI exige biblioteca conhecida. `expected_target` é obrigatório no positivo e pode ficar vazio nos demais papéis.
+`library_mode` aceita `shotgun`, `amplicon`, `targeted` ou `unknown`. `umi_mode` aceita `none`, `read_name` ou `tag`. Use o modo que corresponda aos dados. UMI exige biblioteca conhecida.
+
+`expected_target` é obrigatório no positivo e pode ficar vazio nos demais papéis. Informe o identificador exato da referência, incluindo a versão da accession quando houver, ou o rótulo taxonômico exato do painel. O RPM do controle usa o maior suporte medido entre os loci desse alvo. Um alvo sem medição permanece `NA`. Para qualificar um controle positivo é necessário medir suporte acima de zero para o alvo esperado, além dos gates aplicáveis.
 
 ```bash
 bash bundle/run.sh genein run \

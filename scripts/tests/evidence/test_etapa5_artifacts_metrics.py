@@ -89,6 +89,38 @@ class BatchMetricSemanticsTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "incomplete record"):
                 fastq_reads(path)
 
+    def test_positive_control_rpm_uses_only_measured_support_for_its_target(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            evidence_root, run_ids = self.make_evidence(root)
+            self.write_fastp(root, "sample-a", 100)
+            run_dir = evidence_root / "runs" / run_ids["sample-a"]
+            candidates = [
+                {"reference_id": "ref-a", "taxon": "virus-a",
+                 "support": {"status": "SUPPORT_AVAILABLE", "unique_templates": 8}},
+                {"reference_id": "ref-b", "taxon": "virus-b",
+                 "support": {"status": "SUPPORT_AVAILABLE", "unique_templates": 0}},
+            ]
+            (run_dir / "fragment_evidence.tsv").write_text(
+                "sseqid\ttaxon\tsequence_sha256\nref-a\tvirus-a\ta\nref-b\tvirus-b\tb\n",
+                encoding="utf-8",
+            )
+            evidence = {"candidates": candidates, "metrics": {"unique_templates": 8},
+                        "analysis_outcome": "EVIDENCE_RECOVERED", "evidence_level": "DETECTED"}
+            with patch("collect_batch_metrics.validate_document", return_value=evidence):
+                for target, rpm, qualification, hashes in (
+                    ("ref-a", "80000.00000000", "QUALIFIED", "a"),
+                    ("virus-a", "80000.00000000", "QUALIFIED", "a"),
+                    ("ref-b", "0.00000000", "NOT_QUALIFIED", "b"),
+                    ("ref-c", "NA", "NOT_QUALIFIED", ""),
+                ):
+                    with self.subTest(target=target):
+                        manifest = [dict(manifest_row("sample-a", "positive"), expected_target=target)]
+                        row = collect(manifest, root, evidence_root, run_ids)[0]
+                        self.assertEqual(row["rpm_post_qc"], rpm)
+                        self.assertEqual(row["positive_control_qualification"], qualification)
+                        self.assertEqual(row["sequence_hashes"], hashes)
+
     def test_control_evaluation_marks_unmeasured_or_incomparable_metrics(self):
         manifest = [manifest_row("sample-a"), manifest_row("negative", "negative_library")]
         rows = evaluate(manifest, [metric_row("sample-a", "NA"), metric_row("negative", "0")])
