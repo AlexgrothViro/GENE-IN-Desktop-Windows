@@ -26,7 +26,7 @@ Sem controle negativo, a leitura fica em candidato ou atribuição. O estado já
 | `NO_SIGNAL` | `evidence_level` | sem candidato nesta análise | exclusão do alvo |
 | `CANDIDATOS_PARA_REVISAO` | rótulo exibido | candidato | identificação |
 | `ACTIONABLE` e classes `STRONG`, `MODERATE`, `STRONG_DIVERGENT` | coluna de compatibilidade na tabela clássica | candidato exportado para revisão | alegação biológica; o relatório não mostra o código cru |
-| `REVIEW` / `WEAK_RECOVERABLE` | mesma tabela | candidato que permanece para auditoria humana | descarte silencioso |
+| `REVIEW` / `WEAK_RECOVERABLE` | mesma tabela | candidato que permanece para revisão humana | descarte silencioso |
 | `UNLABELED` | categoria | candidato sem rótulo aplicado | táxon decidido |
 | `PANEL_TAXON_PREFERRED` | `taxonomic_status` | atribuição só entre hits rotulados reportados | espécie |
 | `NOT_EVALUATED` | qualificação, suporte, cobertura, especificidade | não avaliado | zero medido |
