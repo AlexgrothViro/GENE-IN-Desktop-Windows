@@ -3,6 +3,7 @@ import { analysisDimensions, badge, button, buttonClass, dataTable, field, h, li
 import { advancedShell } from "./advanced.js";
 import { competitiveChart, comparisonMetricChart, coverageChart, gateMatrixChart, locusIntervalChart, stageTimelineChart, supportChart } from "./charts.js";
 import { comparisonMetricValue, elapsed, evidenceLabel, formatDate } from "./adapters.js";
+import { routeHref } from "./router.js";
 
 const DATASET_LABELS = {
   coverage: "Cobertura 1×/3× e profundidade", read_support: "Suporte por templates",
@@ -220,8 +221,10 @@ async function analysisHistory(options) {
 }
 
 export async function renderAnalytics(runId, options = {}) {
+  const header = pageHeader("Resultados", "Explorar resultados", "Gráficos, tabelas e arquivos de análises concluídas, com conferência de integridade.");
+  header.append(h("div", {}, linkButton("Voltar aos resultados", routeHref("results", { run: runId }), "secondary")));
   const { root, body } = advancedShell(
-    pageHeader("Resultados", "Explorar resultados", "Gráficos, tabelas e arquivos de análises concluídas, com conferência de integridade."),
+    header,
     "analytics",
   );
   if (!runId) {

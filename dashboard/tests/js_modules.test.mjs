@@ -10,7 +10,7 @@ import { analysisDimensions, outcomePanel } from "../js/components.js";
 import { parseRoute, routeHref, startRouter } from "../js/router.js";
 import { ACTIVE_JOB_STORAGE_KEY, createStore, loadActiveJob, persistActiveJob } from "../js/state.js";
 import { postForm } from "../js/api.js";
-import { provenanceRows } from "../js/analytics.js";
+import { provenanceRows, renderAnalytics } from "../js/analytics.js";
 
 test("upload preserves form bytes, reports progress and retains HTTP errors", async () => {
   const previous = globalThis.XMLHttpRequest;
@@ -87,6 +87,24 @@ test("router defaults safely and preserves repeated comparison runs", () => {
   assert.equal(parsed.route, "compare");
   assert.deepEqual(parsed.params.getAll("run"), ["a", "b"]);
   assert.equal(routeHref("analytics", { run: "run 1" }), "#/analytics?run=run+1");
+});
+
+test("the analytics return link preserves the selected result even if the explorer cannot load", async () => {
+  const { document: previousDocument, fetch: previousFetch } = globalThis;
+  globalThis.document = fakeDocument();
+  globalThis.fetch = async () => new Response("Unavailable", { status: 503 });
+  try {
+    const runId = "run & 1";
+    const page = await renderAnalytics(runId);
+    const link = page.children[0].children.at(-1).children[0];
+    assert.equal(link.textContent, "Voltar aos resultados");
+    const { route, params } = parseRoute(link.getAttribute("href"));
+    assert.equal(route, "results");
+    assert.equal(params.get("run"), runId);
+  } finally {
+    globalThis.document = previousDocument;
+    globalThis.fetch = previousFetch;
+  }
 });
 
 test("router registers and removes one hash listener", () => {
