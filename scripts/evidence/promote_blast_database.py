@@ -74,11 +74,6 @@ def promotion_lock(destination: Path):
             fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
-def alias_points_to(alias_path: Path, expected_alias: bytes) -> bool:
-    """Confirm that the active alias is the validated alias just generated."""
-    return alias_path.read_bytes() == expected_alias
-
-
 def promote(build_dir: Path, destination: Path, reference: Path,
             blastdbcmd: str, alias_tool: str, manifest_path: Path,
             index_manifest_source: Path | None = None, *, build_name: str | None = None) -> dict:
@@ -147,7 +142,6 @@ def promote(build_dir: Path, destination: Path, reference: Path,
             if os.name != "nt":
                 with alias_path.open("rb") as handle:
                     os.fsync(handle.fileno())
-            generated_alias = alias_path.read_bytes()
             os.replace(alias_path, final_alias)
             fsync_directory(destination.parent)
             activated = True
@@ -156,21 +150,8 @@ def promote(build_dir: Path, destination: Path, reference: Path,
             if index_manifest is not None:
                 write_json_atomic(index_manifest_path, index_manifest)
 
-            try:
-                if not alias_points_to(final_alias, generated_alias):
-                    raise RuntimeError("active BLAST alias no longer points to this generation")
-                preserved = {final_alias.resolve(), manifest_path.resolve(), Path(f"{destination}.index-manifest.json").resolve()}
-                for path in destination.parent.glob(f"{destination.name}.*"):
-                    if path.is_file() and path.resolve() not in preserved:
-                        path.unlink()
-                for old_generation in generation_root.iterdir():
-                    if old_generation.is_dir() and old_generation != generation_dir:
-                        shutil.rmtree(old_generation, ignore_errors=True)
-                fsync_directory(destination.parent)
-            except OSError:
-                # Cleanup is non-transactional housekeeping after a validated commit;
-                # it must never roll back or invalidate the newly active database.
-                pass
+            # Existing runs can still reference a prior generation. Files sharing
+            # the logical prefix can also include the user's source FASTA or labels.
             warn_legacy_generations(destination, generation_root)
             return generation_manifest
         except Exception:
