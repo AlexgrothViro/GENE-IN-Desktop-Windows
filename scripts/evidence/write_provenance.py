@@ -126,6 +126,8 @@ def main() -> None:
         values[key] = value
     artifacts = {}
     search_profile = {}
+    supplement = None
+    short_hit_rows = 0
     for item in args.artifact:
         if "=" not in item:
             parser.error("--artifact must use KEY=PATH")
@@ -140,6 +142,11 @@ def main() -> None:
         artifacts[key] = {
             "path": recorded_path, "size": path.stat().st_size, "sha256": sha256_file(path),
         }
+        if key == 'supplement_blast_routing':
+            supplement = json.loads(path.read_text(encoding='utf-8'))
+        if key.startswith('blast_blastn-short_'):
+            with path.open(encoding='utf-8') as handle:
+                short_hit_rows += sum(1 for line in handle if line.strip())
         if key == "search_profile_manifest":
             try:
                 search_profile = json.loads(path.read_text(encoding="utf-8"))
@@ -148,6 +155,16 @@ def main() -> None:
             if not isinstance(search_profile, dict):
                 parser.error("search profile manifest must be an object")
     identity = distribution_identity()
+    queries = ([] if supplement is None else [row for row in supplement.get('assignments', [])
+               if 'short' in row.get('profiles', []) and 20 <= row.get('length', 0) <= 100])
+    values.update({
+        'supplement_short_search_executed': str(bool(queries)).lower(),
+        'supplement_short_search_state': ('not_run' if supplement is None else 'no_eligible_queries'
+                                        if not queries else 'executed_with_hits' if short_hit_rows else 'executed_no_hits'),
+        'supplement_short_search_query_count': str(len(queries)) if supplement is not None else 'NA',
+        'supplement_short_search_raw_hit_rows': str(short_hit_rows) if queries else 'NA',
+        'supplement_short_search_origin': 'successful supplement_blast_routing artifact + external blastn-short TSV',
+    })
     try:
         run_metadata = run_identity_metadata(search_profile, values, identity)
     except ValueError as exc:

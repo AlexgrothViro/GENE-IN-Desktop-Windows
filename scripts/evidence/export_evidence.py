@@ -49,6 +49,12 @@ def _param(data: dict, key: str) -> str:
 
 def _short_arm_block(data: dict) -> str:
     return "\n".join([
+        f"- Busca complementar de fragmentos 20–100 pb executada: {_param(data, 'supplement_short_search_executed')}",
+        f"- Estado da busca complementar: {_param(data, 'supplement_short_search_state')}",
+        f"- Queries curtas consultadas: {_param(data, 'supplement_short_search_query_count')}",
+        f"- Alinhamentos brutos (não equivalem a identificação viral): {_param(data, 'supplement_short_search_raw_hit_rows')}",
+        f"- Origem da observação: {_param(data, 'supplement_short_search_origin')}",
+        "- Os campos seguintes descrevem separadamente a extração de contigs curtos do perfil C e o resgate de reads.",
         f"- Modo de fragmento curto solicitado: {_param(data, 'short_fragment_mode_requested')}",
         f"- Modo de fragmento curto executado: {_param(data, 'short_fragment_mode_executed')}",
         f"- Estado do modo: {_param(data, 'short_fragment_mode_state')}",
