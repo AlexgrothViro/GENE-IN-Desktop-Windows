@@ -18,6 +18,7 @@ FIELDS = [
     "batch_id", "sample_id", "target", "control_status", "normalization",
     "sample_rpm", "maximum_negative_rpm", "sample_to_negative_ratio", "shared_sequence",
     "index_hopping", "donor_sample_id", "donor_to_receiver_ratio",
+    "assessment_reason",
 ]
 
 
@@ -102,6 +103,24 @@ def evaluate(manifest: list[dict[str, str]], metrics: list[dict[str, str]], rati
         )
         for sample in (r for r in group if r["role"] == "sample"):
             normalization = "rpm_nonhost" if sample.get("rpm_nonhost", "") not in {"", "NA"} else "rpm_post_qc"
+            # Recovery without remapping has no measured read-support RPM.
+            # Preserve the completed analyses and explicitly withhold comparisons.
+            measured_values = [None if row.get(normalization) in {None, '', 'NA'}
+                               else measured_metric(row, normalization) for row in group]
+            if any(value is None for value in measured_values):
+                observed_sample = (None if sample.get(normalization) in {None, '', 'NA'}
+                                   else measured_metric(sample, normalization))
+                output.append({
+                    'batch_id': batch_id, 'sample_id': sample['sample_id'], 'target': target,
+                    'control_status': 'NOT_EVALUATED', 'normalization': normalization,
+                    'sample_rpm': 'NA' if observed_sample is None else f'{observed_sample:.8f}',
+                    'maximum_negative_rpm': 'NA',
+                    'sample_to_negative_ratio': 'NA', 'shared_sequence': 'NOT_EVALUATED',
+                    'index_hopping': 'NOT_EVALUATED', 'donor_sample_id': '',
+                    'donor_to_receiver_ratio': 'NA',
+                    'assessment_reason': 'MISSING_NORMALIZED_READ_SUPPORT',
+                })
+                continue
             sample_rpm = measured_metric(sample, normalization)
             negative_values = [measured_metric(row, normalization) for row in negatives]
             max_negative = max(negative_values, default=0.0)
@@ -152,11 +171,12 @@ def evaluate(manifest: list[dict[str, str]], metrics: list[dict[str, str]], rati
             })
     for control in (row for row in all_enriched if row["role"] != "sample"):
         normalization = "rpm_nonhost" if control.get("rpm_nonhost", "") not in {"", "NA"} else "rpm_post_qc"
-        control_rpm = measured_metric(control, normalization)
+        control_rpm = (None if control.get(normalization) in {None, '', 'NA'}
+                       else measured_metric(control, normalization))
         output.append({
             "batch_id": control["batch_id"], "sample_id": control["sample_id"],
             "target": control.get("target", ""), "control_status": "CONTROL_NOT_APPLICABLE",
-            "normalization": normalization, "sample_rpm": f"{control_rpm:.8f}",
+            "normalization": normalization, "sample_rpm": f"{control_rpm:.8f}" if control_rpm is not None else 'NA',
             "maximum_negative_rpm": "", "sample_to_negative_ratio": "", "shared_sequence": "FALSE",
             "index_hopping": "FALSE", "donor_sample_id": "", "donor_to_receiver_ratio": "",
         })

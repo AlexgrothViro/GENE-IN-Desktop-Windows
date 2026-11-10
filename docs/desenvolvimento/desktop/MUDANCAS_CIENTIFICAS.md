@@ -15,3 +15,11 @@ Regras (scripts/evidence/graded_evidence.py):
 Empates AMBIGUOUS limitam a atribuição computacional ao primeiro nível. Falta de suporte ou cobertura continua null/não avaliado; não é convertida em zero. Sem candidatos: SEM_SINAL_RECUPERADO, não exclusão de presença viral.
 
 Comparação antes/depois: graded-before-after.json contém os mesmos 3 documentos de amostras sintéticas arquivados na execução BLAST real inicial, seus hashes, código anterior, níveis novos e contagens idênticas antes/depois. Nenhuma busca foi repetida para essa mudança exclusivamente interpretativa; os mesmos resultados brutos foram reavaliados. Testes test_graded_evidence.py cobrem promoção, suporte ausente, empate e registro externo inválido/explicito. A suíte operacional completa será repetida no commit congelado final.
+
+## 09/11/2026 — Lote sem RPM medido
+
+Motivo: a recuperação sem remapeamento grava suporte null e RPM como NA. O avaliador de controles abortava o lote inteiro ao tentar converter esse NA, embora as análises individuais estivessem concluídas. Converter NA em zero produziria comparações falsas.
+
+Antes/depois nas mesmas amostras: batch-controls-comparison/manifest.tsv e metrics.tsv preservam as duas entradas do caso transacional que revelou o erro. before.json registra a exceção `metric rpm_post_qc is not measured for sample sample-a`; after.json registra a amostra como NOT_EVALUATED, motivo MISSING_NORMALIZED_READ_SUPPORT, RPM/razões NA e controle como CONTROL_NOT_APPLICABLE. Os candidatos e alinhamentos não mudam.
+
+Regra nova: quando falta RPM na amostra ou em um comparador do mesmo grupo, não calcular razão, ausência no controle ou suspeita de index hopping. Preservar o RPM da própria amostra quando medido; demais comparações ficam NA/não avaliadas. Valores presentes inválidos continuam erro. Para grupos totalmente medidos, fórmulas e limiar de razão permanecem idênticos. O teste de regressão inclui o mesmo caso medido (amostra 100, negativo 5 → CONTROL_BELOW_SAMPLE). Não há alteração de busca, montagem, limiares de alinhamento ou lista de candidatos.

@@ -1,0 +1,31 @@
+[
+  {
+    "batch_id": "batch-a",
+    "sample_id": "sample-a",
+    "target": "UNSPECIFIED",
+    "control_status": "NOT_EVALUATED",
+    "normalization": "rpm_post_qc",
+    "sample_rpm": "NA",
+    "maximum_negative_rpm": "NA",
+    "sample_to_negative_ratio": "NA",
+    "shared_sequence": "NOT_EVALUATED",
+    "index_hopping": "NOT_EVALUATED",
+    "donor_sample_id": "",
+    "donor_to_receiver_ratio": "NA",
+    "assessment_reason": "MISSING_NORMALIZED_READ_SUPPORT"
+  },
+  {
+    "batch_id": "batch-a",
+    "sample_id": "sample-b",
+    "target": "UNSPECIFIED",
+    "control_status": "CONTROL_NOT_APPLICABLE",
+    "normalization": "rpm_post_qc",
+    "sample_rpm": "NA",
+    "maximum_negative_rpm": "",
+    "sample_to_negative_ratio": "",
+    "shared_sequence": "FALSE",
+    "index_hopping": "FALSE",
+    "donor_sample_id": "",
+    "donor_to_receiver_ratio": ""
+  }
+]
