@@ -221,6 +221,14 @@ class ClaimsLintTests(unittest.TestCase):
         re.compile(r"\bMODERATE\b"),
     ]
     allow = (
+        "Validar índice de hospedeiro",
+        "Confirmar cancelamento",
+        "Revalidar arquivos",
+        "avaliação posterior da especificidade e do suporte",
+        "Não é diagnóstico clínico",
+        "Referência confirmada",
+        "Registrar confirmação externa",
+        "Registre apenas um ensaio externo realizado. A confirmação é declarada pelo usuário; o Gene-In não verifica o ensaio. A data e o registro são preservados separadamente da análise original.",
         "não representa confirmação viral",
         "não emite a confirmação externa",
         "confirmação externa por ensaio ortogonal",

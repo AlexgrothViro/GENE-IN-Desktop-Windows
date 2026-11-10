@@ -104,8 +104,20 @@ class OptionalHttpCliParityTests(unittest.TestCase):
                         incoming[variable] = str(selected).lower()
                     command = ["bash", "scripts/pipeline/run.sh", "--sample", "fixture", "--analysis-profile", "default", "--assembler", "spades", "--evidence-v2", "--evidence-profiles", "config/evidence_profiles.json", "--r1", str(self.root / "data/raw/fixture_R1.fastq.gz"), "--r2", str(self.root / "data/raw/fixture_R2.fastq.gz")]
                     resolved = self.boundary(command, incoming)
-                    self.assertEqual(received["resolved"], resolved)
-                    self.assertEqual(received["provenance"], build_manifest(config=resolved, sample="fixture"))
+                    # HTTP explicitly forwards options in the environment;
+                    # CLI may obtain the same values from the config file.
+                    # Effective values agree, while provenance preserves that distinction.
+                    http_values = dict(received["resolved"])
+                    cli_values = dict(resolved)
+                    http_origins = http_values.pop('parameter_origins')
+                    cli_origins = cli_values.pop('parameter_origins')
+                    self.assertEqual(http_values, cli_values)
+                    self.assertEqual(received["provenance"], build_manifest(config=received["resolved"], sample="fixture"))
+                    http_manifest = dict(received['provenance'])
+                    cli_manifest = build_manifest(config=resolved, sample='fixture')
+                    self.assertEqual(http_manifest.pop('parameter_origins'), http_origins)
+                    self.assertEqual(cli_manifest.pop('parameter_origins'), cli_origins)
+                    self.assertEqual(http_manifest, cli_manifest)
                     field = "composite_db" if option == "competition_enabled" else "panel_index"
                     self.assertEqual(bool(resolved["evidence"][field]), selected is not False)
 
