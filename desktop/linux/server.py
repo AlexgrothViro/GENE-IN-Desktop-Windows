@@ -22,11 +22,14 @@ from import_job import recover_imports, acknowledge_import_reviews
 from preflight import check as check_desktop_dependencies, dashboard_status
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from graded_records import annotated
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'src'))
 from dashboard.handler import DashboardHandler, json_response, ensure_dashboard_logging
 from dashboard.server import _ensure_config_env, _windows_listener_ports
 from dashboard.jobs import jobs, jobs_lock, ACTIVE_JOB_STATES, request_job_cancellation, terminate_process_group, launch_claimed_job
+from dashboard.jobs import EVIDENCE_SERVICE
 from input_validation import validate_sample_id
 from dashboard.config import get_preflight_status
 REGISTRY = None
@@ -117,6 +120,21 @@ class DesktopHandler(DashboardHandler):
             return
         if parsed.path == '/api/preflight':
             return json_response(self, 200, desktop_preflight_status())
+        if parsed.path == '/api/desktop/graded':
+            try:
+                query = parse_qs(parsed.query)
+                result = annotated(EVIDENCE_SERVICE, query.get('run', [''])[0])
+                if query.get('format') == ['md']:
+                    content = result['report'].encode('utf-8')
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'text/markdown; charset=utf-8')
+                    self.send_header('Content-Length', str(len(content)))
+                    self.send_header('Content-Disposition', 'attachment; filename="laudo-evidencia.md"')
+                    self.end_headers()
+                    return self.wfile.write(content)
+                return json_response(self, 200, result)
+            except (ValueError, KeyError, OSError, TypeError) as error:
+                return json_response(self, 400, {'error': str(error)})
         if self.path == '/api/desktop/health':
             self.server.last_seen = time.monotonic()
             return json_response(self, 200, {'protocol': 1, 'active': active_jobs(), 'interrupted': RECOVERED, 'home': str(Path.home())})
@@ -125,6 +143,15 @@ class DesktopHandler(DashboardHandler):
     def do_POST(self):
         if not self.guard():
             return
+        if self.path == '/api/desktop/confirmation':
+            try:
+                size = int(self.headers.get('Content-Length', '0'))
+                if not 0 < size < 8192:
+                    raise ValueError('Registro inválido.')
+                payload = json.loads(self.rfile.read(size))
+                return json_response(self, 200, annotated(EVIDENCE_SERVICE, payload['run'], payload['record']))
+            except (ValueError, KeyError, OSError, TypeError) as error:
+                return json_response(self, 400, {'error': str(error)})
         if self.path == '/api/desktop/ack-interrupted':
             warnings = []
             reviews = []

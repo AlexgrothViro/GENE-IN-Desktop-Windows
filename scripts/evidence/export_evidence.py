@@ -197,6 +197,7 @@ def render(
     validated: bool = False,
     compatibility_mode: str | None = None,
     run_dir=None,
+    confirmations=None,
 ) -> str:
     if not validated:
         data = promote_for_public_output(data, compatibility_mode=compatibility_mode)
@@ -251,14 +252,13 @@ def render(
         from .graded_evidence import render_grades
     except ImportError:
         from graded_evidence import render_grades
-    confirmations = []
-    if run_dir is not None:
+    if confirmations is None and run_dir is not None:
         confirmation_path = Path(run_dir) / 'external_confirmation.json'
         if confirmation_path.is_file():
             confirmations = json.loads(confirmation_path.read_text(encoding='utf-8'))
             if not isinstance(confirmations, list):
                 raise ValueError('Registro externo precisa ser uma lista.')
-    graded = render_grades(data, confirmations)
+    graded = render_grades(data, confirmations or [])
     return f"""# Gene-In 2.0 — relatório de evidência — {data['sample_id']}
 
 ## Domínio de validação

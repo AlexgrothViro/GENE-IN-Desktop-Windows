@@ -611,6 +611,36 @@ export async function renderResults(store, selectedRunId = "") {
         root.append(outcomePanel("NOT_EVALUABLE"));
       } else {
         root.append(outcomePanel(summary.metadata.analysis_outcome));
+        try {
+          const graded = await getJSON(`/api/desktop/graded?run=${encodeURIComponent(run.id)}`);
+          const card = panel("Evidência graduada", [h("p", { text: "Atribuição limitada ao banco e aos dados medidos. Não é diagnóstico clínico." })]);
+          card.append(dataTable([
+            { key: "reference_id", label: "Referência" }, { key: "level", label: "Nível" },
+            { key: "tie", label: "Empate", render: (row) => row.tie ? "SIM — atribuição ambígua" : "Não marcado" },
+          ], graded.grades));
+          if (!graded.grades.length) card.append(h("p", { text: "SEM_SINAL_RECUPERADO nas condições executadas; não exclui presença." }));
+          card.append(linkButton("Baixar laudo com evidência graduada", `/api/desktop/graded?run=${encodeURIComponent(run.id)}&format=md`, "secondary"));
+          if (graded.grades.length) {
+            const reference = h("select", { id: "confirmation-reference" });
+            [...new Set(graded.grades.map((row) => row.reference_id))].forEach((id) => reference.append(h("option", { value: id, text: id })));
+            const method = h("select", { id: "confirmation-method" }, [h("option", { value: "PCR", text: "PCR" }), h("option", { value: "SEQUENCIAMENTO", text: "Sequenciamento" })]);
+            const record = h("input", { id: "confirmation-record", type: "text", maxlength: "500" });
+            const author = h("input", { id: "confirmation-author", type: "text", maxlength: "500" });
+            const detail = h("details", {}, [h("summary", { text: "Registrar confirmação externa" }),
+              h("p", { text: "Registre apenas um ensaio externo realizado. A confirmação é declarada pelo usuário; o Gene-In não verifica o ensaio. A data e o registro são preservados separadamente da análise original." }),
+              field("Referência confirmada", reference), field("Método", method), field("Identificador do laudo/ensaio externo", record), field("Registrado por", author),
+              button("Registrar ensaio externo", async () => {
+                if (!record.value.trim() || !author.value.trim()) { toast("Informe o registro do ensaio e seu autor."); return; }
+                try {
+                  await postJSON("/api/desktop/confirmation", { run: run.id, record: { reference_id: reference.value, method: method.value, record_id: record.value.trim(), recorded_by: author.value.trim() } });
+                  location.reload();
+                } catch (error) { toast(error.payload?.error || error.message, "error"); }
+              }, "secondary"),
+            ]);
+            card.append(detail);
+          }
+          root.append(card);
+        } catch (error) { root.append(statusPanel("warning", "Evidência graduada indisponível", error.payload?.error || error.message)); }
         const result = await getJSON(`/api/evidence/result?run=${encodeURIComponent(run.id)}`);
         const available = new Set(result.artifacts || []);
         const recoveryActions = h("div", { class: "gi-btnrow" });
