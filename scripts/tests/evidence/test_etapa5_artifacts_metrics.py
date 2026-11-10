@@ -89,15 +89,20 @@ class BatchMetricSemanticsTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "incomplete record"):
                 fastq_reads(path)
 
-    def test_control_evaluation_rejects_unmeasured_or_incomparable_metrics(self):
+    def test_control_evaluation_marks_unmeasured_or_incomparable_metrics(self):
         manifest = [manifest_row("sample-a"), manifest_row("negative", "negative_library")]
-        with self.assertRaisesRegex(ValueError, "rpm_post_qc is not measured"):
-            evaluate(manifest, [metric_row("sample-a", "NA"), metric_row("negative", "0")])
-        with self.assertRaisesRegex(ValueError, "rpm_nonhost is not measured"):
-            evaluate(
+        rows = evaluate(manifest, [metric_row("sample-a", "NA"), metric_row("negative", "0")])
+        sample = next(row for row in rows if row['sample_id'] == 'sample-a')
+        self.assertEqual(sample['control_status'], 'NOT_EVALUATED')
+        self.assertEqual(sample['sample_rpm'], 'NA')
+        rows = evaluate(
                 manifest,
                 [metric_row("sample-a", "10", "10"), metric_row("negative", "0", "NA")],
             )
+        sample = next(row for row in rows if row['sample_id'] == 'sample-a')
+        self.assertEqual(sample['control_status'], 'NOT_EVALUATED')
+        self.assertEqual(sample['sample_rpm'], '10.00000000')
+        self.assertEqual(sample['maximum_negative_rpm'], 'NA')
 
     def test_measured_zero_negative_remains_distinct_from_missing(self):
         manifest = [manifest_row("sample-a"), manifest_row("negative", "negative_library")]
