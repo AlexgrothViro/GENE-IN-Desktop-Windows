@@ -314,11 +314,29 @@ class EvidenceDashboardService:
             rows = list(csv.DictReader(handle, delimiter="\t"))
         return {"manifest_id": manifest_id, "rows": rows, "metadata": json.loads(metadata_path.read_text(encoding="utf-8"))}
 
-    def manifest_export(self, manifest_id: str) -> Path:
+    def manifest_export(self, manifest_id: str, *, run_id: str | None = None) -> Path:
         manifest_id = self._safe_id(manifest_id, "manifest_id")
         path = self.manifest_dir / f"{manifest_id}.tsv"
         if not path.is_file():
             raise FileNotFoundError("manifesto não encontrado")
+        if run_id is not None:
+            # Dashboard paths are project-relative; the CLI resolves paths against
+            # the manifest directory. Preserve the imported file and materialize
+            # an execution-specific copy with checked absolute input paths.
+            run_id = validate_run_id(run_id)
+            rows = self.manifest(manifest_id)["rows"]
+            checked = self.validate_manifest(rows, validate_files=True)
+            if not checked["valid"]:
+                raise ValueError(f"Manifesto deixou de ser válido: {checked['errors']}")
+            for row in checked["rows"]:
+                for key in ("r1", "r2"):
+                    row[key] = str(self._inside_root_file(row[key]))
+            content = self._manifest_tsv(checked["rows"])
+            path = self.evidence_root / "input_manifests" / f"{run_id}.tsv"
+            if path.exists() and path.read_text(encoding="utf-8") != content:
+                raise FileExistsError("manifesto de execução já existe com conteúdo diferente")
+            if not path.exists():
+                atomic_text(path, content)
         return path
 
     def _raw_state(self, run_id: str) -> dict:
