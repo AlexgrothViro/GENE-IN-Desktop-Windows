@@ -99,6 +99,17 @@ class SecurityTests(unittest.TestCase):
                     self.assertEqual(response.read(), original)
                     self.assertIn('attachment', response.headers['Content-Disposition'])
 
+    def test_invalid_batch_manifest_is_rejected_with_line_errors(self):
+        invalid = {'valid': False, 'errors': [{'row': 2, 'errors': ['arquivo inexistente'], 'sample_id': 'test'}]}
+        request = urllib.request.Request(self.server.origin+'/api/evidence/manifests/import',
+            data=json.dumps({'content': 'synthetic manifest'}).encode(),
+            headers={'X-GeneIn-Session': 'a'*64, 'Content-Type': 'application/json'}, method='POST')
+        with patch.object(module.EVIDENCE_SERVICE, 'import_manifest', return_value=invalid):
+            with self.assertRaises(urllib.error.HTTPError) as error:
+                urllib.request.urlopen(request)
+            self.assertEqual(error.exception.code, 400)
+            self.assertIn('Linha 2: arquivo inexistente', json.load(error.exception)['error'])
+
     def test_html_artifact_downloads_instead_of_executing_in_application_origin(self):
         with tempfile.TemporaryDirectory() as directory:
             artifact = Path(directory) / 'qc.html'

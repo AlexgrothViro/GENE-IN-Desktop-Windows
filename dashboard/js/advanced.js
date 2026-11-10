@@ -361,9 +361,10 @@ export async function renderSettings(store) {
       manifestExport,
     ]), field("Query do banco customizado (quando aplicável)", batchQuery), field("Filtro do lote", hostMode),
       field("Nome do hospedeiro", hostName), field("Prefixo do índice do hospedeiro", hostIndex),
-      field("Importar manifesto TSV", manifestText), button("Conferir e importar manifesto", async () => {
+      field("Importar manifesto TSV", manifestText, "Use caminhos relativos à pasta de dados do Gene-In, por exemplo data/raw/AMOSTRA_R1.fastq.gz e data/raw/AMOSTRA_R2.fastq.gz."), button("Conferir e importar manifesto", async () => {
       try {
         const result = await postJSON("/api/evidence/manifests/import", { content: manifestText.value });
+        if (!result.valid || !result.manifest_id) throw new Error(result.error || "Manifesto inválido. Confira os caminhos e as linhas informadas.");
         const option = h("option", { value: result.manifest_id, text: result.manifest_id });
         manifestSelect.append(option); manifestSelect.value = result.manifest_id; updateExport();
         toast(`Manifesto importado: ${result.manifest_id}`);

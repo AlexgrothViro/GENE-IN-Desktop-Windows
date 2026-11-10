@@ -236,7 +236,7 @@ else {
       {label:'Navegação',submenu:[
         {label:'Voltar',accelerator:'Alt+Left',click:()=>{const history=main?.webContents.navigationHistory;if(history?.canGoBack())history.goBack();}},
         {label:'Avançar',accelerator:'Alt+Right',click:()=>{const history=main?.webContents.navigationHistory;if(history?.canGoForward())history.goForward();}},
-        {label:'Página inicial',accelerator:'CmdOrCtrl+Home',click:()=>{if(main&&backend)main.loadURL(backend.url+'#/home');}}
+        {label:'Página inicial',accelerator:'Alt+Home',click:()=>{if(main&&backend)main.loadURL(backend.url+'#/home');}}
       ]},
       {label:'Visualizar',submenu:[{role:'resetZoom'},{role:'zoomIn'},{role:'zoomOut'},{role:'togglefullscreen'}]}
     ]));
