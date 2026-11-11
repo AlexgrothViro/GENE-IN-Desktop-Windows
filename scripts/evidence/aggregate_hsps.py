@@ -253,6 +253,7 @@ def require_aggregation_space(
     input_bytes: int,
     *,
     sort_raw_lines: bool = False,
+    streaming_max_query_bytes: int | None = None,
     source_paths: list[Path] | None = None,
 ) -> None:
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -261,15 +262,28 @@ def require_aggregation_space(
     paths = source_paths or []
     if same_device:
         ratio = storage_allocation_ratio(paths, work_dir)
-        needed = aggregation_space_estimate(
-            input_bytes, sort_raw_lines=sort_raw_lines, compression_ratio=ratio,
-        )
+        if streaming_max_query_bytes is None:
+            needed = aggregation_space_estimate(
+                input_bytes, sort_raw_lines=sort_raw_lines, compression_ratio=ratio,
+            )
+        else:
+            # The final table is written atomically (one temporary copy).
+            # Three times the input covers the measured ~2.7x row expansion;
+            # three more copies of the largest query cover its spill runs and
+            # merge while that query is being consumed.
+            needed = scaled_variable_bytes(
+                input_bytes * 3 + streaming_max_query_bytes * 3, ratio,
+            ) + _GIB
         checks = [(work_dir, needed)]
     else:
         work_ratio = storage_allocation_ratio(paths, work_dir)
         output_ratio = storage_allocation_ratio(paths, output_dir)
-        work_data = input_bytes * (4 if sort_raw_lines else 3)
-        output_data = input_bytes * 3
+        if streaming_max_query_bytes is None:
+            work_data = input_bytes * (4 if sort_raw_lines else 3)
+            output_data = input_bytes * 3
+        else:
+            work_data = streaming_max_query_bytes * 3
+            output_data = input_bytes * 3
         checks = [
             (work_dir, scaled_variable_bytes(work_data, work_ratio) + _GIB),
             (output_dir, scaled_variable_bytes(output_data, output_ratio) + _GIB),
@@ -399,6 +413,9 @@ def _merge_line_files(paths: list[Path], directory: Path, prefix: str, key_fn) -
         if len(pending) <= _MERGE_FANOUT:
             dest = directory / f"{prefix}-final.tsv"
             _write_merged_lines(pending, dest, key_fn)
+            for source in pending:
+                if source != dest:
+                    source.unlink(missing_ok=True)
             return dest
         reduced: list[Path] = []
         for index in range(0, len(pending), _MERGE_FANOUT):
@@ -408,6 +425,9 @@ def _merge_line_files(paths: list[Path], directory: Path, prefix: str, key_fn) -
                 continue
             dest = directory / f"{prefix}-m{generation}-{len(reduced):05d}.tsv"
             _write_merged_lines(batch, dest, key_fn)
+            for source in batch:
+                if source != dest:
+                    source.unlink(missing_ok=True)
             reduced.append(dest)
             _guard_free_space(directory)
         pending = reduced
@@ -493,6 +513,12 @@ class _QueryAggregator:
         if grouped:
             output.extend(aggregate(grouped, sequences, self.labels, assembly_method))
         return output
+
+    def cleanup(self) -> None:
+        """Release this query's spill files as soon as its rows are consumed."""
+        if self.spill_dir is not None:
+            shutil.rmtree(self.spill_dir, ignore_errors=True)
+            self.spill_dir = None
 
 
 def split_reference_clusters(hsps: list[dict]) -> list[list[dict]]:
@@ -613,7 +639,110 @@ def aggregate(
 
 def _feed_query(collector: _QueryAggregator | None, rows: _RowChunks, sequences, assembly_method: str) -> None:
     if collector is not None:
-        rows.add_rows(collector.rows(sequences, assembly_method))
+        try:
+            rows.add_rows(collector.rows(sequences, assembly_method))
+        finally:
+            collector.cleanup()
+
+
+def _sorted_query_size(inputs: list[tuple[str, Path]]) -> tuple[int, int]:
+    """Validate sorted BLAST reports and return (input bytes, largest query bytes)."""
+    streams = []
+    input_bytes = 0
+    for index, (_task, path) in enumerate(inputs):
+        input_bytes += Path(path).stat().st_size
+
+        def records(source=Path(path), source_index=index):
+            previous: str | None = None
+            with source.open("r", encoding="utf-8", errors="strict", newline="") as handle:
+                for line_number, raw in enumerate(handle, 1):
+                    if not raw.strip():
+                        continue
+                    qseqid = raw.split("\t", 1)[0]
+                    if previous is not None and qseqid < previous:
+                        raise ValueError(
+                            f"sorted-query aggregation requires nondecreasing qseqid; "
+                            f"{source}:{line_number} has {qseqid!r} after {previous!r}"
+                        )
+                    previous = qseqid
+                    yield qseqid, source_index, len(raw.encode("utf-8"))
+
+        streams.append(records())
+    maximum = current_bytes = 0
+    current_query: str | None = None
+    for qseqid, _source_index, line_bytes in heapq.merge(*streams, key=lambda item: item[0]):
+        if qseqid != current_query:
+            maximum = max(maximum, current_bytes)
+            current_query = qseqid
+            current_bytes = 0
+        current_bytes += line_bytes
+    return input_bytes, max(maximum, current_bytes)
+
+
+def _iter_sorted_query_hits(inputs: list[tuple[str, Path]]):
+    """Merge internally generated BLAST reports by qseqid without spooling."""
+    streams = []
+    for index, (task, path) in enumerate(inputs):
+        source = Path(path)
+
+        def records(source=source, task=task, source_index=index):
+            previous: str | None = None
+            with source.open("r", encoding="utf-8", errors="strict") as handle:
+                for line_number, raw in enumerate(handle, 1):
+                    if not raw.strip():
+                        continue
+                    hit = parse_blast_line(raw, source, line_number, task)
+                    qseqid = hit["qseqid"]
+                    if previous is not None and qseqid < previous:
+                        raise ValueError(
+                            f"sorted-query aggregation requires nondecreasing qseqid; "
+                            f"{source}:{line_number} has {qseqid!r} after {previous!r}"
+                        )
+                    previous = qseqid
+                    yield qseqid, source_index, line_number, hit
+
+        streams.append(records())
+    yield from heapq.merge(*streams, key=lambda item: item[:3])
+
+
+def _stream_sorted_queries(inputs: list[tuple[str, Path]], directory: Path, sequences,
+                           labels, assembly_method: str, query_metadata: dict | None):
+    """Aggregate one lexically sorted query at a time, then release its spills."""
+    current_query: str | None = None
+    collectors: dict[str, _QueryAggregator] = {}
+    index = 0
+
+    def finish_query():
+        nonlocal collectors
+        if current_query is None:
+            return []
+        rows = []
+        for collector in collectors.values():
+            try:
+                rows.extend(collector.rows(sequences, assembly_method))
+            finally:
+                collector.cleanup()
+        collectors = {}
+        rows.sort(key=_row_key)
+        if query_metadata:
+            sources = query_metadata[current_query]["source_counts"]
+            if not ({"contig", "assembled_short"} & set(sources)):
+                for row in rows:
+                    row["assembly_method"] = "read_level"
+        return rows
+
+    for qseqid, _source_index, _line_number, hit in _iter_sorted_query_hits(inputs):
+        if current_query is not None and qseqid != current_query:
+            yield from finish_query()
+        if qseqid != current_query:
+            current_query = qseqid
+        collector = collectors.get(hit["task"])
+        if collector is None:
+            collector = _QueryAggregator(qseqid, hit["task"], directory, labels, index)
+            collectors[hit["task"]] = collector
+            index += 1
+        collector.add(hit)
+    yield from finish_query()
 
 
 def _aggregate_contiguous(path: Path, task: str, sequences, labels, assembly_method: str,
@@ -729,7 +858,8 @@ def _aggregate_file(path: Path, task: str, sequences, labels, assembly_method: s
 
 def write_fragment_evidence(inputs: list[tuple[str, Path]], out: Path, sequences: dict,
                             labels: dict, assembly_method: str = "", work_dir: Path | None = None,
-                            query_metadata: dict | None = None) -> None:
+                            query_metadata: dict | None = None,
+                            sorted_queries: bool = False) -> None:
     """Aggregate BLAST reports into fragment_evidence.tsv.
 
     Reports already grouped by query are aggregated in one pass. The temporary
@@ -742,11 +872,30 @@ def write_fragment_evidence(inputs: list[tuple[str, Path]], out: Path, sequences
     workspace.mkdir(parents=True, exist_ok=True)
     input_bytes = sum(Path(path).stat().st_size for _task, path in inputs)
     source_paths = [Path(path) for _task, path in inputs]
-    require_aggregation_space(
-        workspace, output.parent, input_bytes, source_paths=source_paths,
-    )
+    max_query_bytes = None
+    if sorted_queries:
+        input_bytes, max_query_bytes = _sorted_query_size(inputs)
+        require_aggregation_space(
+            workspace, output.parent, input_bytes,
+            streaming_max_query_bytes=max_query_bytes, source_paths=source_paths,
+        )
+    else:
+        require_aggregation_space(
+            workspace, output.parent, input_bytes, source_paths=source_paths,
+        )
     with tempfile.TemporaryDirectory(prefix="genein-hsps-", dir=workspace) as tmp_name:
         directory = Path(tmp_name)
+        if sorted_queries:
+            _guard_free_space(workspace)
+            write_tsv_atomic(
+                output,
+                _stream_sorted_queries(
+                    inputs, directory, sequences, labels, assembly_method,
+                    query_metadata,
+                ),
+                FIELDS,
+            )
+            return
         rows = _RowChunks(directory)
         index = 0
         grouped_inputs: dict[str, list[Path]] = {}
@@ -785,6 +934,10 @@ def main() -> None:
     parser.add_argument("--blast", action="append", required=True, metavar="TASK=PATH")
     parser.add_argument("--query-fasta")
     parser.add_argument("--query-manifest")
+    parser.add_argument(
+        "--sorted-queries", action="store_true",
+        help="Stream internally routed BLAST reports already sorted by qseqid",
+    )
     parser.add_argument("--subject-labels")
     parser.add_argument(
         "--assembly-method",
@@ -816,7 +969,7 @@ def main() -> None:
         write_fragment_evidence(
             inputs, Path(args.out), sequences, load_labels(args.subject_labels),
             args.assembly_method, Path(args.work_dir) if args.work_dir else None,
-            query_metadata or None,
+            query_metadata or None, args.sorted_queries,
         )
     except AggregationDiskError as exc:
         print(f"[FATAL] {exc}", file=sys.stderr)

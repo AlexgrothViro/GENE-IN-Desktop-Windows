@@ -92,7 +92,9 @@ def _sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _compare(tmp: Path, specs: list[tuple[str, Path]], fasta: Path | None, labels: Path | None):
+def _compare(tmp: Path, specs: list[tuple[str, Path]], fasta: Path | None, labels: Path | None,
+             *, sorted_queries: bool = False):
+    tmp.mkdir(parents=True, exist_ok=True)
     sequences = {}
     if fasta is not None:
         from common import read_fasta
@@ -104,6 +106,7 @@ def _compare(tmp: Path, specs: list[tuple[str, Path]], fasta: Path | None, label
     write_tsv_atomic(reference, _reference_rows(records, sequences, label_map), agg.FIELDS)
     write_fragment_evidence(
         specs, produced, sequences, label_map, work_dir=tmp, 
+        sorted_queries=sorted_queries,
     )
     assert _sha(reference) == _sha(produced)
     return produced
@@ -137,6 +140,56 @@ def test_grouped_queries_ties_profiles_and_absent_query(tmp_path):
     assert "qZ" not in text
     body = [line.split("\t")[0] for line in text.splitlines()[1:]]
     assert body == sorted(body)
+
+
+def test_sorted_streaming_matches_b0_bytes_across_profiles(tmp_path):
+    fasta = tmp_path / "queries.fa"
+    _fasta(fasta, ["q01", "q02", "q03"])
+    labels = tmp_path / "labels.tsv"
+    _labels(labels)
+    short = tmp_path / "short.tsv"
+    conventional = tmp_path / "conventional.tsv"
+    _write(short, [
+        _line("q01", "sA", bitscore=8, qstart=1, qend=8, sstart=5, send=12, length=8, nident=7),
+        _line("q01", "sC", bitscore=8, qstart=1, qend=8, sstart=5, send=12, length=8, nident=7),
+        _line("q03", "sA", bitscore=4),
+    ])
+    _write(conventional, [
+        _line("q01", "sA", bitscore=9, qstart=2, qend=10, sstart=10, send=18, length=9, nident=8),
+        _line("q02", "sB", bitscore=7),
+    ])
+    b0 = _compare(tmp_path / "b0", [
+        ("blastn-short", short), ("blastn", conventional),
+    ], fasta, labels)
+    streamed = _compare(tmp_path / "streamed", [
+        ("blastn-short", short), ("blastn", conventional),
+    ], fasta, labels, sorted_queries=True)
+    assert _sha(b0) == _sha(streamed)
+
+
+def test_sorted_streaming_rejects_out_of_order_query_before_output(tmp_path):
+    blast = tmp_path / "out-of-order.tsv"
+    _write(blast, [_line("q2", "sA"), _line("q1", "sA")])
+    out = tmp_path / "streamed.tsv"
+    with pytest.raises(ValueError, match="nondecreasing qseqid"):
+        write_fragment_evidence(
+            [("blastn", blast)], out, {}, {}, work_dir=tmp_path,
+            sorted_queries=True,
+        )
+    assert not out.exists()
+
+
+def test_query_spill_is_removed_immediately_after_consumption(tmp_path, monkeypatch):
+    monkeypatch.setattr(agg, "QUERY_HITS_IN_RAM", 1)
+    labels = load_labels(None)
+    collector = agg._QueryAggregator("q", "blastn", tmp_path, labels, 1)
+    collector.add(agg.parse_blast_line(_line("q", "sA"), "fixture", 1, "blastn"))
+    collector.add(agg.parse_blast_line(_line("q", "sA", qstart=2, qend=11, sstart=2, send=11), "fixture", 2, "blastn"))
+    spill = collector.spill_dir
+    assert spill and spill.exists()
+    collector.rows({}, "")
+    collector.cleanup()
+    assert not spill.exists()
 
 
 def test_interleaved_queries_match_sqlite_order(tmp_path):

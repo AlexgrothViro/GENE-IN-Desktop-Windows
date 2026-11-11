@@ -471,6 +471,7 @@ AGG_ARGS=(); for spec in "${BLAST_SPECS[@]}"; do AGG_ARGS+=(--blast "$spec"); do
 [[ -z "$SUBJECT_LABELS" ]] || AGG_ARGS+=(--subject-labels "$SUBJECT_LABELS")
 [[ -z "$ASSEMBLER_USED" ]] || AGG_ARGS+=(--assembly-method "$ASSEMBLER_USED")
 [[ -z "$QUERY_MANIFEST" ]] || AGG_ARGS+=(--query-manifest "$QUERY_MANIFEST")
+[[ -z "$COMPOSITE_DB" ]] || AGG_ARGS+=(--sorted-queries)
 state_stage hsp_aggregation running
 run_recording_stderr python3 "$EVIDENCE_DIR/aggregate_hsps.py" "${AGG_ARGS[@]}" --query-fasta "$QUERIES" --work-dir "$TMPDIR_RUN" --out "$OUTDIR/fragment_evidence.tsv"
 state_stage hsp_aggregation "done"

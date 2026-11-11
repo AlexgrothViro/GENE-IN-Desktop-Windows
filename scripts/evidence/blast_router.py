@@ -323,6 +323,11 @@ def run_router(query: str, database: str, config: dict, threads: int,
         assignments.append({"query_id": name, "length": len(sequence), "profiles": list(profiles)})
         for profile in profiles:
             grouped[profile].append((name, sequence))
+    # The evidence aggregator consumes internally generated reports as a
+    # sorted stream. Sorting only changes report order; BLAST searches for
+    # independent queries and all search parameters remain unchanged.
+    for records in grouped.values():
+        records.sort(key=lambda record: record[0])
     # Specificity needs the whole competitive panel, not an arbitrary top-N
     # report.  The effective report limit therefore covers every DB subject.
     parameters = profile_parameters(
@@ -352,8 +357,8 @@ def run_router(query: str, database: str, config: dict, threads: int,
                 "-num_threads", str(threads), "-out", str(result_path),
             ]
             if profile == "short":
-                # Queries are independent; retain their order and every search
-                # parameter. Bound BLAST's resident query/alignment batch.
+                # Queries are independent; retain their sorted order and every
+                # search parameter. Bound BLAST's resident query/alignment batch.
                 block_result = tmp / "short.block.tsv"
                 with result_path.open("wb") as destination:
                     for start in range(0, len(records), SHORT_QUERY_BLOCK_SIZE):

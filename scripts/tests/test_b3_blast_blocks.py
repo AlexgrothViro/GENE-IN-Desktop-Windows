@@ -1,4 +1,5 @@
-"""Real BLAST equivalence against the frozen b2 router, including provenance."""
+"""Real BLAST hit-set equivalence against the frozen b2 router, including provenance."""
+from collections import Counter
 import importlib.machinery
 import importlib.util
 import random
@@ -39,5 +40,14 @@ def test_short_blocks_match_b2_bytes(tmp_path, monkeypatch, block_size, repeats)
             before_meta = old.run_router(str(query), str(db), config, threads, *outputs, recover)
             before = [p.read_bytes() for p in outputs]
             after_meta = current.run_router(str(query), str(db), config, threads, *outputs, recover)
-            assert before == [p.read_bytes() for p in outputs]
+            after = [p.read_bytes() for p in outputs]
+            # Current router sorts independent queries lexically for bounded
+            # streaming aggregation. Search parameters and the BLAST hit
+            # multiset remain identical to the frozen router.
+            assert [Counter(data.splitlines()) for data in before] == [
+                Counter(data.splitlines()) for data in after
+            ]
+            for data in after[:2]:
+                query_ids = [line.split(b"\t", 1)[0] for line in data.splitlines()]
+                assert query_ids == sorted(query_ids)
             assert before_meta == after_meta
