@@ -16,8 +16,18 @@ Não houve mudança científica: BLAST+ continua reportando todo o banco, `max_t
 - `test_u48_aggregate_disk.py`, `test_u49_aggregate_cleanup.py`, `test_u50_downstream_disk.py`, `test_u51_downstream_cleanup.py` e `test_validation_tracks.py`: **37 passaram**.
 - `bash -n` passou para `run.sh`, `test_mapper_blast_e2e_real.sh` e `test_blast_e2e_real.sh`; `git diff --check` passou.
 
-Os testes de painel sintético B0/C1 permanecem registrados em `VALIDACAO_AGREGACAO_STREAMING_C1.md`, com igualdade SHA-256 em 18/18 amostras. O teste de C3 confirma que a camada de compressão preserva os bytes do conteúdo; a repetição SRR completa neste commit ainda está pendente e definirá o pico medido de disco, RAM, tempo e conclusão do laudo.
+Os testes de painel sintético B0/C1 permanecem registrados em `VALIDACAO_AGREGACAO_STREAMING_C1.md`, com igualdade SHA-256 em 18/18 amostras. O teste de C3 confirma que a camada de compressão preserva os bytes do conteúdo.
 
 ## Repetição SRR35877151
 
-**Pendente.** Deve usar os FASTQs públicos preservados, Velvet k=31, um thread, banco primário e painel competitivo da execução C2, mesmo perfil A+B+C e mesmos parâmetros. Executar em um diretório de resultados novo, manter evidências de monitoramento, e comparar o conjunto de referências ≥ `ATRIBUIDO_A_REFERENCIA`; esta amostra não tem verdade conhecida e não mede sensibilidade.
+**FALHOU no limite de recursos; laudo Evidence V2 incompleto.** Foi repetida em `cc30181da22f26b748794fec06b7f62b19659a98`, com FASTQs públicos preservados, Velvet k=31, um thread, banco primário e painel competitivo C2, perfis A+B+C e parâmetros registrados. A leitura foi interrompida de forma controlada durante `locus_building`, ao atingir o piso de disco do monitor.
+
+- Execução: `/home/genein/streaming-c3-srr-velvet-cc30181`.
+- Tempo até a interrupção: 3.523,54 s (58 min 43,5 s); saída do processo: `-15`, enviada pelo monitor.
+- Pico do diretório da execução: 10.104.429.965 bytes; pico em `results`: 10.065.927.772 bytes; pico em `tmp`: 644.750.420 bytes.
+- Pico de RSS da árvore do pipeline: 879.332 KiB (~859 MiB).
+- Menor espaço livre observado: C: 3.068.108.800 bytes (~2,86 GiB); filesystem WSL: 1.001.667.833.856 bytes.
+- Artefatos antes do cancelamento: resgate executado com FASTA de 118.160 reads, 30.116 reads candidatas, 3.060 fragmentos de contig de 20–100 pb; BLAST curto produziu 32.274 hits brutos e 388 filtrados. Evidence V2 concluiu os BLASTs e escreveu `fragment_evidence.tsv.gz` (~528 MB), mas o sorter de `build_loci.py` manteve 1.388 runs TSV não comprimidos e ultrapassou a meta de <5 GB antes de publicar o laudo.
+- A interrupção tratou o estado como falha em `locus_building`; a `TemporaryDirectory` do sorter foi removida no encerramento. A execução isolada preserva o FASTQ, a montagem, os BLASTs comprimidos e o estado/log de falha. Não houve leitura de verdade conhecida nem comparação de sensibilidade; a SRR serve apenas como teste de recursos.
+
+Evidências: `outputs/evidence/streaming-c3/srr-c3-summary.json`, `outputs/evidence/streaming-c3/srr-c3-telemetry.jsonl`, `outputs/evidence/streaming-c3/srr-c3-pipeline.log` e o estado `results/evidence/state/36290a02-ce9b-483c-baaf-94ce4fe3067c.json` no diretório da execução. O próximo ajuste de engenharia comprime os runs temporários do sorter de loci e repetirá a comparação byte a byte com a saída TSV não comprimida, sem mudar agrupamento ou critérios científicos.
