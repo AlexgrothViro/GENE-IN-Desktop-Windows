@@ -5,6 +5,7 @@ The disk deduplicator must keep the same coordinate key, the same rank
 validation may stream, but they do not drop, rewrite or reorder rows.
 """
 import csv
+import gzip
 import importlib.util
 import io
 import json
@@ -322,6 +323,29 @@ class RescueFilterEqualityTests(unittest.TestCase):
         self.assertEqual(provenance["criteria"]["maximum_evalue"], 1e-5)
         self.assertEqual(provenance["criteria"]["minimum_alignment_length_bp"], 80)
         self.assertEqual(provenance["candidate_count"], expected_candidates.count("\n") - 1)
+
+    def test_gzip_raw_keeps_candidates_and_compresses_decision_ledger(self):
+        raw_text = "\n".join([
+            raw_blast_row("read-a", "virus_ref", 100, 100, "1e-20", 90, 100),
+            raw_blast_row("read-b", "other_ref", 95, 90, "1e-8", 40, 100),
+            raw_blast_row("read-a", "virus_ref", 100, 100, "1e-20", 110, 100),
+        ]) + "\n"
+        expected_candidates, expected_decisions = reference_filter_texts(raw_text)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw = root / "raw.tsv.gz"
+            out = root / "candidates.tsv"
+            with gzip.open(raw, "wt", encoding="utf-8", newline="") as handle:
+                handle.write(raw_text)
+            completed = run_filter(raw, out)
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            self.assertEqual(out.read_text(encoding="utf-8"), expected_candidates)
+            decisions = root / "candidates.tsv.decisions.tsv.gz"
+            with gzip.open(decisions, "rt", encoding="utf-8") as handle:
+                self.assertEqual(handle.read(), expected_decisions)
+            provenance = json.loads((root / "candidates.tsv.provenance.json").read_text(encoding="utf-8"))
+        self.assertEqual(provenance["input_alignment_rows"], 3)
+        self.assertTrue(provenance["decision_ledger"].endswith(".tsv.gz"))
 
     def test_missing_raw_fails_and_empty_raw_keeps_header_only_output(self):
         header_candidates, header_decisions = reference_filter_texts("")

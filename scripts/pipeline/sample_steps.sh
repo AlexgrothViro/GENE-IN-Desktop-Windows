@@ -635,12 +635,13 @@ if [[ $TRIGGER_RESCUE -eq 1 && "$INPUT_MODE" == "READS" ]]; then
   if [[ -s "$RESCUE_FA" ]]; then
     rescue_query_count=$(grep -c '^>' "$RESCUE_FA" || true)
     echo "[INFO] Resgate: ${rescue_query_count} leituras no FASTA de busca; ${SHORT_READ_COUNT:-0} leituras de 20–100 pb motivaram a ativação automática. A busca preserva todas as leituras encaminhadas pelo fluxo atual."
-    RESCUE_RAW_OUT="${WORK_ROOT}/results/blast/${SAMPLE_NAME}_read_level_vs_db_raw.tsv"
+    RESCUE_RAW_OUT="${WORK_ROOT}/results/blast/${SAMPLE_NAME}_read_level_vs_db_raw.tsv.gz"
     RESCUE_FINAL_OUT="${WORK_ROOT}/results/blast/${SAMPLE_NAME}_read_level_candidates.tsv"
+    RESCUE_RAW_PROVENANCE="${WORK_ROOT}/results/blast/${SAMPLE_NAME}_read_level_vs_db_raw_provenance.json"
     echo "[INFO] Alinhando reads pelo roteador BLAST canônico por comprimento..."
     python3 "${SCRIPTS_ROOT}/evidence/blast_router.py" --query "$RESCUE_FA" --db "$BLAST_DB" \
       --profiles "$EVIDENCE_PROFILES" --recover-short-fragments --threads "$THREADS" --out-combined "$RESCUE_RAW_OUT" \
-      --provenance "${RESCUE_RAW_OUT%.tsv}_provenance.json"
+      --provenance "$RESCUE_RAW_PROVENANCE"
 
     python3 "${SCRIPT_DIR}/filter_rescue_reads.py" --blast-raw "$RESCUE_RAW_OUT" --out-tsv "$RESCUE_FINAL_OUT"
     RESCUE_QUERY_FASTA="$RESCUE_FA"
@@ -740,7 +741,7 @@ fi
   --short-fragment-mode "$SF_MODE_REQUESTED" --short-fragment-mode-executed "$SF_MODE_EXECUTED" \
   --short-fragment-blast "$SF_BLAST_REQUESTED" --short-fragment-blast-executed "$SF_BLAST_EXECUTED" \
   --rescue-requested "$REPORT_RESCUE_REQ" --rescue-executed "$REPORT_RESCUE_EXE" \
-  --rescue-reason "$REPORT_RESCUE_REASON"
+  --rescue-reason "$REPORT_RESCUE_REASON" --rescue-raw "${RESCUE_RAW_OUT:-}"
 evidence_state_status running "done" running
 case "${EVIDENCE_V2,,}" in
   true|1|yes)

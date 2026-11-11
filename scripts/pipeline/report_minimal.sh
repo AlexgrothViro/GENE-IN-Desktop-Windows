@@ -4,6 +4,7 @@ set -euo pipefail
 SAMPLE=""; CONTIGS=""; BLAST=""; OUT=""; SEARCH_PROFILE=""
 SHORT_MODE=""; SHORT_MODE_EXE=""; SHORT_BLAST_FLAG=""; SHORT_BLAST_EXE=""
 RESCUE_REQ=""; RESCUE_EXE=""; RESCUE_REASON=""
+RESCUE_RAW_TSV=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --sample) SAMPLE="${2:-}"; shift 2 ;;
@@ -18,6 +19,7 @@ while [[ $# -gt 0 ]]; do
     --rescue-requested) RESCUE_REQ="${2:-}"; shift 2 ;;
     --rescue-executed) RESCUE_EXE="${2:-}"; shift 2 ;;
     --rescue-reason) RESCUE_REASON="${2:-}"; shift 2 ;;
+    --rescue-raw) RESCUE_RAW_TSV="${2:-}"; shift 2 ;;
     *) echo "[ERRO] arg inválido: $1" >&2; exit 1 ;;
   esac
 done
@@ -461,12 +463,20 @@ fi
   fi
   RESCUE_TSV="${BLAST_OUTDIR}/${SAMPLE}_read_level_candidates.tsv"
   RESCUE_DECISIONS="${RESCUE_TSV}.decisions.tsv"
+  [[ -f "${RESCUE_DECISIONS}.gz" ]] && RESCUE_DECISIONS="${RESCUE_DECISIONS}.gz"
   RESCUE_PROVENANCE="${RESCUE_TSV}.provenance.json"
-  RESCUE_RAW_TSV="${RESCUE_RAW_OUT:-}"
   if [[ -s "$RESCUE_RAW_TSV" || -s "$RESCUE_TSV" ]]; then
     n_reads=$(tail -n +2 "$RESCUE_TSV" | wc -l | tr -d ' ')
-    raw_read_hsps=0
-    [[ -z "$RESCUE_RAW_TSV" || ! -f "$RESCUE_RAW_TSV" ]] || raw_read_hsps=$(wc -l < "$RESCUE_RAW_TSV" | tr -d ' ')
+    raw_read_hsps="não registrado"
+    if [[ -s "$RESCUE_PROVENANCE" ]]; then
+      raw_read_hsps=$(python3 - "$RESCUE_PROVENANCE" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as handle:
+    value = json.load(handle).get("input_alignment_rows")
+print(value if isinstance(value, int) else "não registrado")
+PY
+)
+    fi
     echo "## Resgate direto de reads (separado de contigs e loci)"
     echo
     echo "- Alinhamentos BLAST brutos: ${raw_read_hsps}"

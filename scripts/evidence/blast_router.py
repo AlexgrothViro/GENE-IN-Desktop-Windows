@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import argparse
+import gzip
+import heapq
+import io
 import json
 import os
 import re
@@ -154,13 +157,130 @@ def _iter_hit_lines(paths: list[Path]):
     (\\n, \\r and \\r\\n), including a blank line and a final line without a break.
     """
     for path in paths:
-        with Path(path).open("r", encoding="utf-8", errors="strict") as handle:
+        path = Path(path)
+        opener = gzip.open if path.suffix == ".gz" else Path.open
+        with opener(path, "rt", encoding="utf-8", errors="strict") as handle:
             for raw in handle:
                 if raw.endswith("\n"):
                     raw = raw[:-1]
                 if raw.endswith("\r"):
                     raw = raw[:-1]
                 yield raw
+
+
+def _iter_ordered_hit_rows(path: Path, path_order: int):
+    """Yield qseqid-sorted rows, rejecting a BLAST report that breaks the contract."""
+    previous = None
+    for ordinal, line in enumerate(_iter_hit_lines([path])):
+        qseqid = line.split("\t", 1)[0]
+        if previous is not None and qseqid < previous:
+            raise ValueError(f"BLAST TSV is not sorted by qseqid: {path}")
+        previous = qseqid
+        yield qseqid, path_order, ordinal, line
+
+
+def _write_deduped_sorted_queries(paths: list[Path], handle) -> None:
+    """Deduplicate one ordered query group at a time using a reusable disk table."""
+    with tempfile.TemporaryDirectory(prefix="genein-blast-dedup-query-") as tmp_name:
+        db = sqlite3.connect(str(Path(tmp_name) / "hits.sqlite"))
+        try:
+            db.execute("PRAGMA journal_mode=OFF")
+            db.execute("PRAGMA synchronous=OFF")
+            db.execute("PRAGMA temp_store=FILE")
+            db.execute("PRAGMA cache_size=-32768")
+            db.create_function("rank_is_better", 8, _rank_is_better)
+            db.execute(
+                """
+                CREATE TABLE hits (
+                    qseqid TEXT NOT NULL,
+                    sseqid TEXT NOT NULL,
+                    strand TEXT NOT NULL,
+                    qmin INTEGER NOT NULL,
+                    qmax INTEGER NOT NULL,
+                    smin INTEGER NOT NULL,
+                    smax INTEGER NOT NULL,
+                    bitscore REAL NOT NULL,
+                    evalue REAL NOT NULL,
+                    pident REAL NOT NULL,
+                    line TEXT NOT NULL,
+                    first_ordinal INTEGER NOT NULL,
+                    PRIMARY KEY (qseqid, sseqid, strand, qmin, qmax, smin, smax)
+                ) WITHOUT ROWID
+                """
+            )
+            query = None
+            batch = []
+            ordinal = 0
+
+            def flush_query():
+                nonlocal batch, ordinal
+                if batch:
+                    db.executemany(_DEDUP_INSERT, batch)
+                    batch = []
+                db.commit()
+                for (line,) in db.execute("SELECT line FROM hits ORDER BY first_ordinal"):
+                    handle.write(line)
+                    handle.write("\n")
+                db.execute("DELETE FROM hits")
+                ordinal = 0
+
+            iterators = [_iter_ordered_hit_rows(path, index) for index, path in enumerate(paths)]
+            ordered_rows = heapq.merge(
+                *iterators, key=lambda row: (row[0], row[1], row[2]),
+            )
+            for qseqid, _path_order, _source_ordinal, line in ordered_rows:
+                if query is not None and qseqid != query:
+                    flush_query()
+                query = qseqid
+                key, rank = _hit_key_rank(line)
+                batch.append((*key, -rank[0], rank[1], -rank[2], line, ordinal))
+                ordinal += 1
+                if len(batch) >= 5000:
+                    db.executemany(_DEDUP_INSERT, batch)
+                    batch.clear()
+            if query is not None:
+                flush_query()
+        finally:
+            db.close()
+
+
+def _compress_file(source: Path, target: Path) -> None:
+    """Compress a newly generated BLAST profile and remove its plain staging file."""
+    with Path(source).open("rb") as reader, Path(target).open("wb") as raw_writer:
+        with gzip.GzipFile(filename="", fileobj=raw_writer, mode="wb", compresslevel=1, mtime=0) as writer:
+            shutil.copyfileobj(reader, writer, 1 << 20)
+        raw_writer.flush()
+        os.fsync(raw_writer.fileno())
+    Path(source).unlink()
+
+
+def deduplicate_sorted_hit_files(paths: list[Path], combined_out: Path) -> None:
+    """Merge sorted profile reports, bounding SQLite to the largest query group."""
+    combined_out = Path(combined_out)
+    combined_out.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{combined_out.name}.", suffix=".tmp", dir=combined_out.parent,
+    )
+    os.close(fd)
+    tmp_path = Path(tmp_name)
+    try:
+        if combined_out.suffix == ".gz":
+            with tmp_path.open("wb") as raw_handle:
+                with gzip.GzipFile(filename="", fileobj=raw_handle, mode="wb", compresslevel=1, mtime=0) as compressed:
+                    with io.TextIOWrapper(compressed, encoding="utf-8", newline="") as handle:
+                        _write_deduped_sorted_queries(paths, handle)
+                raw_handle.flush()
+                os.fsync(raw_handle.fileno())
+        else:
+            with tmp_path.open("w", encoding="utf-8", newline="") as handle:
+                _write_deduped_sorted_queries(paths, handle)
+                handle.flush()
+                os.fsync(handle.fileno())
+        replace_atomic(tmp_path, combined_out)
+        fsync_directory(combined_out.parent)
+    finally:
+        if tmp_path.exists():
+            tmp_path.unlink()
 
 
 _DEDUP_INSERT = """
@@ -375,12 +495,17 @@ def run_router(query: str, database: str, config: dict, threads: int,
             # millions of rows (several GB), which was killed by the OOM killer.
             if target:
                 copy_text_atomic(result_path, target)
-            combined_paths.append(result_path)
+            if combined_out:
+                compressed_result = result_path.with_suffix(result_path.suffix + ".gz")
+                _compress_file(result_path, compressed_result)
+                combined_paths.append(compressed_result)
+            else:
+                combined_paths.append(result_path)
         for profile, target in outputs.items():
             if target and not grouped[profile]:
                 write_text_atomic(target, "")
         if combined_out:
-            deduplicate_combined_files(combined_paths, list(sequences), combined_out)
+            deduplicate_sorted_hit_files(combined_paths, combined_out)
     database_path = Path(database)
     database_files = sorted(
         path for path in database_path.parent.glob(database_path.name + ".*") if path.is_file()
