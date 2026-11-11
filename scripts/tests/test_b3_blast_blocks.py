@@ -1,6 +1,7 @@
 """Real BLAST hit-set equivalence against the frozen b2 router, including provenance."""
 from collections import Counter
 import csv
+import gzip
 import importlib.machinery
 import importlib.util
 import random
@@ -68,3 +69,32 @@ def test_short_blocks_match_b2_bytes(tmp_path, monkeypatch, block_size, repeats)
                 old_hits = {row['qseqid']: row for row in csv.DictReader(old_file, delimiter='\t')}
                 new_hits = {row['qseqid']: row for row in csv.DictReader(new_file, delimiter='\t')}
             assert old_hits == new_hits
+
+
+def test_compressed_profiles_match_plain_profiles(tmp_path, monkeypatch):
+    if not shutil.which('blastn'):
+        pytest.skip('BLAST real ausente')
+    rng = random.Random(20261111)
+    sequence = ''.join(rng.choice('ACGT') for _ in range(900))
+    fasta = tmp_path / 'db.fa'
+    fasta.write_text(f'>reference\n{sequence}\n')
+    db = tmp_path / 'panel'
+    subprocess.run(['makeblastdb', '-in', str(fasta), '-out', str(db), '-dbtype', 'nucl'], check=True, capture_output=True)
+    query = tmp_path / 'queries.fa'
+    query.write_text(''.join(
+        f'>q{length}\n{sequence[120:120 + length]}\n' for length in (25, 35, 100, 200)
+    ))
+    config = load_public_activation_policy(
+        str(ROOT / 'config/evidence_activation.json'),
+        profiles_path=str(ROOT / 'config/evidence_profiles.json'),
+    )['thresholds']
+    monkeypatch.setattr(current, 'SHORT_QUERY_BLOCK_SIZE', 2)
+
+    plain = [tmp_path / name for name in ('plain-short.tsv', 'plain-conventional.tsv', 'plain-combined.tsv')]
+    current.run_router(str(query), str(db), config, 1, *plain, True)
+    compressed = [tmp_path / name for name in ('short.tsv.gz', 'conventional.tsv.gz', 'compressed-combined.tsv')]
+    current.run_router(str(query), str(db), config, 1, *compressed, True)
+    for plain_path, gzip_path in zip(plain[:2], compressed[:2]):
+        with gzip.open(gzip_path, 'rb') as handle:
+            assert handle.read() == plain_path.read_bytes()
+    assert compressed[2].read_bytes() == plain[2].read_bytes()

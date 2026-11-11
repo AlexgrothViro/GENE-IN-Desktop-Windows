@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import gzip
 import json
 from collections import Counter
 from pathlib import Path
@@ -20,7 +21,8 @@ def iter_rows(path: Path):
     if not path.is_file():
         return
     configure_csv_field_limit()
-    with path.open(encoding="utf-8", newline="") as handle:
+    opener = gzip.open if path.suffix == ".gz" else Path.open
+    with opener(path, "rt", encoding="utf-8", newline="") as handle:
         yield from csv.DictReader(handle, delimiter="\t")
 
 
@@ -37,8 +39,11 @@ def render_details(run_dir: str | Path, data: dict) -> str:
     reason_counts = Counter()
     best_by_locus = {}
     hsp_path = root / "hsp_evidence.tsv"
+    if not hsp_path.is_file() and (root / "hsp_evidence.tsv.gz").is_file():
+        hsp_path = root / "hsp_evidence.tsv.gz"
     if hsp_path.is_file():
-        with hsp_path.open(encoding="utf-8", newline="") as handle:
+        opener = gzip.open if hsp_path.suffix == ".gz" else Path.open
+        with opener(hsp_path, "rt", encoding="utf-8", newline="") as handle:
             for row in csv.DictReader(handle, delimiter="\t"):
                 hsp_count += 1
                 status = row.get("eligible", "").lower()
@@ -56,7 +61,10 @@ def render_details(run_dir: str | Path, data: dict) -> str:
               for c in candidates}
     matched_queries = {}
     assembler_methods, qids, unique_sequences, accessions = set(), set(), set(), set()
-    for row in iter_rows(root / "fragment_evidence.tsv"):
+    fragment_path = root / "fragment_evidence.tsv"
+    if not fragment_path.is_file() and (root / "fragment_evidence.tsv.gz").is_file():
+        fragment_path = root / "fragment_evidence.tsv.gz"
+    for row in iter_rows(fragment_path):
         for field, values in (("assembly_method", assembler_methods), ("qseqid", qids),
                               ("sequence_sha256", unique_sequences), ("sseqid", accessions)):
             if row.get(field):
@@ -73,7 +81,7 @@ def render_details(run_dir: str | Path, data: dict) -> str:
         "AVAILABLE" if row.get("breadth_1x") not in ("", None) else "NOT_EVALUATED"
         for row in coverage
     )
-    artifact_refs = "`fragment_evidence.tsv`, `hsp_evidence.tsv`, `locus_evidence.tsv`, `competitive_hits.tsv`, `read_support.tsv` e `coverage.tsv`"
+    artifact_refs = f"`{fragment_path.name}`, `{hsp_path.name}`, `locus_evidence.tsv`, `competitive_hits.tsv`, `read_support.tsv` e `coverage.tsv`"
     lines = [
         "## Recuperação e avaliação posterior",
         "",
@@ -81,7 +89,7 @@ def render_details(run_dir: str | Path, data: dict) -> str:
         "",
         "| Etapa/unidade | Contagem | Estado ou definição |",
         "|---|---:|---|",
-        f"| IDs de contigs/query recuperados em alinhamentos | {len(qids)} | qseqid distintos em `fragment_evidence.tsv` |",
+        f"| IDs de contigs/query recuperados em alinhamentos | {len(qids)} | qseqid distintos em `{fragment_path.name}` |",
         f"| Sequências distintas | {len(unique_sequences)} | hashes SHA-256 distintos entre fragmentos alinhados |",
         f"| HSPs | {hsp_count} | todos os HSPs na tabela; elegíveis: {eligible_count}, rejeitados: {rejected_count} |",
         f"| Loci | {locus_count} | linhas de `locus_evidence.tsv` |",
@@ -137,7 +145,10 @@ def render_details(run_dir: str | Path, data: dict) -> str:
             f"| `{locus_id}` | `{';'.join(candidate.get('query_ids', []))}` | `{candidate.get('reference_id', '')}` | {candidate.get('candidate_class', 'NOT_EVALUATED')} | {best.get('identity_pct', 'NA')} | {best.get('alignment_length', 'NA')} | {qcovered}/{qlen or 'NA'} | {qcov:.3f} | {candidate.get('specificity_status', 'NOT_EVALUATED')} | {candidate.get('support', {}).get('status', 'NOT_EVALUATED')} | {candidate.get('coverage', {}).get('status', 'NOT_EVALUATED')} | {candidate.get('assembly_support', {}).get('status', 'NOT_EVALUATED')} |"
         )
     if (root / "candidate_queries.json").is_file():
-        lines.extend(["", "Sequências candidatas para revisão: `candidate_sequences.fa`; alinhamentos e comprimentos: `candidate_sequences.tsv`; origens e hashes: `candidate_queries.json`.",
+        candidate_table = root / "candidate_sequences.tsv"
+        if not candidate_table.is_file() and (root / "candidate_sequences.tsv.gz").is_file():
+            candidate_table = root / "candidate_sequences.tsv.gz"
+        lines.extend(["", f"Sequências candidatas para revisão: `candidate_sequences.fa`; alinhamentos e comprimentos: `{candidate_table.name}`; origens e hashes: `candidate_queries.json`.",
                       "A recuperação inclui contigs e reads resgatados. Ocorrências de uma sequência em reads não equivalem a templates independentes nem confirmam origem viral."])
     else:
         lines.append("Os sinais de resgate direto de reads pertencem ao relatório clássico e não são somados aos contigs/loci acima.")

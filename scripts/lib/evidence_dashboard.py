@@ -46,6 +46,14 @@ ARTIFACTS = {
     "control_status": "control_status.tsv",
     "batch_report": "batch_report.md",
 }
+
+
+def _artifact_path(run_dir: Path, filename: str) -> Path:
+    path = run_dir / filename
+    if path.is_file() or not filename.endswith(".tsv"):
+        return path
+    compressed = run_dir / f"{filename}.gz"
+    return compressed if compressed.is_file() else path
 STATUS_EXPLANATIONS = {
     "UNCONTROLLED": "A análise não possui controles associados.",
     "CONTROL_NOT_DETECTED": "O sinal avaliado não foi observado nos controles associados.",
@@ -492,7 +500,7 @@ class EvidenceDashboardService:
                 "evidence_v2": evidence, "explanations": STATUS_EXPLANATIONS,
                 "artifacts": [
                     name for name, filename in ARTIFACTS.items()
-                    if (run_dir / filename).is_file()
+                    if _artifact_path(run_dir, filename).is_file()
                 ],
             }
         evidence = promote_for_public_output(json.loads((run_dir / "sample_evidence.json").read_text(encoding="utf-8", errors="strict")))
@@ -509,7 +517,7 @@ class EvidenceDashboardService:
             "explanations": STATUS_EXPLANATIONS,
             "artifacts": [
                 name for name, filename in ARTIFACTS.items()
-                if (run_dir / filename).is_file()
+                if _artifact_path(run_dir, filename).is_file()
             ],
         }
 
@@ -521,7 +529,7 @@ class EvidenceDashboardService:
         inspection = self.inspect_run(run_id)
         if not inspection["valid_alpha2"]:
             raise ValueError(inspection["message"])
-        path = (run_dir / ARTIFACTS[artifact_type]).resolve()
+        path = _artifact_path(run_dir, ARTIFACTS[artifact_type]).resolve()
         path.relative_to(run_dir.resolve())
         if not path.is_file():
             raise FileNotFoundError("artefato não encontrado")

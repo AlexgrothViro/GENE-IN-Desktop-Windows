@@ -23,6 +23,6 @@ A etapa Evidence V2 começou, mas esta versão deixou `blastn-short.tsv` sem com
 
 Evidências: `outputs/evidence/streaming-c2/srr-c2-summary.json`, `outputs/evidence/streaming-c2/srr-c2-telemetry.jsonl`, `outputs/evidence/streaming-c2/srr-c2-pipeline.log` e o run preservado em `/home/genein/streaming-c2-srr-velvet-e499c6f/`. Foi removido somente o arquivo atômico temporário incompleto `.fragment_evidence.tsv.ipieh4cm.tmp` depois de confirmada a interrupção. A tentativa **falha** o limite total de menos de 5 GB; a rota do resgate primário, isoladamente, teve redução grande, mas a rota Evidence V2 também precisa de compressão sem perda.
 
-## Próxima etapa
+## Etapa seguinte
 
-C3 vai comprimir cada bloco BLAST conforme é produzido, aceitar esses streams gzip no agregador e emitir `fragment_evidence.tsv.gz` atomicamente. Leitores e validadores devem consumir gzip sem alterar o conteúdo lógico. A execução SRR será repetida desde o início em outro diretório novo e terá novo pico medido.
+A implementação C3 e seus testes de equivalência estão em `VALIDACAO_RESCUE_STREAMING_C3.md`. A repetição completa da SRR35877151 ainda precisa ser medida nessa versão.

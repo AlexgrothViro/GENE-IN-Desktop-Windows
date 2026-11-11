@@ -254,6 +254,69 @@ def _compress_file(source: Path, target: Path) -> None:
     Path(source).unlink()
 
 
+def _append_gzip_member(source: Path, target: Path) -> None:
+    """Append one compressed BLAST block as a separate concatenated gzip member."""
+    with Path(source).open("rb") as reader, Path(target).open("ab") as raw_writer:
+        with gzip.GzipFile(filename="", fileobj=raw_writer, mode="wb", compresslevel=1, mtime=0) as writer:
+            shutil.copyfileobj(reader, writer, 1 << 20)
+        raw_writer.flush()
+        os.fsync(raw_writer.fileno())
+    Path(source).unlink()
+
+
+def copy_profile_atomic(source: Path, target: Path) -> None:
+    """Atomically copy/decompress/compress a profile to match the target suffix."""
+    source, target = Path(source), Path(target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if source.suffix != ".gz" and target.suffix != ".gz":
+        copy_text_atomic(source, target)
+        return
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp", dir=target.parent)
+    os.close(fd)
+    tmp_path = Path(tmp_name)
+    try:
+        with source.open("rb") as raw_source, tmp_path.open("wb") as raw_target:
+            if source.suffix == ".gz" and target.suffix == ".gz":
+                shutil.copyfileobj(raw_source, raw_target, 1 << 20)
+            else:
+                reader = gzip.GzipFile(fileobj=raw_source, mode="rb") if source.suffix == ".gz" else raw_source
+                if target.suffix == ".gz":
+                    with gzip.GzipFile(filename="", fileobj=raw_target, mode="wb", compresslevel=1, mtime=0) as writer:
+                        shutil.copyfileobj(reader, writer, 1 << 20)
+                else:
+                    shutil.copyfileobj(reader, raw_target, 1 << 20)
+                if source.suffix == ".gz":
+                    reader.close()
+            raw_target.flush()
+            os.fsync(raw_target.fileno())
+        replace_atomic(tmp_path, target)
+        fsync_directory(target.parent)
+    finally:
+        if tmp_path.exists():
+            tmp_path.unlink()
+
+
+def write_empty_profile_atomic(target: Path) -> None:
+    target = Path(target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.suffix != ".gz":
+        write_text_atomic(target, "")
+        return
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp", dir=target.parent)
+    os.close(fd)
+    tmp_path = Path(tmp_name)
+    try:
+        with gzip.open(tmp_path, "wb", compresslevel=1):
+            pass
+        with tmp_path.open("rb+") as handle:
+            os.fsync(handle.fileno())
+        replace_atomic(tmp_path, target)
+        fsync_directory(target.parent)
+    finally:
+        if tmp_path.exists():
+            tmp_path.unlink()
+
+
 def deduplicate_sorted_hit_files(paths: list[Path], combined_out: Path) -> None:
     """Merge sorted profile reports, bounding SQLite to the largest query group."""
     combined_out = Path(combined_out)
@@ -465,6 +528,8 @@ def run_router(query: str, database: str, config: dict, threads: int,
                 continue
             query_path = tmp / f"{profile}.fa"
             result_path = tmp / f"{profile}.tsv"
+            compressed_profile = bool(combined_out) or (target is not None and target.suffix == ".gz")
+            profile_path = result_path.with_suffix(result_path.suffix + ".gz") if compressed_profile else result_path
             write_fasta(query_path, records)
             values = parameters[profile]
             command = [
@@ -480,30 +545,39 @@ def run_router(query: str, database: str, config: dict, threads: int,
                 # Queries are independent; retain their sorted order and every
                 # search parameter. Bound BLAST's resident query/alignment batch.
                 block_result = tmp / "short.block.tsv"
-                with result_path.open("wb") as destination:
+                if compressed_profile:
+                    profile_path.unlink(missing_ok=True)
                     for start in range(0, len(records), SHORT_QUERY_BLOCK_SIZE):
                         write_fasta(query_path, records[start:start + SHORT_QUERY_BLOCK_SIZE])
                         block_command = list(command)
                         block_command[-1] = str(block_result)
                         run_external_blast(block_command)
-                        with block_result.open("rb") as source:
-                            shutil.copyfileobj(source, destination, 1 << 20)
+                        if not block_result.exists():
+                            block_result.touch()
+                        _append_gzip_member(block_result, profile_path)
+                else:
+                    with result_path.open("wb") as destination:
+                        for start in range(0, len(records), SHORT_QUERY_BLOCK_SIZE):
+                            write_fasta(query_path, records[start:start + SHORT_QUERY_BLOCK_SIZE])
+                            block_command = list(command)
+                            block_command[-1] = str(block_result)
+                            run_external_blast(block_command)
+                            with block_result.open("rb") as source:
+                                shutil.copyfileobj(source, destination, 1 << 20)
             else:
                 run_external_blast(command)
+                if compressed_profile:
+                    _compress_file(result_path, profile_path)
             # Never load the raw BLAST report into memory: with evalue=1000 and
             # max_target_seqs=<all subjects>, read-level searches emit tens of
             # millions of rows (several GB), which was killed by the OOM killer.
             if target:
-                copy_text_atomic(result_path, target)
+                copy_profile_atomic(profile_path, target)
             if combined_out:
-                compressed_result = result_path.with_suffix(result_path.suffix + ".gz")
-                _compress_file(result_path, compressed_result)
-                combined_paths.append(compressed_result)
-            else:
-                combined_paths.append(result_path)
+                combined_paths.append(profile_path)
         for profile, target in outputs.items():
             if target and not grouped[profile]:
-                write_text_atomic(target, "")
+                write_empty_profile_atomic(target)
         if combined_out:
             deduplicate_sorted_hit_files(combined_paths, combined_out)
     database_path = Path(database)

@@ -1,4 +1,5 @@
 import hashlib
+import gzip
 import json
 import platform
 import shutil
@@ -123,6 +124,45 @@ class EvidenceAnalyticsTests(unittest.TestCase):
         self.assertEqual(len(payload["rows"]), 2)
         self.assertTrue(payload["truncated"])
         self.assertTrue(all(row["reference_id"] == "ref-1" for row in payload["rows"]))
+
+    def test_compressed_dataset_is_validated_and_paginated(self):
+        path = self.run_dir / "read_support.tsv"
+        text = path.read_text(encoding="utf-8")
+        rows = [
+            f"sample\tref-{index % 2}\tviral\tlocus-{index % 3}\t+\tq{index}\tshotgun\tnone\tSUPPORTED\t{index}\t1\t0\t0\t20"
+            for index in range(12)
+        ]
+        text = text.splitlines()[0] + "\n" + "\n".join(rows) + "\n"
+        compressed = self.run_dir / "read_support.tsv.gz"
+        with gzip.open(compressed, "wt", encoding="utf-8", newline="") as handle:
+            handle.write(text)
+        path.unlink()
+        manifest_path = self.run_dir / "artifact_manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["files"].pop("read_support.tsv")
+        manifest["files"][compressed.name] = {
+            "sha256": hashlib.sha256(compressed.read_bytes()).hexdigest(),
+            "size": compressed.stat().st_size,
+        }
+        manifest_path.write_text(json.dumps(manifest, sort_keys=True), encoding="utf-8")
+        success_path = self.run_dir / "SUCCESS.json"
+        success = json.loads(success_path.read_text(encoding="utf-8"))
+        success["artifact_count"] = len(manifest["files"])
+        success["artifact_manifest_sha256"] = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+        success_path.write_text(json.dumps(success), encoding="utf-8")
+
+        payload = self.analytics.dataset(
+            self.run_id, "read_support", reference_id="ref-1", offset=1, limit=2
+        )
+        self.assertTrue(self.analytics.summary(self.run_id)["validation"]["valid"])
+        self.assertEqual(payload["total"], 6)
+        self.assertEqual(len(payload["rows"]), 2)
+        self.assertEqual(payload["artifact"], f"/api/evidence/artifact?run={self.run_id}&type=read_support")
+        self.assertEqual(
+            self.analytics.summary(self.run_id)["datasets"]["read_support"]["artifact"],
+            "read_support.tsv.gz",
+        )
+        self.assertEqual(self.evidence.artifact(self.run_id, "fragment_evidence").name, "fragment_evidence.tsv")
 
     def test_dataset_and_pagination_are_allowlisted(self):
         with self.assertRaises(ValueError):

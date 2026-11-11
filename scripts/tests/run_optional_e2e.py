@@ -114,7 +114,7 @@ def check_run(work: Path, run_id: str, competition: bool, remapping: bool, expec
     require(stages["initial_blast"] == "done", "BLAST stage incomplete")
     if competition:
         require((final / "blast_routing.json").is_file(), "composite search did not run")
-        require((final / "blastn.tsv").stat().st_size > 0, "composite BLAST produced no test records")
+        require((final / "blastn.tsv.gz").stat().st_size > 0, "composite BLAST produced no test records")
     if remapping:
         require(stages["read_remapping"] == "done", "remapping was not executed")
         require((final / "bowtie2.log").stat().st_size > 0, "missing real Bowtie2 log")

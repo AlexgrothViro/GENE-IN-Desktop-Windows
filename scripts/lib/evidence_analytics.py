@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import gzip
 import json
 from pathlib import Path
 
@@ -18,6 +19,14 @@ DATASETS = {
     "template_lineage": "template_lineage.tsv",
 }
 MAX_DATASET_ROWS = 500
+
+
+def _dataset_path(run_dir: Path, filename: str) -> Path:
+    path = run_dir / filename
+    if path.is_file() or not filename.endswith(".tsv"):
+        return path
+    compressed = run_dir / f"{filename}.gz"
+    return compressed if compressed.is_file() else path
 
 
 class EvidenceAnalyticsService:
@@ -48,7 +57,8 @@ class EvidenceAnalyticsService:
 
     @staticmethod
     def _read_tsv(path: Path) -> tuple[list[str], list[dict]]:
-        with path.open("r", encoding="utf-8", errors="strict", newline="") as handle:
+        opener = gzip.open if path.suffix == ".gz" else Path.open
+        with opener(path, "rt", encoding="utf-8", errors="strict", newline="") as handle:
             reader = csv.DictReader(handle, delimiter="\t")
             if not reader.fieldnames or any(not field for field in reader.fieldnames):
                 raise ValueError("cabeçalho TSV inválido")
@@ -56,8 +66,8 @@ class EvidenceAnalyticsService:
         return list(reader.fieldnames), rows
 
     def _dataset_status(self, run_dir: Path, name: str, valid: bool) -> dict:
-        path = run_dir / DATASETS[name]
-        base = {"dataset": name, "artifact": DATASETS[name]}
+        path = _dataset_path(run_dir, DATASETS[name])
+        base = {"dataset": name, "artifact": path.name}
         if not path.is_file():
             return {**base, "status": "missing", "rows": None}
         if not valid:
@@ -69,7 +79,8 @@ class EvidenceAnalyticsService:
             if cached is not None and cached[0] == signature:
                 count = cached[1]
             else:
-                with path.open("r", encoding="utf-8", errors="strict", newline="") as handle:
+                opener = gzip.open if path.suffix == ".gz" else Path.open
+                with opener(path, "rt", encoding="utf-8", errors="strict", newline="") as handle:
                     reader = csv.reader(handle, delimiter="\t")
                     header = next(reader, None)
                     if not header or any(not field for field in header):
@@ -224,7 +235,7 @@ class EvidenceAnalyticsService:
         run_id, run_dir, _, inspection, _ = self._run(run_id)
         if not inspection.get("valid_alpha2"):
             raise ValueError("execução inválida ou incompatível para exploração analítica")
-        path = (run_dir / DATASETS[dataset]).resolve()
+        path = _dataset_path(run_dir, DATASETS[dataset]).resolve()
         if path.parent != run_dir:
             raise ValueError("caminho de artefato inválido")
         if not path.is_file():
@@ -233,23 +244,31 @@ class EvidenceAnalyticsService:
                 "total": None, "offset": offset, "limit": limit, "rows": [],
                 "truncated": False, "columns": [],
             }
+        filters = {
+            "reference_id": str(reference_id or "").strip(),
+            "locus_id": str(locus_id or "").strip(),
+        }
         try:
-            columns, rows = self._read_tsv(path)
+            opener = gzip.open if path.suffix == ".gz" else Path.open
+            with opener(path, "rt", encoding="utf-8", errors="strict", newline="") as handle:
+                reader = csv.DictReader(handle, delimiter="\t")
+                if not reader.fieldnames or any(not field for field in reader.fieldnames):
+                    raise ValueError("cabeçalho TSV inválido")
+                columns = list(reader.fieldnames)
+                page = []
+                total = 0
+                for row in reader:
+                    if any(value and str(row.get(field, "")) != value for field, value in filters.items()):
+                        continue
+                    if offset <= total < offset + limit:
+                        page.append(row)
+                    total += 1
         except (OSError, UnicodeError, ValueError, csv.Error) as exc:
             return {
                 "run_id": run_id, "dataset": dataset, "status": "invalid",
                 "total": None, "offset": offset, "limit": limit, "rows": [],
                 "truncated": False, "columns": [], "error": str(exc),
             }
-        filters = {
-            "reference_id": str(reference_id or "").strip(),
-            "locus_id": str(locus_id or "").strip(),
-        }
-        for field, value in filters.items():
-            if value:
-                rows = [row for row in rows if str(row.get(field, "")) == value]
-        total = len(rows)
-        page = rows[offset:offset + limit]
         return {
             "run_id": run_id,
             "dataset": dataset,

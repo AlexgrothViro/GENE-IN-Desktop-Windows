@@ -232,7 +232,7 @@ def render(
         run_path = Path(run_dir)
         detailed_artifacts = any(
             (run_path / name).is_file()
-            for name in ("fragment_evidence.tsv", "locus_evidence.tsv", "hsp_evidence.tsv")
+            for name in ("fragment_evidence.tsv", "fragment_evidence.tsv.gz", "locus_evidence.tsv", "hsp_evidence.tsv", "hsp_evidence.tsv.gz")
         )
         try:
             from .report_details import render_details

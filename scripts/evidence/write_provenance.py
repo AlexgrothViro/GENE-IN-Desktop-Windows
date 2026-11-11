@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import platform
 import shutil
@@ -145,7 +146,8 @@ def main() -> None:
         if key == 'supplement_blast_routing':
             supplement = json.loads(path.read_text(encoding='utf-8'))
         if key.startswith('blast_blastn-short_'):
-            with path.open(encoding='utf-8') as handle:
+            opener = gzip.open if path.suffix == '.gz' else Path.open
+            with opener(path, 'rt', encoding='utf-8') as handle:
                 short_hit_rows += sum(1 for line in handle if line.strip())
         if key == "search_profile_manifest":
             try:

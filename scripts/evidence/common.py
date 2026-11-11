@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import csv
+import gzip
 import hashlib
+import io
 import json
 import math
 import os
@@ -47,7 +49,9 @@ def read_tsv(path: str | Path) -> list[dict[str, str]]:
 def iter_tsv(path: str | Path) -> Iterator[dict[str, str]]:
     """Read rows with the same validation and ordering without retaining the table."""
     configure_csv_field_limit()
-    with Path(path).open("r", encoding="utf-8", errors="strict", newline="") as handle:
+    source = Path(path)
+    opener = gzip.open if source.suffix == ".gz" else Path.open
+    with opener(source, "rt", encoding="utf-8", errors="strict", newline="") as handle:
         reader = csv.DictReader(handle, delimiter="\t")
         if not reader.fieldnames:
             raise ValueError(f"TSV has no header: {path}")
@@ -101,6 +105,26 @@ def replace_atomic(source: str | Path, target: str | Path, *, attempts: int = 40
 
 def write_tsv_atomic(path: str | Path, rows: Iterable[dict], fieldnames: list[str]) -> None:
     target = Path(path)
+    if target.suffix == ".gz":
+        target.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp_name = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp", dir=target.parent)
+        tmp = Path(tmp_name)
+        try:
+            with os.fdopen(fd, "wb") as raw:
+                compressed = gzip.GzipFile(filename="", fileobj=raw, mode="wb", compresslevel=1, mtime=0)
+                with io.TextIOWrapper(compressed, encoding="utf-8", newline="") as handle:
+                    writer = csv.DictWriter(handle, delimiter="\t", fieldnames=fieldnames, lineterminator="\n")
+                    writer.writeheader()
+                    for row in rows:
+                        writer.writerow({name: row.get(name, "") for name in fieldnames})
+                raw.flush()
+                os.fsync(raw.fileno())
+            replace_atomic(tmp, target)
+            fsync_directory(target.parent)
+        finally:
+            if tmp.exists():
+                tmp.unlink()
+        return
     tmp, handle = _atomic_target(target)
     try:
         with handle:

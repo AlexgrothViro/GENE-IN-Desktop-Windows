@@ -129,6 +129,8 @@ def collect(
         )
         hashes = []
         fragment_path = evidence_dir / "fragment_evidence.tsv"
+        if not fragment_path.is_file() and (evidence_dir / "fragment_evidence.tsv.gz").is_file():
+            fragment_path = evidence_dir / "fragment_evidence.tsv.gz"
         if fragment_path.is_file():
             hashes = sorted({
                 row["sequence_sha256"] for row in read_tsv(fragment_path)

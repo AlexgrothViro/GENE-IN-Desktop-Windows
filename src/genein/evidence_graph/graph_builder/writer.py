@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import gzip
 import os
 import shutil
 from pathlib import Path
@@ -75,13 +76,20 @@ def _copy_or_header_sidecar(
 ) -> None:
     source_path = run_dir / name
     dest = staging_dir / name
-    if name in digests and source_path.is_file():
-        shutil.copy2(source_path, dest)
-        actual = sha256_file(dest)
-        expected = digests[name].get("sha256", "")
+    compressed = run_dir / f"{name}.gz"
+    if not source_path.is_file() and compressed.is_file() and f"{name}.gz" in digests:
+        source_path = compressed
+    digest_key = f"{name}.gz" if source_path.suffix == ".gz" else name
+    if digest_key in digests and source_path.is_file():
+        expected = digests[digest_key].get("sha256", "")
         expected_hex = expected[7:] if str(expected).startswith("sha256:") else expected
-        if actual != expected_hex:
+        if sha256_file(source_path) != expected_hex:
             raise ValueError(f"digest do sidecar divergente após cópia: {name}")
+        if source_path.suffix == ".gz":
+            with gzip.open(source_path, "rb") as source, dest.open("wb") as target:
+                shutil.copyfileobj(source, target, 1 << 20)
+        else:
+            shutil.copy2(source_path, dest)
         return
     write_tsv(dest, columns, [])
     scope_notes.append(

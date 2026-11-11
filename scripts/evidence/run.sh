@@ -222,6 +222,8 @@ DUST="no"; [[ "$DUST_CONFIG" == "true" ]] && DUST="yes"
 
 STATE_DIR="${EVIDENCE_ROOT}/state"; STAGING_ROOT="${EVIDENCE_ROOT}/.staging"; RUNS_ROOT="${EVIDENCE_ROOT}/runs"
 STATE_FILE="${STATE_DIR}/${RUN_ID}.json"; OUTDIR="${STAGING_ROOT}/${RUN_ID}"; FINAL_DIR="${RUNS_ROOT}/${RUN_ID}"
+FRAGMENT_EVIDENCE="$OUTDIR/fragment_evidence.tsv.gz"
+HSP_EVIDENCE="$OUTDIR/hsp_evidence.tsv.gz"
 mkdir -p "$STATE_DIR" "$STAGING_ROOT" "$RUNS_ROOT"
 INIT_ARGS=(--state "$STATE_FILE" init --run-id "$RUN_ID" --action evidence_single --sample "$SAMPLE")
 INIT_ARGS+=("${STATE_POLICY_ARGS[@]}")
@@ -431,7 +433,7 @@ if [[ -n "$COMPOSITE_DB" ]]; then
   fi
   python3 "$EVIDENCE_DIR/check_competitive_labels.py" --database "$COMPOSITE_DB" --labels "$SUBJECT_LABELS"
   command -v blastn >/dev/null 2>&1 || { echo "[FATAL] blastn not found" >&2; false; }
-  SHORT_RAW="$OUTDIR/blastn-short.tsv"; BLASTN_RAW="$OUTDIR/blastn.tsv"
+  SHORT_RAW="$OUTDIR/blastn-short.tsv.gz"; BLASTN_RAW="$OUTDIR/blastn.tsv.gz"
   if [[ "$QUERIES_HAS_SEQUENCES" == "true" ]]; then
     BLAST_SHORT_WORD_SIZE=7; BLAST_SHORT_REWARD=1; BLAST_SHORT_PENALTY=-3
     BLAST_CONVENTIONAL_WORD_SIZE=11; BLAST_CONVENTIONAL_REWARD=2; BLAST_CONVENTIONAL_PENALTY=-3
@@ -452,7 +454,12 @@ if [[ -n "$COMPOSITE_DB" ]]; then
     # convencao do formato tabular headerless do BLAST) para que o restante
     # do pipeline trate esta amostra exatamente como "busca completa, zero
     # hits" em vez de "busca nao executada".
-    : > "$SHORT_RAW"; : > "$BLASTN_RAW"
+    python3 - "$SHORT_RAW" "$BLASTN_RAW" <<'PY'
+import gzip, sys
+for path in sys.argv[1:]:
+    with gzip.open(path, "wb"):
+        pass
+PY
     BLAST_SEARCH_COMPLETE=true
     BLAST_DATABASE_SEQUENCE_COUNT=0
     BLAST_MAX_TARGET_SEQS="not_applicable_zero_contigs"
@@ -473,12 +480,12 @@ AGG_ARGS=(); for spec in "${BLAST_SPECS[@]}"; do AGG_ARGS+=(--blast "$spec"); do
 [[ -z "$QUERY_MANIFEST" ]] || AGG_ARGS+=(--query-manifest "$QUERY_MANIFEST")
 [[ -z "$COMPOSITE_DB" ]] || AGG_ARGS+=(--sorted-queries)
 state_stage hsp_aggregation running
-run_recording_stderr python3 "$EVIDENCE_DIR/aggregate_hsps.py" "${AGG_ARGS[@]}" --query-fasta "$QUERIES" --work-dir "$TMPDIR_RUN" --out "$OUTDIR/fragment_evidence.tsv"
+run_recording_stderr python3 "$EVIDENCE_DIR/aggregate_hsps.py" "${AGG_ARGS[@]}" --query-fasta "$QUERIES" --work-dir "$TMPDIR_RUN" --out "$FRAGMENT_EVIDENCE"
 state_stage hsp_aggregation "done"
 state_stage locus_building running
-run_recording_stderr python3 "$EVIDENCE_DIR/build_loci.py" --fragments "$OUTDIR/fragment_evidence.tsv" --gap-bp "$GAP_BP" --work-dir "$TMPDIR_RUN" --out "$OUTDIR/locus_evidence.tsv"
+run_recording_stderr python3 "$EVIDENCE_DIR/build_loci.py" --fragments "$FRAGMENT_EVIDENCE" --gap-bp "$GAP_BP" --work-dir "$TMPDIR_RUN" --out "$OUTDIR/locus_evidence.tsv"
 HSP_ARGS=(); for spec in "${BLAST_SPECS[@]}"; do HSP_ARGS+=(--blast "$spec"); done
-run_recording_stderr python3 "$EVIDENCE_DIR/build_hsp_evidence.py" "${HSP_ARGS[@]}" --loci "$OUTDIR/locus_evidence.tsv" --work-dir "$TMPDIR_RUN" --out "$OUTDIR/hsp_evidence.tsv"
+run_recording_stderr python3 "$EVIDENCE_DIR/build_hsp_evidence.py" "${HSP_ARGS[@]}" --loci "$OUTDIR/locus_evidence.tsv" --work-dir "$TMPDIR_RUN" --out "$HSP_EVIDENCE"
 if [[ -n "$ASSEMBLY_MANIFEST" ]]; then
   run_recording_stderr python3 "$EVIDENCE_DIR/assembly_consensus.py" loci \
     --loci "$OUTDIR/locus_evidence.tsv" --manifest "$ASSEMBLY_MANIFEST" \
@@ -487,7 +494,7 @@ if [[ -n "$ASSEMBLY_MANIFEST" ]]; then
 fi
 state_stage locus_building "done"
 state_stage competitive_search running
-COMPETITIVE_ARGS=(--fragments "$OUTDIR/fragment_evidence.tsv" \
+COMPETITIVE_ARGS=(--fragments "$FRAGMENT_EVIDENCE" \
   --minimum-delta-bitscore "$MIN_DELTA" --maximum-qcov-difference-pp "$MAX_QCOV_DIFF" \
   --work-dir "$TMPDIR_RUN" \
   --out "$OUTDIR/competitive_hits.tsv")
@@ -526,7 +533,7 @@ state_stage controls warning "Execução individual sem avaliação de controles
 PROVENANCE_ARTIFACTS=(
   --artifact "queries=$QUERIES"
   --artifact "e1_activation_policy=$ACTIVATION_POLICY"
-  --artifact "hsp_evidence=$OUTDIR/hsp_evidence.tsv"
+  --artifact "hsp_evidence=$HSP_EVIDENCE"
   --artifact "template_lineage=$OUTDIR/template_lineage.tsv"
 )
 [[ -z "$ASSEMBLY_MANIFEST" ]] || PROVENANCE_ARTIFACTS+=(--artifact "assembly_consensus_manifest=$ASSEMBLY_MANIFEST")
@@ -717,8 +724,8 @@ if [[ -n "$QUERY_MANIFEST" ]]; then
     EXPORT_REFERENCE+=(--blast-db "$BLAST_DB")
   fi
   run_recording_stderr python3 "$EVIDENCE_DIR/export_candidate_sequences.py" --queries "$QUERIES" \
-    --manifest "$QUERY_MANIFEST" --fragments "$OUTDIR/fragment_evidence.tsv" --out-dir "$OUTDIR" \
-    "${EXPORT_REFERENCE[@]}"
+    --manifest "$QUERY_MANIFEST" --fragments "$FRAGMENT_EVIDENCE" --out-dir "$OUTDIR" \
+    --compress-tsv "${EXPORT_REFERENCE[@]}"
 fi
 # Astra: um único caminho técnico de conclusão para experimentos e para o
 # público — export/validate/finalize sempre executam; a identidade
@@ -735,6 +742,7 @@ for artifact in fragment_evidence locus_evidence hsp_evidence competitive_hits r
     evidence_report) extension=md ;;
     *) extension=tsv ;;
   esac
+  [[ "$artifact" != fragment_evidence && "$artifact" != hsp_evidence && "$artifact" != candidate_sequences ]] || extension=tsv.gz
   [[ -f "$OUTDIR/${artifact}.${extension}" ]] || continue
   python3 "$EVIDENCE_DIR/run_state.py" --state "$STATE_FILE" artifact --name "$artifact" --path "runs/${RUN_ID}/${artifact}.${extension}"
 done

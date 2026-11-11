@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import gzip
 import heapq
 import json
 import math
@@ -178,7 +179,9 @@ def parse_blast_line(raw: str, path: str | Path, line_number: int, task: str) ->
 
 
 def iter_blast(path: str | Path, task: str):
-    with Path(path).open("r", encoding="utf-8", errors="strict") as handle:
+    source = Path(path)
+    opener = gzip.open if source.suffix == ".gz" else Path.open
+    with opener(source, "rt", encoding="utf-8", errors="strict") as handle:
         for line_number, raw in enumerate(handle, 1):
             if not raw.strip():
                 continue
@@ -223,6 +226,23 @@ def _format_gib(value: int) -> str:
     return f"{value / _GIB:.1f}".replace(".", ",") + " GiB"
 
 
+def _open_blast_text(path: str | Path):
+    source = Path(path)
+    opener = gzip.open if source.suffix == ".gz" else Path.open
+    return opener(source, "rt", encoding="utf-8", errors="strict", newline="")
+
+
+def _logical_file_size(path: str | Path) -> int:
+    source = Path(path)
+    if source.suffix != ".gz":
+        return source.stat().st_size
+    size = 0
+    with _open_blast_text(source) as handle:
+        for line in handle:
+            size += len(line.encode("utf-8"))
+    return size
+
+
 def _segment_of(hit: dict, labels: dict) -> str:
     return labels.get(hit["sseqid"], {}).get("segment", "unsegmented") or "unsegmented"
 
@@ -232,7 +252,8 @@ def _orientation_of(hit: dict) -> str:
 
 
 def aggregation_space_estimate(input_bytes: int, *, sort_raw_lines: bool = False,
-                               compression_ratio: float = 1.0) -> int:
+                               compression_ratio: float = 1.0,
+                               compressed_output: bool = False) -> int:
     """Upper bound used before writing.
 
     Contiguous BLAST reports are aggregated one query at a time. On the real
@@ -243,7 +264,9 @@ def aggregation_space_estimate(input_bytes: int, *, sort_raw_lines: bool = False
     one filesystem. A report that is not grouped by query also sorts the
     original lines, so the estimate gains one more copy of the input.
     """
-    factor = 7 if sort_raw_lines else 6
+    # Compressed TSV output receives at most a 2:1 credit. It is a disk
+    # estimate only; all tabular rows are retained losslessly.
+    factor = (5.5 if sort_raw_lines else 4.5) if compressed_output else (7 if sort_raw_lines else 6)
     return scaled_variable_bytes(input_bytes * factor, compression_ratio) + _GIB
 
 
@@ -255,6 +278,7 @@ def require_aggregation_space(
     sort_raw_lines: bool = False,
     streaming_max_query_bytes: int | None = None,
     source_paths: list[Path] | None = None,
+    compressed_output: bool = False,
 ) -> None:
     work_dir.mkdir(parents=True, exist_ok=True)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -265,6 +289,7 @@ def require_aggregation_space(
         if streaming_max_query_bytes is None:
             needed = aggregation_space_estimate(
                 input_bytes, sort_raw_lines=sort_raw_lines, compression_ratio=ratio,
+                compressed_output=compressed_output,
             )
         else:
             # The final table is written atomically (one temporary copy).
@@ -272,7 +297,7 @@ def require_aggregation_space(
             # three more copies of the largest query cover its spill runs and
             # merge while that query is being consumed.
             needed = scaled_variable_bytes(
-                input_bytes * 3 + streaming_max_query_bytes * 3, ratio,
+                input_bytes * (1.5 if compressed_output else 3) + streaming_max_query_bytes * 3, ratio,
             ) + _GIB
         checks = [(work_dir, needed)]
     else:
@@ -280,7 +305,7 @@ def require_aggregation_space(
         output_ratio = storage_allocation_ratio(paths, output_dir)
         if streaming_max_query_bytes is None:
             work_data = input_bytes * (4 if sort_raw_lines else 3)
-            output_data = input_bytes * 3
+            output_data = input_bytes * (1.5 if compressed_output else 3)
         else:
             work_data = streaming_max_query_bytes * 3
             output_data = input_bytes * 3
@@ -648,14 +673,13 @@ def _feed_query(collector: _QueryAggregator | None, rows: _RowChunks, sequences,
 def _sorted_query_size(inputs: list[tuple[str, Path]]) -> tuple[int, int]:
     """Validate sorted BLAST reports and return (input bytes, largest query bytes)."""
     streams = []
-    input_bytes = 0
+    sizes = [0] * len(inputs)
     for index, (_task, path) in enumerate(inputs):
-        input_bytes += Path(path).stat().st_size
-
         def records(source=Path(path), source_index=index):
             previous: str | None = None
-            with source.open("r", encoding="utf-8", errors="strict", newline="") as handle:
+            with _open_blast_text(source) as handle:
                 for line_number, raw in enumerate(handle, 1):
+                    sizes[source_index] += len(raw.encode("utf-8"))
                     if not raw.strip():
                         continue
                     qseqid = raw.split("\t", 1)[0]
@@ -676,7 +700,7 @@ def _sorted_query_size(inputs: list[tuple[str, Path]]) -> tuple[int, int]:
             current_query = qseqid
             current_bytes = 0
         current_bytes += line_bytes
-    return input_bytes, max(maximum, current_bytes)
+    return sum(sizes), max(maximum, current_bytes)
 
 
 def _iter_sorted_query_hits(inputs: list[tuple[str, Path]]):
@@ -687,7 +711,7 @@ def _iter_sorted_query_hits(inputs: list[tuple[str, Path]]):
 
         def records(source=source, task=task, source_index=index):
             previous: str | None = None
-            with source.open("r", encoding="utf-8", errors="strict") as handle:
+            with _open_blast_text(source) as handle:
                 for line_number, raw in enumerate(handle, 1):
                     if not raw.strip():
                         continue
@@ -799,7 +823,7 @@ def _aggregate_reordered(paths: list[Path], task: str, sequences, labels, assemb
         _guard_free_space(raw_dir)
 
     for source_index, path in enumerate(paths):
-        with path.open("r", encoding="utf-8", errors="strict") as handle:
+        with _open_blast_text(path) as handle:
             for line_number, raw in enumerate(handle, 1):
                 if not raw.strip():
                     continue
@@ -830,7 +854,7 @@ def _aggregate_reordered(paths: list[Path], task: str, sequences, labels, assemb
 def _aggregate_file(path: Path, task: str, sequences, labels, assembly_method: str,
                     rows: _RowChunks, directory: Path, index: int,
                     work_dir: Path, output_dir: Path, input_bytes: int,
-                    source_paths: list[Path]) -> int:
+                    source_paths: list[Path], compressed_output: bool = False) -> int:
     rows.flush()
     start_paths = len(rows.paths)
     start_sequence = rows.sequence
@@ -849,7 +873,7 @@ def _aggregate_file(path: Path, task: str, sequences, labels, assembly_method: s
                 shutil.rmtree(child, ignore_errors=True)
         require_aggregation_space(
             work_dir, output_dir, input_bytes, sort_raw_lines=True,
-            source_paths=source_paths,
+            source_paths=source_paths, compressed_output=compressed_output,
         )
         return _aggregate_reordered(
             [path], task, sequences, labels, assembly_method, rows, directory, index,
@@ -870,7 +894,6 @@ def write_fragment_evidence(inputs: list[tuple[str, Path]], out: Path, sequences
     output = Path(out)
     workspace = Path(work_dir) if work_dir is not None else output.parent
     workspace.mkdir(parents=True, exist_ok=True)
-    input_bytes = sum(Path(path).stat().st_size for _task, path in inputs)
     source_paths = [Path(path) for _task, path in inputs]
     max_query_bytes = None
     if sorted_queries:
@@ -878,10 +901,13 @@ def write_fragment_evidence(inputs: list[tuple[str, Path]], out: Path, sequences
         require_aggregation_space(
             workspace, output.parent, input_bytes,
             streaming_max_query_bytes=max_query_bytes, source_paths=source_paths,
+            compressed_output=output.suffix == ".gz",
         )
     else:
+        input_bytes = sum(_logical_file_size(path) for _task, path in inputs)
         require_aggregation_space(
             workspace, output.parent, input_bytes, source_paths=source_paths,
+            compressed_output=output.suffix == ".gz",
         )
     with tempfile.TemporaryDirectory(prefix="genein-hsps-", dir=workspace) as tmp_name:
         directory = Path(tmp_name)
@@ -906,12 +932,13 @@ def write_fragment_evidence(inputs: list[tuple[str, Path]], out: Path, sequences
                 index = _aggregate_file(
                     paths[0], task, sequences, labels, assembly_method, rows, directory,
                     index, workspace, output.parent, input_bytes, source_paths,
+                    output.suffix == ".gz",
                 )
                 continue
             rows.flush()
             require_aggregation_space(
                 workspace, output.parent, input_bytes, sort_raw_lines=True,
-                source_paths=source_paths,
+                source_paths=source_paths, compressed_output=output.suffix == ".gz",
             )
             index = _aggregate_reordered(
                 paths, task, sequences, labels, assembly_method, rows, directory, index,
