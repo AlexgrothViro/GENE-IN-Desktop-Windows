@@ -11,11 +11,17 @@ from collections import defaultdict
 
 try:
     from .common import as_float, iter_tsv, write_tsv_atomic
-    from .disk_space import EvidenceDiskError, guard_floor, require_step_space
+    from .disk_space import (
+        EvidenceDiskError, guard_floor, require_step_space,
+        scaled_variable_bytes, storage_allocation_ratio,
+    )
     from .line_sort import LineSorter, iter_merged
 except ImportError:
     from common import as_float, iter_tsv, write_tsv_atomic
-    from disk_space import EvidenceDiskError, guard_floor, require_step_space
+    from disk_space import (
+        EvidenceDiskError, guard_floor, require_step_space,
+        scaled_variable_bytes, storage_allocation_ratio,
+    )
     from line_sort import LineSorter, iter_merged
 
 
@@ -204,14 +210,15 @@ _COMPACT_FIELDS = (
 _GIB = 1024 ** 3
 
 
-def competitive_space_estimate(fragment_bytes: int, *, regroup: bool = False) -> tuple[int, int]:
+def competitive_space_estimate(fragment_bytes: int, *, regroup: bool = False,
+                               compression_ratio: float = 1.0) -> tuple[int, int]:
     """Return (temporary bytes, output bytes).
 
     Fragment rows are already grouped by query. This step keeps one query in
     memory and writes one output row per query and BLAST task. A table that is
     not grouped is sorted as compact rows, about the size of the input.
     """
-    temporary = fragment_bytes + _GIB if regroup else _GIB // 2
+    temporary = scaled_variable_bytes(fragment_bytes, compression_ratio) + _GIB if regroup else _GIB // 2
     return temporary, _GIB
 
 
@@ -284,14 +291,21 @@ def evaluate_disk(path: str | Path, min_delta: float = 10.0,
     source = Path(path)
     workspace = Path(work_dir) if work_dir is not None else (Path(output_dir) if output_dir is not None else source.parent)
     destination = Path(output_dir) if output_dir is not None else workspace
+    workspace.mkdir(parents=True, exist_ok=True)
+    destination.mkdir(parents=True, exist_ok=True)
     fragment_bytes = source.stat().st_size
-    temporary, output = competitive_space_estimate(fragment_bytes)
+    compression_ratio = storage_allocation_ratio([source], workspace)
+    temporary, output = competitive_space_estimate(
+        fragment_bytes, compression_ratio=compression_ratio,
+    )
     require_step_space(workspace, destination, temporary, output, "comparar os hits do painel")
     with tempfile.TemporaryDirectory(prefix="genein-competitive-", dir=workspace) as tmp:
         directory = Path(tmp)
         grouped = _queries_are_grouped(source)
         if not grouped:
-            extra, _output = competitive_space_estimate(fragment_bytes, regroup=True)
+            extra, _output = competitive_space_estimate(
+                fragment_bytes, regroup=True, compression_ratio=compression_ratio,
+            )
             require_step_space(workspace, destination, extra, output, "comparar os hits do painel")
             sorter = LineSorter(
                 directory, "hits", _compact_key,

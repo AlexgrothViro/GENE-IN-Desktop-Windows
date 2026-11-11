@@ -16,12 +16,18 @@ from pathlib import Path
 try:
     from .aggregate_hsps import BLAST_COLUMNS, iter_blast
     from .common import configure_csv_field_limit, parse_intervals, write_tsv_atomic
-    from .disk_space import EvidenceDiskError, guard_floor, require_step_space
+    from .disk_space import (
+        EvidenceDiskError, guard_floor, require_step_space,
+        scaled_variable_bytes, storage_allocation_ratio,
+    )
     from .line_sort import LineSorter, iter_merged
 except ImportError:
     from aggregate_hsps import BLAST_COLUMNS, iter_blast
     from common import configure_csv_field_limit, parse_intervals, write_tsv_atomic
-    from disk_space import EvidenceDiskError, guard_floor, require_step_space
+    from disk_space import (
+        EvidenceDiskError, guard_floor, require_step_space,
+        scaled_variable_bytes, storage_allocation_ratio,
+    )
     from line_sort import LineSorter, iter_merged
 
 
@@ -249,14 +255,15 @@ def build_hsp_evidence(records: list[dict], loci: list[dict[str, str]]) -> list[
 _GIB = 1024 ** 3
 
 
-def hsp_space_estimate(blast_bytes: int, locus_bytes: int) -> tuple[int, int]:
+def hsp_space_estimate(blast_bytes: int, locus_bytes: int, *,
+                       compression_ratio: float = 1.0) -> tuple[int, int]:
     """Return (temporary bytes, output bytes).
 
     Duplicate ordinals are a hash of the raw line, not the line stored as JSON.
     The output table on the AMOSTRA01 retest was about 1.7 times the BLAST text.
     """
-    temporary = blast_bytes + locus_bytes + _GIB
-    output = blast_bytes * 2 + _GIB
+    temporary = scaled_variable_bytes(blast_bytes + locus_bytes, compression_ratio) + _GIB
+    output = scaled_variable_bytes(blast_bytes * 2, compression_ratio) + _GIB
     return temporary, output
 
 
@@ -310,9 +317,15 @@ def build_hsp_evidence_disk(inputs: list[tuple[str, Path]], loci_path: str | Pat
     locus_file = Path(loci_path)
     workspace = Path(work_dir) if work_dir is not None else (Path(output_dir) if output_dir is not None else locus_file.parent)
     destination = Path(output_dir) if output_dir is not None else workspace
+    workspace.mkdir(parents=True, exist_ok=True)
+    destination.mkdir(parents=True, exist_ok=True)
+    source_paths = [Path(path) for _task, path in inputs] + [locus_file]
     blast_bytes = sum(Path(path).stat().st_size for _task, path in inputs)
     locus_bytes = locus_file.stat().st_size if locus_file.is_file() else 0
-    temporary, output = hsp_space_estimate(blast_bytes, locus_bytes)
+    compression_ratio = storage_allocation_ratio(source_paths, workspace)
+    temporary, output = hsp_space_estimate(
+        blast_bytes, locus_bytes, compression_ratio=compression_ratio,
+    )
     require_step_space(workspace, destination, temporary, output, "montar a evidência por HSP")
     with tempfile.TemporaryDirectory(prefix="genein-hsp-ids-", dir=workspace) as tmp:
         directory = Path(tmp)

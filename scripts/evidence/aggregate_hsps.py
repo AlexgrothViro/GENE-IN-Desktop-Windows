@@ -20,12 +20,14 @@ try:
         format_intervals, interval_size, merge_intervals, read_fasta,
         sequence_metrics, sha256_text, write_tsv_atomic,
     )
+    from .disk_space import scaled_variable_bytes, storage_allocation_ratio
     from .line_sort import iter_merged, reduce_runs
 except ImportError:
     from common import (
         format_intervals, interval_size, merge_intervals, read_fasta,
         sequence_metrics, sha256_text, write_tsv_atomic,
     )
+    from disk_space import scaled_variable_bytes, storage_allocation_ratio
     from line_sort import iter_merged, reduce_runs
 
 
@@ -229,7 +231,8 @@ def _orientation_of(hit: dict) -> str:
     return "+" if (hit["qend"] - hit["qstart"]) * (hit["send"] - hit["sstart"]) >= 0 else "-"
 
 
-def aggregation_space_estimate(input_bytes: int, *, sort_raw_lines: bool = False) -> int:
+def aggregation_space_estimate(input_bytes: int, *, sort_raw_lines: bool = False,
+                               compression_ratio: float = 1.0) -> int:
     """Upper bound used before writing.
 
     Contiguous BLAST reports are aggregated one query at a time. On the real
@@ -241,7 +244,7 @@ def aggregation_space_estimate(input_bytes: int, *, sort_raw_lines: bool = False
     original lines, so the estimate gains one more copy of the input.
     """
     factor = 7 if sort_raw_lines else 6
-    return input_bytes * factor + _GIB
+    return scaled_variable_bytes(input_bytes * factor, compression_ratio) + _GIB
 
 
 def require_aggregation_space(
@@ -250,15 +253,27 @@ def require_aggregation_space(
     input_bytes: int,
     *,
     sort_raw_lines: bool = False,
+    source_paths: list[Path] | None = None,
 ) -> None:
-    needed = aggregation_space_estimate(input_bytes, sort_raw_lines=sort_raw_lines)
     work_dir.mkdir(parents=True, exist_ok=True)
     output_dir.mkdir(parents=True, exist_ok=True)
     same_device = os.stat(work_dir).st_dev == os.stat(output_dir).st_dev
-    checks = [(work_dir, needed)] if same_device else [
-        (work_dir, input_bytes * (4 if sort_raw_lines else 3) + _GIB),
-        (output_dir, input_bytes * 3 + _GIB),
-    ]
+    paths = source_paths or []
+    if same_device:
+        ratio = storage_allocation_ratio(paths, work_dir)
+        needed = aggregation_space_estimate(
+            input_bytes, sort_raw_lines=sort_raw_lines, compression_ratio=ratio,
+        )
+        checks = [(work_dir, needed)]
+    else:
+        work_ratio = storage_allocation_ratio(paths, work_dir)
+        output_ratio = storage_allocation_ratio(paths, output_dir)
+        work_data = input_bytes * (4 if sort_raw_lines else 3)
+        output_data = input_bytes * 3
+        checks = [
+            (work_dir, scaled_variable_bytes(work_data, work_ratio) + _GIB),
+            (output_dir, scaled_variable_bytes(output_data, output_ratio) + _GIB),
+        ]
     for directory, required in checks:
         free = shutil.disk_usage(directory).free
         if free < required:
@@ -685,7 +700,8 @@ def _aggregate_reordered(paths: list[Path], task: str, sequences, labels, assemb
 
 def _aggregate_file(path: Path, task: str, sequences, labels, assembly_method: str,
                     rows: _RowChunks, directory: Path, index: int,
-                    work_dir: Path, output_dir: Path, input_bytes: int) -> int:
+                    work_dir: Path, output_dir: Path, input_bytes: int,
+                    source_paths: list[Path]) -> int:
     rows.flush()
     start_paths = len(rows.paths)
     start_sequence = rows.sequence
@@ -702,7 +718,10 @@ def _aggregate_file(path: Path, task: str, sequences, labels, assembly_method: s
         for child in directory.glob("query-*"):
             if child.is_dir():
                 shutil.rmtree(child, ignore_errors=True)
-        require_aggregation_space(work_dir, output_dir, input_bytes, sort_raw_lines=True)
+        require_aggregation_space(
+            work_dir, output_dir, input_bytes, sort_raw_lines=True,
+            source_paths=source_paths,
+        )
         return _aggregate_reordered(
             [path], task, sequences, labels, assembly_method, rows, directory, index,
         )
@@ -722,7 +741,10 @@ def write_fragment_evidence(inputs: list[tuple[str, Path]], out: Path, sequences
     workspace = Path(work_dir) if work_dir is not None else output.parent
     workspace.mkdir(parents=True, exist_ok=True)
     input_bytes = sum(Path(path).stat().st_size for _task, path in inputs)
-    require_aggregation_space(workspace, output.parent, input_bytes)
+    source_paths = [Path(path) for _task, path in inputs]
+    require_aggregation_space(
+        workspace, output.parent, input_bytes, source_paths=source_paths,
+    )
     with tempfile.TemporaryDirectory(prefix="genein-hsps-", dir=workspace) as tmp_name:
         directory = Path(tmp_name)
         rows = _RowChunks(directory)
@@ -734,11 +756,14 @@ def write_fragment_evidence(inputs: list[tuple[str, Path]], out: Path, sequences
             if len(paths) == 1:
                 index = _aggregate_file(
                     paths[0], task, sequences, labels, assembly_method, rows, directory,
-                    index, workspace, output.parent, input_bytes,
+                    index, workspace, output.parent, input_bytes, source_paths,
                 )
                 continue
             rows.flush()
-            require_aggregation_space(workspace, output.parent, input_bytes, sort_raw_lines=True)
+            require_aggregation_space(
+                workspace, output.parent, input_bytes, sort_raw_lines=True,
+                source_paths=source_paths,
+            )
             index = _aggregate_reordered(
                 paths, task, sequences, labels, assembly_method, rows, directory, index,
             )

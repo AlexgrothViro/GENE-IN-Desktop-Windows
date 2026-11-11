@@ -16,11 +16,11 @@ sys.path.insert(0, str(ROOT / "scripts" / "evidence"))
 
 import aggregate_hsps as agg
 from aggregate_hsps import FIELDS as FRAGMENT_FIELDS, iter_blast, write_fragment_evidence
-from build_hsp_evidence import FIELDS as HSP_FIELDS, build_hsp_evidence, build_hsp_evidence_disk
-from build_loci import FIELDS as LOCUS_FIELDS, _build_group, build_loci, build_loci_disk, parse_intervals
+from build_hsp_evidence import FIELDS as HSP_FIELDS, build_hsp_evidence, build_hsp_evidence_disk, hsp_space_estimate
+from build_loci import FIELDS as LOCUS_FIELDS, _build_group, build_loci, build_loci_disk, loci_space_estimate, parse_intervals
 from common import iter_tsv, read_tsv, write_tsv_atomic
-from competitive_hits import FIELDS as COMPETITIVE_FIELDS, evaluate, evaluate_disk
-from disk_space import EvidenceDiskError
+from competitive_hits import FIELDS as COMPETITIVE_FIELDS, competitive_space_estimate, evaluate, evaluate_disk
+from disk_space import EvidenceDiskError, conservative_allocation_ratio
 
 
 def _sha(path: Path) -> str:
@@ -47,6 +47,23 @@ def _write_fragments(path: Path, rows: list[dict]) -> None:
         writer = csv.DictWriter(handle, fieldnames=FRAGMENT_FIELDS, delimiter="\t", lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
+
+
+def test_compressed_workspace_estimates_are_conservative_and_keep_reserves():
+    gib = 1024 ** 3
+    # Even when the input compresses 4:1, capacity estimates claim no more
+    # than 2:1 savings. Uncompressed, sparse, and cross-device files get no
+    # compression credit.
+    assert conservative_allocation_ratio(4 * gib, gib) == 0.5
+    assert conservative_allocation_ratio(4 * gib, 3 * gib) == 0.75
+    assert conservative_allocation_ratio(4 * gib, gib, same_device=False) == 1.0
+    assert conservative_allocation_ratio(4 * gib, gib, has_sparse_extents=True) == 1.0
+    assert conservative_allocation_ratio(4 * gib, 4 * gib) == 1.0
+
+    assert agg.aggregation_space_estimate(gib, compression_ratio=0.5) == 4 * gib
+    assert loci_space_estimate(4 * gib, compression_ratio=0.5) == (3 * gib, gib)
+    assert hsp_space_estimate(gib, 2 * gib, compression_ratio=0.5) == (2.5 * gib, 2 * gib)
+    assert competitive_space_estimate(4 * gib, regroup=True, compression_ratio=0.5) == (3 * gib, gib)
 
 
 def _blast_line(qseqid, sseqid, *, bitscore=80, qstart=1, qend=40, sstart=100, send=139,
