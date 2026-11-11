@@ -1,21 +1,23 @@
 name: Desktop Windows
 on:
   push:
-    paths: ['desktop/**', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', 'scripts/**', 'src/**', 'config/**', 'bundle/**', '.github/workflows/desktop.yml']
   pull_request:
-    paths: ['desktop/**', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', 'scripts/**', 'src/**', 'config/**', 'bundle/**', '.github/workflows/desktop.yml']
   workflow_dispatch:
 jobs:
   pipeline:
     runs-on: ubuntu-latest
     timeout-minutes: 35
-    env:
-      GENEIN_BUNDLE_DIR: ${{ runner.temp }}/genein-desktop-test-bundle
     steps:
       - uses: actions/checkout@v4
       - name: Install recorded scientific dependencies in a dedicated prefix
+        env:
+          GENEIN_BUNDLE_DIR: ${{ runner.temp }}/genein-desktop-test-bundle
         run: bash bundle/install_wsl.sh
       - name: Complete canonical and public CLI analyses with real tools
+        env:
+          GENEIN_BUNDLE_DIR: ${{ runner.temp }}/genein-desktop-test-bundle
         run: |
           export PATH="$GENEIN_BUNDLE_DIR/env/bin:$PATH"
           export GENEIN_ENV_DIR="$GENEIN_BUNDLE_DIR/env"
