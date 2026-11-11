@@ -62,6 +62,7 @@ Esse foi um teste direcionado de montagem e resgate, não uma execução CLI com
 | `529276c` | Registra o resultado da recuperação parcial de espaço via TRIM. |
 | `c46d11d` | Registra a execução direcionada de montagem e resgate com SPAdes. |
 | `dd249f9` | Registra a simulação do fluxo de preparação sem WSL instalado. |
+| `4b5ca1d` | Registra a limpeza de intermediários e o espaço recuperado. |
 
 ## Pendências
 
