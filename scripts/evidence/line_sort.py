@@ -6,11 +6,18 @@ lines rather than a second full copy.
 """
 from __future__ import annotations
 
+import gzip
 import heapq
 from pathlib import Path
 
 
 FANOUT = 64
+
+
+def _open_text(path: Path, mode: str):
+    if path.suffix == ".gz":
+        return gzip.open(path, mode, encoding="utf-8", newline="")
+    return path.open(mode, encoding="utf-8", newline="")
 
 
 def _normalize(line: str) -> str:
@@ -19,14 +26,14 @@ def _normalize(line: str) -> str:
 
 def write_sorted_chunk(lines: list[str], path: Path, key_fn) -> None:
     ordered = sorted(lines, key=key_fn)
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
+    with _open_text(path, "wt") as handle:
         handle.writelines(_normalize(line) for line in ordered)
 
 
 def merge_runs(paths: list[Path], dest: Path, key_fn) -> None:
-    handles = [path.open("r", encoding="utf-8", newline="") for path in paths]
+    handles = [_open_text(path, "rt") for path in paths]
     try:
-        with dest.open("w", encoding="utf-8", newline="\n") as output:
+        with _open_text(dest, "wt") as output:
             for line in heapq.merge(*handles, key=key_fn):
                 output.write(_normalize(line))
     finally:
@@ -34,9 +41,15 @@ def merge_runs(paths: list[Path], dest: Path, key_fn) -> None:
             handle.close()
 
 
-def reduce_runs(paths: list[Path], directory: Path, prefix: str, key_fn, guard=None) -> list[Path]:
+def reduce_runs(
+    paths: list[Path], directory: Path, prefix: str, key_fn, guard=None,
+    *, compressed: bool | None = None,
+) -> list[Path]:
     """Merge until at most FANOUT runs remain."""
     pending = list(paths)
+    if compressed is None:
+        compressed = bool(pending and pending[0].suffix == ".gz")
+    suffix = ".tsv.gz" if compressed else ".tsv"
     generation = 0
     while len(pending) > FANOUT:
         generation += 1
@@ -46,7 +59,7 @@ def reduce_runs(paths: list[Path], directory: Path, prefix: str, key_fn, guard=N
             if len(batch) == 1:
                 reduced.append(batch[0])
                 continue
-            dest = directory / f"{prefix}-m{generation}-{len(reduced):05d}.tsv"
+            dest = directory / f"{prefix}-m{generation}-{len(reduced):05d}{suffix}"
             merge_runs(batch, dest, key_fn)
             for path in batch:
                 path.unlink(missing_ok=True)
@@ -61,7 +74,7 @@ def iter_merged(paths: list[Path], key_fn):
     if not paths:
         yield from ()
         return
-    handles = [path.open("r", encoding="utf-8", newline="") for path in paths]
+    handles = [_open_text(path, "rt") for path in paths]
     try:
         yield from heapq.merge(*handles, key=key_fn)
     finally:
@@ -72,12 +85,16 @@ def iter_merged(paths: list[Path], key_fn):
 class LineSorter:
     """Collect lines, flush sorted chunks, and return a bounded set of runs."""
 
-    def __init__(self, directory: Path, prefix: str, key_fn, guard=None, chunk_lines: int = 8000):
+    def __init__(
+        self, directory: Path, prefix: str, key_fn, guard=None,
+        chunk_lines: int = 8000, compress_runs: bool = False,
+    ):
         self.directory = directory
         self.prefix = prefix
         self.key_fn = key_fn
         self.guard = guard
         self.chunk_lines = chunk_lines
+        self.compress_runs = compress_runs
         self.buffer: list[str] = []
         self.runs: list[Path] = []
 
@@ -89,7 +106,8 @@ class LineSorter:
     def flush(self) -> None:
         if not self.buffer:
             return
-        path = self.directory / f"{self.prefix}-{len(self.runs):05d}.tsv"
+        suffix = ".tsv.gz" if self.compress_runs else ".tsv"
+        path = self.directory / f"{self.prefix}-{len(self.runs):05d}{suffix}"
         write_sorted_chunk(self.buffer, path, self.key_fn)
         self.runs.append(path)
         self.buffer.clear()
@@ -98,5 +116,8 @@ class LineSorter:
 
     def finish(self) -> list[Path]:
         self.flush()
-        self.runs = reduce_runs(self.runs, self.directory, self.prefix, self.key_fn, self.guard)
+        self.runs = reduce_runs(
+            self.runs, self.directory, self.prefix, self.key_fn, self.guard,
+            compressed=self.compress_runs,
+        )
         return self.runs

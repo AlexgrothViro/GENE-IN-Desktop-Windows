@@ -21,6 +21,7 @@ from build_loci import FIELDS as LOCUS_FIELDS, _build_group, build_loci, build_l
 from common import iter_tsv, read_tsv, write_tsv_atomic
 from competitive_hits import FIELDS as COMPETITIVE_FIELDS, competitive_space_estimate, evaluate, evaluate_disk
 from disk_space import EvidenceDiskError, conservative_allocation_ratio
+from line_sort import LineSorter, iter_merged
 
 
 def _sha(path: Path) -> str:
@@ -64,6 +65,37 @@ def test_compressed_workspace_estimates_are_conservative_and_keep_reserves():
     assert loci_space_estimate(4 * gib, compression_ratio=0.5) == (3 * gib, gib)
     assert hsp_space_estimate(gib, 2 * gib, compression_ratio=0.5) == (2.5 * gib, 2 * gib)
     assert competitive_space_estimate(4 * gib, regroup=True, compression_ratio=0.5) == (3 * gib, gib)
+
+
+def test_compressed_external_sort_matches_plain_through_run_reduction(tmp_path):
+    lines = [f"{(index * 37) % 211:03d}\t{index % 7}\t{index:04d}" for index in range(140)]
+
+    def key(line: str) -> tuple[int, int, int]:
+        return tuple(map(int, line.split("\t")))
+
+    expected = sorted((line + "\n" for line in lines), key=key)
+    outputs = {}
+    for name, compressed in (("plain", False), ("gzip", True)):
+        directory = tmp_path / name
+        directory.mkdir()
+        sorter = LineSorter(
+            directory, "intervals", key, chunk_lines=1, compress_runs=compressed,
+        )
+        for line in lines:
+            sorter.add(line)
+        runs = sorter.finish()
+        outputs[name] = list(iter_merged(runs, key))
+        assert len(runs) <= 64
+        if compressed:
+            assert runs
+            assert all(path.name.endswith(".tsv.gz") for path in runs)
+            assert all(path.read_bytes()[:2] == b"\x1f\x8b" for path in runs)
+            assert not list(directory.glob("*.tsv"))
+        else:
+            assert all(path.name.endswith(".tsv") for path in runs)
+
+    assert outputs["plain"] == expected
+    assert outputs["gzip"] == expected
 
 
 def _blast_line(qseqid, sseqid, *, bitscore=80, qstart=1, qend=40, sstart=100, send=139,

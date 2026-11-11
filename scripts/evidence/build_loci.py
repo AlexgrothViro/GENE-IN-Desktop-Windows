@@ -211,7 +211,12 @@ def build_loci_disk(path: str | Path, gap_bp: int = 100, categories: set[str] | 
         def guard() -> None:
             guard_floor(directory, "construir os loci")
 
-        sorter = LineSorter(directory, "intervals", _locus_line_key, guard)
+        # Locus intervals can greatly outnumber fragment rows. Keep each
+        # external-sort generation compressed while retaining the exact TSV
+        # records and ordering semantics.
+        sorter = LineSorter(
+            directory, "intervals", _locus_line_key, guard, compress_runs=True,
+        )
         for row_id, row in enumerate(iter_tsv(source), 1):
             if row.get("category", "UNLABELED") not in categories:
                 continue
