@@ -27,6 +27,8 @@ def blast_db_arg(database: str | Path) -> str:
     not the shell's own quoting, which already preserves the path intact.
     """
     text = str(database)
+    if text.startswith("-") or any(character in text for character in ('"', "'", "\x00", "\r", "\n")):
+        raise ValueError("invalid BLAST database prefix")
     return f'"{text}"' if any(character.isspace() for character in text) else text
 
 
