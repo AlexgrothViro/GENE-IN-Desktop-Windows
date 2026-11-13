@@ -100,3 +100,12 @@ Verificações funcionais sintéticas demonstram caminhos do programa; não esti
 A [Gene-In Limited Public Use License v1.0](LICENSE) permite avaliação acadêmica, ensino e pesquisa não comercial. Redistribuição, modificação e os demais usos restritos dependem de autorização prévia por escrito do titular. Componentes de terceiros mantêm suas [licenças próprias](THIRD_PARTY_NOTICES.md). Consulte [como citar](docs/citacao.md) e registre versão, bancos e parâmetros.
 
 O [índice da documentação](docs/README.md) reúne instalação, utilidades, solução de problemas e desenvolvimento. O [CHANGELOG](CHANGELOG.md) preserva as entregas. Dados, bancos, ambientes e resultados ficam separados do código versionado.
+
+## Como o Gene-In confere se o sinal é do alvo
+
+Na etapa Amostra, importe os FASTQ pareados R1 e R2. Em Configuração, abra Verificações adicionais e ative as opções desejadas para a execução.
+
+- **Painel competitivo (decoy)** compara as sequências recuperadas com o alvo e com referências alternativas. Escolha o manifesto .db-manifest.json de um banco BLAST preparado e o TSV de rótulos que identifica as referências do alvo e as competidoras. Mantenha os componentes do banco junto ao manifesto.
+- **Remapeamento** alinha novamente as leituras da amostra para medir o suporte e a cobertura. Escolha o FASTA de referência e um componente .bt2 ou .bt2l do índice Bowtie2 construído com esse FASTA. Mantenha os demais componentes do índice na mesma pasta.
+
+Clique em Conferir arquivos opcionais e confira a seleção na etapa Revisão. No laudo, consulte a preferência no painel, o suporte por leituras e a cobertura do locus. A interpretação depende das referências e dos controles disponíveis.
