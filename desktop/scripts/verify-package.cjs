@@ -30,6 +30,6 @@ assert.deepEqual(fs.readFileSync(path.join(resources,'windows/enable-wsl.ps1')),
 const {getCurrentFuseWire,FuseV1Options}=require('@electron/fuses');
 getCurrentFuseWire(path.join(root,'desktop/dist/win-unpacked/Gene-In Desktop.exe')).then(wire=>{
   for(const name of ['RunAsNode','EnableNodeOptionsEnvironmentVariable','EnableNodeCliInspectArguments','GrantFileProtocolExtraPrivileges'])assert.equal(wire[FuseV1Options[name]],48,name);
-  for(const name of ['EnableEmbeddedAsarIntegrityValidation','OnlyLoadAppFromAsar'])assert.equal(wire[FuseV1Options[name]],49,name);
+  for(const name of ['EnableCookieEncryption','EnableEmbeddedAsarIntegrityValidation','OnlyLoadAppFromAsar'])assert.equal(wire[FuseV1Options[name]],49,name);
   console.log('PASS all packaged code, external bootstrap, desktop commit, source hash, icon and fuses');
 }).catch(error=>{console.error(error);process.exitCode=1;});
