@@ -1,10 +1,10 @@
 {
-  "desktop_commit": "7b18208288a4dff07e2fc92b838bfffc418e8cd2",
-  "desktop_version": "0.1.6",
+  "desktop_commit": "9cd35e29917072d870655f1316653578beca876e",
+  "desktop_version": "0.1.7",
   "upstream_commit": "d3aab5742683a80a74c31f4f3d7786b400ec945b",
-  "epoch": 1793934317,
-  "environment_id": "9dc9742f2f7ab63f093814c064f02e5ff507ce4331c5ff277894de2ce8b53885",
-  "environment_recipe_version": 1,
+  "epoch": 1794570565,
+  "environment_id": "219ad94688538ab70dd5fc369b741c496219868fbe0de311ab35a970e9fffbe9",
+  "environment_recipe_version": 2,
   "data_schema": 1,
   "session_protocol": 2
 }
