@@ -296,6 +296,17 @@ Leitura em camadas: candidato, atribuição no catálogo informado, suporte obse
 | Cobertura | `{coverage}` |
 | Controles | `{controls}` |
 
+### Como interpretar as verificações
+
+- **Painel competitivo (decoy):** referências de comparação fornecidas pelo usuário para avaliar se o sinal favorece o alvo.
+- **Remapeamento:** o Bowtie2 alinha novamente as leituras à referência informada para medir suporte e cobertura.
+- **TARGET_SPECIFIC:** o alvo supera a melhor referência competidora segundo os critérios do painel.
+- **AMBIGUOUS:** a comparação deixa a atribuição em aberto. Confira a referência competidora, os alinhamentos e a composição do painel.
+- **PANEL_TAXON_PREFERRED:** o táxon é favorecido entre as alternativas taxonômicas avaliadas no painel.
+- **UNCONTROLLED:** a análise carece de um controle negativo comparável para esta interpretação.
+- **NOT_EVALUATED:** a avaliação ficou sem evidência suficiente ou a etapa ficou desativada.
+- **COVERAGE_UNAVAILABLE:** a execução ficou sem medida de cobertura por remapeamento.
+
 {candidate_section}
 
 {graded}
