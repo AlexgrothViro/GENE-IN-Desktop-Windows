@@ -26,6 +26,40 @@ def iter_rows(path: Path):
         yield from csv.DictReader(handle, delimiter="\t")
 
 
+def render_panel_summary(run_dir: Path) -> str:
+    comparison = max(
+        (row for row in iter_rows(run_dir / "competitive_hits.tsv") if row.get("target_sseqid")),
+        key=lambda row: float(row["target_bitscore"]),
+        default=None,
+    )
+    if not comparison:
+        return ""
+    target, competitor = comparison["target_sseqid"], comparison.get("competitor_sseqid")
+    task = comparison.get("task", "blastn")
+    target_metric = f'{float(comparison["target_bitscore"]):g} bits, {float(comparison["target_qcov"]):.2%} da query'
+    lines = [f"Comparação de maior bitscore do alvo ({task}) — `{target}`: {target_metric}."]
+    if competitor:
+        competitor_metric = f'{float(comparison["competitor_bitscore"]):g} bits, {float(comparison["competitor_qcov"]):.2%} da query'
+        lines.append(f"Melhor referência competidora nessa comparação — `{competitor}`: {competitor_metric}.")
+        if comparison["specificity_status"] == "TARGET_SPECIFIC":
+            lines.append("A sequência favorece o alvo pelos critérios do painel.")
+        elif comparison["specificity_status"] == "AMBIGUOUS":
+            lines.append(f"Revise o alinhamento com `{competitor}` e os rótulos do painel antes de atribuir a sequência.")
+    support = max(
+        (row for row in iter_rows(run_dir / "read_support.tsv")
+         if row.get("reference_id") == target and row.get("unique_templates") not in ("", None)),
+        key=lambda row: int(row["unique_templates"]),
+        default=None,
+    )
+    if support:
+        locus = support["locus_id"]
+        coverage = next((row for row in iter_rows(run_dir / "coverage.tsv")
+                         if row.get("reference_id") == target and row.get("locus_id") == locus), {})
+        bases = coverage.get("covered_bases_1x") or "NA"
+        lines.append(f"Remapeamento — locus `{locus}` com maior suporte no alvo: {support['unique_templates']} templates; {bases} bases cobertas a 1×.")
+    return "\n\n".join(lines)
+
+
 def render_details(run_dir: str | Path, data: dict) -> str:
     root = Path(run_dir)
     support, coverage = iter_rows(root / "read_support.tsv"), iter_rows(root / "coverage.tsv")

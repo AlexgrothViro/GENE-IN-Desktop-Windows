@@ -227,6 +227,7 @@ def render(
     ) or "- Nenhum candidato recuperado nas condições avaliadas."
     mode_notice = "**ANÁLISE:** resultados calculados com os parâmetros configurados."
     details = ""
+    panel_summary = ""
     detailed_artifacts = False
     if run_dir is not None:
         run_path = Path(run_dir)
@@ -235,9 +236,10 @@ def render(
             for name in ("fragment_evidence.tsv", "fragment_evidence.tsv.gz", "locus_evidence.tsv", "hsp_evidence.tsv", "hsp_evidence.tsv.gz")
         )
         try:
-            from .report_details import render_details
+            from .report_details import render_details, render_panel_summary
         except ImportError:
-            from report_details import render_details
+            from report_details import render_details, render_panel_summary
+        panel_summary = render_panel_summary(run_path)
         if detailed_artifacts:
             details = render_details(run_path, data)
     candidate_section = (
@@ -295,6 +297,8 @@ Leitura em camadas: candidato, atribuição no catálogo informado, suporte obse
 | Especificidade no painel | `{specificity}` |
 | Cobertura | `{coverage}` |
 | Controles | `{controls}` |
+
+{panel_summary}
 
 ### Como interpretar as verificações
 
