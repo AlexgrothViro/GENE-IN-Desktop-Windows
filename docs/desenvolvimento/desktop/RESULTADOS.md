@@ -182,3 +182,11 @@ Causa reproduzida, sem a SRR35877151 real: o awk do resgate tratava `.1` e `.2` 
 Não houve mudança de word size, e-value, limiar, perfil ou de quais leituras entram no resgate. `desktop/environment-recipe.json` não foi alterado: os scripts listados na receita não mudaram e a versão permanece 2.
 
 Verificação neste ambiente: `python3 -m pytest` nos módulos de resgate, validação de entrada, estágio, inventário curto, contrato de saída, filtro de hospedeiro e integridade de BLAST — 99 aprovados, 9 pulados por ausência de Bowtie2, samtools, fastp ou BLAST+ reais. `bash -n scripts/pipeline/sample_steps.sh` aprovado. ShellCheck não está instalado. Não houve execução da SRR35877151, nem BLAST de resgate, nem instalador.
+
+## 13/11/2026 — Importação e verificações adicionais no Windows
+
+No candidato 0.1.7 do commit 9cd35e2, a etapa Amostra exibe Adicionar amostra junto ao seletor. Na GENEIN-TEST, o botão levou ao formulário de importação. A análise de regressão usou VM_RANDOM_NEG, já importada.
+
+Na etapa Configuração, foram usados os quatro seletores nativos com arquivos sintéticos no disco do Windows. O manifesto BLAST e o componente reverso Bowtie2 preencheram seus prefixos. O verificador recusou a tabela inicial que tinha apenas o alvo e aceitou o banco e a tabela com competidor, junto com o par FASTA/índice Bowtie2. Na execução f38ed2dd8f934d0d9b5f1f2af23e2af3, Busca competitiva, Remapeamento das reads, Cálculo de cobertura e Exportação do relatório chegaram a done. O recibo final registrou done_with_warning e 25 artefatos.
+
+Os 69 testes JavaScript de dashboard e Desktop passaram. O empacotamento verificou fonte, manifesto e integridade do executável. A execução com amostra negativa é um teste de integração e não mede desempenho biológico. Os controles e limiares do motor permaneceram os mesmos.
