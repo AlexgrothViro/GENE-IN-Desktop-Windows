@@ -119,7 +119,11 @@ def render_grades(data: dict, confirmations: list[dict] | None = None, *,
         lines += ['', *header, *primary]
     if not primary and not similarity:
         lines += ['', 'SEM_SINAL_RECUPERADO nas condições executadas. A presença não pode ser excluída.']
-    lines += ['', f'Sinais por similaridade nesta amostra: {len(similarity)}.', '', SHORT_NOTE + '.']
+    lines += ['', f'Sinais por similaridade nesta amostra: {len(similarity)}.']
+    parameters = (data.get('provenance') or {}).get('parameters') or {}
+    if any(str(parameters.get(key)).lower() == 'true' for key in
+           ('supplement_short_search_executed', 'short_fragment_blast_executed')):
+        lines += ['', SHORT_NOTE + '.']
     if similarity:
         lines += ['', '<details>', f'<summary>Sinais por similaridade ({len(similarity)})</summary>',
                   '', *header, *similarity, '', '</details>']
