@@ -27,11 +27,30 @@ class CompetitiveMarginTests(unittest.TestCase):
         self.assertEqual(by_task["blastn"]["specificity_status"], "NON_TARGET_BEST")
         self.assertEqual(float(by_task["blastn-short"]["competitor_bitscore"]), 0.0)
 
-    def test_large_absolute_coverage_difference_is_ambiguous(self):
+    def test_competitor_coverage_lead_prevents_specificity(self):
         result = evaluate([hit("target", "TARGET_VIRUS", 100, qcov=0.40),
                            hit("near", "NEAR_NON_TARGET_VIRUS", 85, qcov=0.95)])
-        self.assertEqual(result[0]["specificity_status"], "AMBIGUOUS")
+        self.assertEqual(result[0]["specificity_status"], "NOT_EVALUATED")
         self.assertEqual(float(result[0]["qcov_difference_abs_pp"]), 55.0)
+
+    def test_phix_target_with_large_coverage_lead_is_specific(self):
+        result = evaluate([hit("NC_001422.1", "TARGET_VIRUS", 9678, qcov=1.0),
+                           hit("decoy", "SYNTHETIC_SEQUENCE", 25.6, qcov=0.002982)])
+        self.assertEqual(result[0]["specificity_status"], "TARGET_SPECIFIC")
+
+    def test_close_score_and_coverage_are_ambiguous(self):
+        result = evaluate([hit("target", "TARGET_VIRUS", 100),
+                           hit("decoy", "HOST", 98, qcov=0.91)])
+        self.assertEqual(result[0]["specificity_status"], "AMBIGUOUS")
+
+    def test_competitor_with_higher_score_wins(self):
+        result = evaluate([hit("target", "TARGET_VIRUS", 100), hit("decoy", "HOST", 110)])
+        self.assertEqual(result[0]["specificity_status"], "NON_TARGET_BEST")
+
+    def test_missing_competitor_has_explicit_reason(self):
+        result = evaluate([hit("target", "TARGET_VIRUS", 100)])
+        self.assertEqual(result[0]["specificity_status"], "NOT_EVALUATED")
+        self.assertIn("NO_NON_TARGET_COMPETITOR", result[0]["specificity_flags"])
 
 
 if __name__ == "__main__":

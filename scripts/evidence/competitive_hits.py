@@ -78,12 +78,15 @@ def reference_evidence(hits, min_delta, max_qcov_difference_pp, search_complete)
             flags.append("NO_OTHER_TAXON_IN_REPORTED_HITS")
         else:
             delta = as_float(target.get("best_bitscore")) - as_float(rival.get("best_bitscore"))
-            qcov_diff = abs(as_float(target.get("query_coverage")) - as_float(rival.get("query_coverage"))) * 100
-            taxonomic_status = (
-                "PANEL_TAXON_PREFERRED"
-                if delta >= min_delta and qcov_diff <= max_qcov_difference_pp
-                else "AMBIGUOUS"
-            )
+            qcov_diff = (as_float(target.get("query_coverage")) - as_float(rival.get("query_coverage"))) * 100
+            if delta >= min_delta and qcov_diff >= -max_qcov_difference_pp:
+                taxonomic_status = "PANEL_TAXON_PREFERRED"
+            elif abs(delta) < min_delta and abs(qcov_diff) <= max_qcov_difference_pp:
+                taxonomic_status = "AMBIGUOUS"
+            elif delta <= -min_delta:
+                taxonomic_status = "NON_TARGET_BEST"
+            else:
+                flags.append("SCORE_COVERAGE_CRITERIA_NOT_MET")
         output.append({
             "reference_id": target["sseqid"], "taxon": taxon,
             "specificity_status": group["specificity_status"],
@@ -146,9 +149,7 @@ def evaluate(
         competitor_qcov = as_float(competitor.get("query_coverage")) if competitor else 0.0
         delta = target_score - competitor_score
         fraction = delta / target_score if target_score else 0.0
-        # The configured criterion is a maximum absolute difference.  Using
-        # only the signed difference would incorrectly accept a competitor
-        # covering substantially more of the query than the target.
+        # Allow a small coverage deficit without penalizing a coverage lead.
         qcov_diff_pp = (target_qcov - competitor_qcov) * 100.0
         qcov_difference_abs_pp = abs(qcov_diff_pp)
         if target is not None and known_competitor is None and unknown_blocker is None:
@@ -159,7 +160,10 @@ def evaluate(
                 as_float(known_competitor.get("best_bitscore"))
                 if known_competitor else 0.0
             )
-            if known_competitor is not None and known_score > target_score:
+            if known_competitor is not None and known_score > target_score and not (
+                known_competitor is competitor and abs(delta) < min_delta
+                and qcov_difference_abs_pp <= max_qcov_difference_pp
+            ):
                 status = "NON_TARGET_BEST"
                 competitor = known_competitor
                 competitor_score = known_score
@@ -172,12 +176,15 @@ def evaluate(
                 status = "AMBIGUOUS"
             elif (
                 delta >= min_delta
-                and qcov_difference_abs_pp <= max_qcov_difference_pp
+                and qcov_diff_pp >= -max_qcov_difference_pp
                 and not flags
             ):
                 status = "TARGET_SPECIFIC"
-            else:
+            elif abs(delta) < min_delta and qcov_difference_abs_pp <= max_qcov_difference_pp:
                 status = "AMBIGUOUS"
+            else:
+                status = "NOT_EVALUATED"
+                flags.append("SCORE_COVERAGE_CRITERIA_NOT_MET")
         if not search_complete and status == "TARGET_SPECIFIC":
             status = "NOT_EVALUATED"
         output.append({
