@@ -54,7 +54,7 @@ async function openPanel() {
   if(main&&!main.isDestroyed()){main.show();return;}
   await ensureBackend();
   if(!backend)throw new Error('O ambiente encerrou durante a abertura. Tente abrir novamente.');
-  main=secureWindow({webPreferences:{partition:'genein-desktop'}});
+  main=secureWindow({webPreferences:{partition:'genein-desktop',preload:path.join(__dirname,'dashboard-preload.cjs')}});
   const origin=new URL(backend.url).origin;
   const session=main.webContents.session;
   session.webRequest.onBeforeSendHeaders((details,callback)=>{
@@ -160,6 +160,33 @@ else {
     tray.setContextMenu(Menu.buildFromTemplate([{label:'Mostrar Gene-In',click:()=>openPanel().catch(e=>dialog.showErrorBox('Gene-In',e.message))},{label:'Ambiente e importação',click:showSetup},{label:'Encerrar',click:requestQuit}]));
     tray.on('double-click',()=>{if(main&&!main.isDestroyed())main.show();else showSetup();});
     powerMonitor.on('resume',()=>{if(backend)api('api/desktop/health',{}).catch(e=>log(e.message+'\n'));});
+    ipcMain.handle('pick-evidence-file',async(event,kind)=>{
+      if(!backend||!main||event.sender!==main.webContents||event.senderFrame!==main.webContents.mainFrame||
+        !sameOrigin(event.senderFrame.url,new URL(backend.url).origin))throw new Error('Solicitação de janela não autorizada.');
+      const options=new Map([
+        ['competitionDb',{title:'Selecione o manifesto do banco competitivo',extensions:['json'],suffix:/\.db-manifest\.json$/i}],
+        ['competitionLabels',{title:'Selecione a tabela de rótulos',extensions:['tsv'],suffix:/\.tsv$/i}],
+        ['remappingReference',{title:'Selecione a referência FASTA',extensions:['fa','fasta','fna','fas','fsa'],suffix:/\.(fa|fasta|fna|fas|fsa)$/i}],
+        ['remappingIndex',{title:'Selecione um componente do índice Bowtie2',extensions:['bt2','bt2l'],suffix:/\.(?:rev\.[12]|[1-4])\.bt2l?$/i}],
+      ]);
+      const option=options.get(kind);
+      if(!option)throw new Error('Tipo de arquivo opcional inválido.');
+      const picked=await dialog.showOpenDialog(main,{title:option.title,properties:['openFile'],filters:[{name:option.title,extensions:option.extensions}]});
+      if(picked.canceled)return null;
+      const selected=picked.filePaths[0];
+      if(!option.suffix.test(selected))throw new Error('O arquivo selecionado não corresponde ao tipo solicitado.');
+      const wslRoot='\\\\wsl.localhost\\'+runtime.state.distro+'\\';
+      const legacyWslRoot='\\\\wsl$\\'+runtime.state.distro+'\\';
+      const root=[wslRoot,legacyWslRoot].find(prefix=>selected.toLowerCase().startsWith(prefix.toLowerCase()));
+      let file;
+      if(root)file='/'+selected.slice(root.length).replaceAll('\\','/');
+      else {
+        const local=await fs.realpath(selected);
+        await runtime.ensureDrive(local);
+        file=linuxPath(local);
+      }
+      return kind==='competitionDb'||kind==='remappingIndex'?file.replace(option.suffix,''):file;
+    });
     for(const [channel,handler] of Object.entries({
       status:async()=>({...await runtime.status(),log:logBuffer,version:app.getVersion()}),
       prepare:async()=>{

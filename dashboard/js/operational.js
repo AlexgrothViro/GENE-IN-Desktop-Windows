@@ -22,10 +22,18 @@ function databaseReady(wizard) {
 
 export function optionalEvidenceControls(store) {
   const result = h("div", { role: "status", "aria-live": "polite" });
-  const root = panel("Verificações adicionais (opcionais)", [h("p", { text: "Selecione arquivos locais previamente preparados. Cada escolha vale para esta execução e será registrada com o resultado." })]);
-  for (const [key, label, fields] of [
-    ["competitionEnabled", "Usar comparação competitiva (decoy)", [["competitionDb", "Prefixo do banco competitivo"], ["competitionLabels", "Tabela de rótulos (TSV)"]]],
-    ["remappingEnabled", "Remapear reads para conferir suporte", [["remappingReference", "Referência do remapeamento (FASTA)"], ["remappingIndex", "Prefixo do índice de remapeamento"]]],
+  const root = panel("Verificações adicionais (opcionais)", [
+    h("p", { text: "Ative as estratégias separadamente para esta execução. Tenha os arquivos preparados e mantenha todos os componentes de cada índice na mesma pasta." }),
+  ]);
+  for (const [key, label, description, fields] of [
+    ["competitionEnabled", "Usar comparação competitiva (decoy)",
+      "Compara as sequências candidatas com o alvo e com referências alternativas do banco competitivo. Uma correspondência também sustentada pelas referências competidoras pode limitar a atribuição ao alvo.",
+      [["competitionDb", "Prefixo do banco competitivo", "Escolha o manifesto .db-manifest.json que acompanha o banco BLAST completo. O botão preenche o prefixo automaticamente."],
+        ["competitionLabels", "Tabela de rótulos (TSV)", "Escolha o .tsv que identifica as referências desse banco e distingue o alvo das referências competidoras."]]],
+    ["remappingEnabled", "Remapear leituras para conferir suporte",
+      `Alinha as leituras pareadas da amostra selecionada (${store.get().wizard.sample || "nenhuma selecionada"}) à referência indicada para medir o suporte e a cobertura. Para trocar os FASTQ R1/R2, volte à etapa Amostra.`,
+      [["remappingReference", "Referência do remapeamento (FASTA)", "Escolha o FASTA local usado para construir o índice Bowtie2, por exemplo um arquivo .fasta, .fa ou .fna."],
+        ["remappingIndex", "Prefixo do índice de remapeamento", "Escolha um componente .bt2 ou .bt2l do índice completo construído com esse mesmo FASTA. O botão preenche o prefixo automaticamente."]]],
   ]) {
     const wizard = store.get().wizard;
     const inherited = wizard.optionalDefaults?.[key === "competitionEnabled" ? "competition_enabled" : "remapping_enabled"] === true;
@@ -45,12 +53,25 @@ export function optionalEvidenceControls(store) {
       for (const [name, control] of controls) control.value = effective[name] || "";
     };
     selector.addEventListener("change", () => { store.set({ wizard: { [key]: selector.value === "" ? null : selector.value === "true" } }); refresh(); result.replaceChildren(); });
-    root.append(field(label, selector, "Sem alteração, vale a configuração. Para editar os caminhos, escolha Ligado nesta execução."), effectiveLabel);
-    for (const [name, text] of fields) {
+    root.append(h("p", { text: description }), field(label, selector, "Para escolher os arquivos desta análise, selecione Ligado nesta execução."), effectiveLabel);
+    for (const [name, text, hint] of fields) {
       const input = h("input", { id: `wizard-${name}`, type: "text" });
       input.addEventListener("input", () => { store.set({ wizard: { [name]: input.value.trim() } }); result.replaceChildren(); });
       controls.push([name, input]);
-      inputs.append(field(text, input));
+      inputs.append(field(text, input, hint));
+      if (globalThis.geneinFiles?.pickEvidenceFile) {
+        inputs.append(button(`Escolher arquivo — ${text}`, async () => {
+          try {
+            const selected = await globalThis.geneinFiles.pickEvidenceFile(name);
+            if (selected === null) return;
+            store.set({ wizard: { [name]: selected } });
+            refresh();
+            result.replaceChildren();
+          } catch (error) {
+            result.replaceChildren(statusPanel("error", "Arquivo não selecionado", error.message));
+          }
+        }, "secondary"));
+      }
     }
     if (key === "remappingEnabled") {
       const mode = h("select", { id: "wizard-library-mode" }, [["unknown", "Não informado"], ["shotgun", "Shotgun"], ["amplicon", "Amplicon"], ["targeted", "Enriquecimento direcionado"]].map(([value, text]) => h("option", { value, text })));
@@ -61,7 +82,7 @@ export function optionalEvidenceControls(store) {
     root.append(inputs);
     refresh();
   }
-  root.append(h("p", { text: "Informe os prefixos sem a extensão dos componentes. Caminhos Windows e WSL são aceitos. A conferência verifica estrutura e integridade dos arquivos; não aprova a interpretação biológica." }));
+  root.append(h("p", { text: "Você também pode colar caminhos do Windows ou do WSL. Ao digitar um prefixo, omita a extensão do manifesto ou do componente do índice. Use Conferir arquivos opcionais antes de avançar." }));
   const verify = button("Conferir arquivos opcionais", async () => {
     const selected = optionalEvidenceParams(store.get().wizard);
     const effective = effectiveOptionalEvidence(store.get().wizard);
@@ -333,7 +354,22 @@ export async function renderNewAnalysis(store, rerender) {
     selectOptions(select, wizard.samples || [], (item) => item, (item) => item);
     select.value = wizard.sample;
     select.addEventListener("change", () => { store.set({ wizard: { sample: select.value }, context: { sample: select.value || "Não selecionada" } }); });
-    card.append(field("Amostra pareada já importada", select, "Entradas locais já importadas, com arquivos R1 e R2 válidos."));
+    card.append(field("Amostra pareada já importada", select, "Selecione uma amostra existente ou adicione abaixo um par FASTQ R1/R2 ou um ZIP com esse par."));
+    const importer = sampleImportCard(store, {
+      framed: false,
+      onImported: async (sampleId) => {
+        const samples = await getJSON("/api/samples");
+        const selected = store.get().wizard.sample;
+        store.set({ wizard: { samples: samples.samples || [], sample: selected || sampleId }, context: { sample: selected || sampleId } });
+        if (selected && selected !== sampleId) toast(`Importada ${sampleId}. A seleção continua em ${selected}; selecione a nova amostra quando desejar.`);
+        rerender();
+      },
+    });
+    card.append(button("Adicionar amostra", () => {
+      const name = importer.querySelector("#import-upload-sample");
+      name?.scrollIntoView({ block: "center" });
+      name?.focus({ preventScroll: true });
+    }, "secondary"), importer);
     const role = h("select", { id: "wizard-role" }, [
       ["sample", "Amostra"], ["positive", "Controle positivo"], ["negative_extraction", "Controle negativo — extração"],
       ["negative_library", "Controle negativo — biblioteca"], ["negative_sequencing", "Controle negativo — sequenciamento"],
@@ -347,17 +383,6 @@ export async function renderNewAnalysis(store, rerender) {
     expected.required = role.value === "positive";
     role.addEventListener("change", () => { expected.required = role.value === "positive"; });
     card.append(field("Papel da amostra", role), field("Lote (opcional)", batch, "Identifica a execução. A avaliação conjunta de controles usa o manifesto em Ferramentas → Configuração e lotes."), field("Alvo esperado (obrigatório para controle positivo)", expected));
-    if (!(wizard.samples || []).length) card.append(statusPanel("empty", "Nenhuma amostra importada ainda", "Use o upload, um caminho local ou a amostra DEMO abaixo."));
-    card.append(sampleImportCard(store, {
-      framed: false,
-      onImported: async (sampleId) => {
-        const samples = await getJSON("/api/samples");
-        const selected = store.get().wizard.sample;
-        store.set({ wizard: { samples: samples.samples || [], sample: selected || sampleId }, context: { sample: selected || sampleId } });
-        if (selected && selected !== sampleId) toast(`Importada ${sampleId}. A seleção continua em ${selected}; selecione a nova amostra quando desejar.`);
-        rerender();
-      },
-    }));
   }
   if (wizard.step === 3) {
     card.append(panelHead("4. Configuração"));
