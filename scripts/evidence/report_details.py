@@ -131,7 +131,7 @@ def render_details(run_dir: str | Path, data: dict) -> str:
         for candidate in candidates:
             lines.append(f"| `{candidate.get('locus_id', '')}` | {candidate.get('taxon') or 'não informado'} | {candidate.get('taxonomic_status', 'NOT_EVALUATED')} |")
         lines.extend(["", "PANEL_TAXON_PREFERRED indica preferência entre os hits taxonômicos reportados no painel; não confirma espécie. AMBIGUOUS mantém a atribuição em revisão."])
-    lines.extend(["", "## Detalhe por candidato/locus", "", "Identidade e comprimento vêm dos HSPs elegíveis associados ao locus. Cobertura de query = bases cobertas na query / comprimento da query. Bitscore, e-value e identidade ordenam alinhamentos; são escores de ranqueamento, não probabilidade. Esta tabela não emite um marcador de empate do melhor hit: a linha mostrada é a de maior bitscore já escolhida pela ordenação existente. O candidato continua disponível para avaliação; a classe não é uma seleção final.", "", "| Locus | Query(s) | Referência/accession | Classe | Identidade % | Alinhamento máx. (bp) | Query: cobertas/tamanho | Cobertura da query | Especificidade | Suporte | Cobertura reads | Concordância de montagem |", "|---|---|---|---|---:|---:|---|---:|---|---|---|---|"])
+    lines.extend(["", "## Detalhe por candidato/locus", "", "Identidade e comprimento vêm dos HSPs elegíveis associados ao locus. A cobertura de alinhamento divide as bases alinhadas pelo comprimento da query. A cobertura 1×/3× da evidência graduada mede a fração do locus coberta pelas leituras remapeadas nessas profundidades. Bitscore, e-value e identidade ordenam alinhamentos; são escores de ranqueamento, não probabilidade. Esta tabela não emite um marcador de empate do melhor hit: a linha mostrada é a de maior bitscore já escolhida pela ordenação existente. O candidato continua disponível para avaliação; a classe não é uma seleção final.", "", "| Locus | Query(s) | Referência/accession | Classe | Identidade % | Alinhamento máx. (bp) | Query: bases alinhadas/total | Cobertura de alinhamento da query | Especificidade | Suporte | Cobertura reads | Concordância de montagem |", "|---|---|---|---|---:|---:|---|---:|---|---|---|---|"])
     for candidate in candidates:
         locus_id = candidate.get("locus_id", "")
         best = best_by_locus.get(locus_id, {})
@@ -139,10 +139,12 @@ def render_details(run_dir: str | Path, data: dict) -> str:
         locus_task = locus_tasks.get(locus_id, "")
         matched_query = matched_queries.get((best_qid, candidate.get("reference_id"), locus_task), {})
         qlen = int(matched_query.get("qlen") or 0)
-        qcovered = int(matched_query.get("query_covered_bp") or 0)
-        qcov = qcovered / qlen if qlen else 0.0
+        qcovered = matched_query.get("query_covered_bp")
+        measured = qlen > 0 and qcovered not in (None, "")
+        query_bases = f"{qcovered}/{qlen}" if measured else "NA"
+        query_coverage = f"{int(qcovered) / qlen:.2%}" if measured else "NA"
         lines.append(
-            f"| `{locus_id}` | `{';'.join(candidate.get('query_ids', []))}` | `{candidate.get('reference_id', '')}` | {candidate.get('candidate_class', 'NOT_EVALUATED')} | {best.get('identity_pct', 'NA')} | {best.get('alignment_length', 'NA')} | {qcovered}/{qlen or 'NA'} | {qcov:.3f} | {candidate.get('specificity_status', 'NOT_EVALUATED')} | {candidate.get('support', {}).get('status', 'NOT_EVALUATED')} | {candidate.get('coverage', {}).get('status', 'NOT_EVALUATED')} | {candidate.get('assembly_support', {}).get('status', 'NOT_EVALUATED')} |"
+            f"| `{locus_id}` | `{';'.join(candidate.get('query_ids', []))}` | `{candidate.get('reference_id', '')}` | {candidate.get('candidate_class', 'NOT_EVALUATED')} | {best.get('identity_pct', 'NA')} | {best.get('alignment_length', 'NA')} | {query_bases} | {query_coverage} | {candidate.get('specificity_status', 'NOT_EVALUATED')} | {candidate.get('support', {}).get('status', 'NOT_EVALUATED')} | {candidate.get('coverage', {}).get('status', 'NOT_EVALUATED')} | {candidate.get('assembly_support', {}).get('status', 'NOT_EVALUATED')} |"
         )
     if (root / "candidate_queries.json").is_file():
         candidate_table = root / "candidate_sequences.tsv"
