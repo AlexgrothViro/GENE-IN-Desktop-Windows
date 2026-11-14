@@ -122,3 +122,10 @@ Instalador Windows x64 do commit `1814af5eb7988bcca50ee7d58c65aafa0ca8829b`, SHA
 | Encerrar e abrir novamente o aplicativo | Aprovado, com a mesma identidade de runtime. |
 | Instalação limpa via NSIS e reboot do Windows | Pendentes. O aplicativo original estava aberto na tela de resultados, com backend WSL ativo. O perfil isolado foi exercitado por extração do pacote. O logon automático estava desativado. |
 | `make test-operational`, PhiX e controle negativo pela interface | Não executados nesta rodada. |
+
+
+### 14/11/2026 — reinstalação pelo NSIS na GENEIN-TEST
+
+O Gene-In existente foi encerrado pelo menu e liberou o lock do backend. O desinstalador e o instalador NSIS de `1814af5eb7988bcca50ee7d58c65aafa0ca8829b` concluíram em modo silencioso para o usuário atual. A pasta de dados e a distribuição WSL existentes foram preservadas. O hash de `runtime.json` ficou igual durante a desinstalação e a instalação. O `build.json` instalado identifica o commit do recibo e o SHA-256 do `app.asar` confere.
+
+A primeira abertura pelo executável instalado chegou à tela de preparação às 19h23 em Brasília, com HTML, CSS e JavaScript servidos pelo protocolo do aplicativo. A verificação pós-reboot depende do próximo logon na VM.
