@@ -110,3 +110,15 @@ Base `5418bf9`; correções de Desktop e empacotamento selecionadas da candidata
 | Restauração, rollback e schema | Fora da entrega 0.1.7. A exportação TAR e o SHA-256 preexistentes continuam disponíveis. |
 
 No GitHub Actions, os checks de PR selecionam o SHA da ponta do PR. O upload do instalador fica no job opcional acionado manualmente, com retenção de três dias.
+
+
+### 14/11/2026 — abertura e reabertura do pacote do PR #4
+
+Instalador Windows x64 do commit `1814af5eb7988bcca50ee7d58c65aafa0ca8829b`, SHA-256 `8d420a498214efe90a5558cb823ec0e1cbc27bfd8f846ae9a10475c1ed8072c3`. O executável extraído do NSIS abriu duas vezes na GENEIN-TEST, na tela de preparação, em um perfil de dados inicialmente vazio. `app.asar` e `source.tar` coincidiram com os hashes do recibo. Na segunda abertura, a identidade WSL do perfil persistiu. O ambiente de análise do perfil não foi provisionado.
+
+| Cenário | Resultado |
+| --- | --- |
+| Primeira abertura em perfil vazio | Aprovada. |
+| Encerrar e abrir novamente o aplicativo | Aprovado, com a mesma identidade de runtime. |
+| Instalação limpa via NSIS e reboot do Windows | Pendentes. O aplicativo original estava aberto na tela de resultados, com backend WSL ativo. O perfil isolado foi exercitado por extração do pacote. O logon automático estava desativado. |
+| `make test-operational`, PhiX e controle negativo pela interface | Não executados nesta rodada. |
