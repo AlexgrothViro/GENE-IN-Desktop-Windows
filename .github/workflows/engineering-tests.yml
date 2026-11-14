@@ -12,6 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -31,6 +33,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -48,15 +52,19 @@ jobs:
           python -m pytest -q -s -p no:cacheprovider scripts/tests/test_real_index_metadata.py scripts/tests/test_db_manager_paths.py scripts/tests/evidence/test_blast_database_promotion.py scripts/tests/test_competitive_labels.py
       - uses: actions/upload-artifact@v4
         if: always()
+        continue-on-error: true
         with:
           name: index-metadata
           path: ${{ runner.temp }}/index-metadata
           if-no-files-found: warn
+          retention-days: 3
 
   optional-e2e:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -73,8 +81,10 @@ jobs:
         run: make e2e
       - uses: actions/upload-artifact@v4
         if: always()
+        continue-on-error: true
         with:
           name: optional-e2e
           path: ${{ runner.temp }}/optional-e2e
           if-no-files-found: error
+          retention-days: 3
           include-hidden-files: true

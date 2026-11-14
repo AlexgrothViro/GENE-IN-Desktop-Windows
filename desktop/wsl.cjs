@@ -30,6 +30,11 @@ function validateState(value){
   if(value?.schema!==1||!/^GeneIn-Desktop-[a-f0-9]{8}$/.test(value.distro)||!/^[-a-f0-9]{36}$/.test(value.owner))throw new Error('Identidade do ambiente inválida.');
   return value;
 }
+function wslDiagnostic(error){
+  const detail=String(error?.message||error);
+  if(/HCS_E_SERVICE_NOT_AVAILABLE|HCS_E_HYPERV_NOT_INSTALLED|0x80370102|WSL_E_WSL_OPTIONAL_COMPONENT_REQUIRED/i.test(detail))return {phase:'windows-restart-required',message:'O Windows/WSL2 ainda não disponibilizou a virtualização necessária. Se acabou de habilitar os recursos, reinicie o Windows e abra o Gene-In novamente; depois repita Preparar/Reparar. Se persistir, verifique os requisitos do WSL2/virtualização. Nenhuma análise foi liberada. Diagnóstico: '+detail};
+  return {phase:'runtime-error',message:detail};
+}
 async function probeWsl(execute=run){
   try{await execute('wsl.exe',['--version'],{timeout:15000});}
   catch(error){return {wsl:false,phase:'wsl-unavailable',message:'Prepare o Windows e reinicie se necessário. '+error.message};}
@@ -81,26 +86,37 @@ class WslRuntime {
     await fs.copyFile(file,file+'.bak');
   }
   exec(args,options={}) {return run('wsl.exe',['--distribution',this.state.distro,'--user',options.root?'root':'genein','--exec',...args],{onLog:this.log,...options});}
+  probe(){return probeWsl();}
   async owned() {const value=await this.exec(['cat','/etc/genein-desktop-owner'],{root:true,onLog:()=>{}});if(value!==this.state.owner)throw new Error('Esta distribuição não pertence a esta instalação. Nenhuma alteração foi feita.');}
+  async preflight(source=this.state.source,bundle=this.state.bundle){
+    if(!/^\/home\/genein\/apps\/[a-f0-9]{64}$/.test(source||'')||!/^\/home\/genein\/runtimes\/[a-f0-9]{64}$/.test(bundle||''))throw new Error('Caminhos do ambiente inválidos. Prepare/Repare o ambiente.');
+    const input=await fs.readFile(path.join(this.scripts,'preflight.py'),'utf8');
+    const raw=await this.exec([bundle+'/env/bin/python','-',source,bundle],{input,timeout:30000,allowedCodes:[0,2],onLog:()=>{}});
+    const result=JSON.parse(raw);
+    if(result.schema!==1||result.scope!=='desktop-dependencies'||typeof result.ready!=='boolean'||!Array.isArray(result.errors)||typeof result.message!=='string'||result.ready&&result.errors.length)throw new Error('Resposta inválida da verificação de dependências.');
+    return result;
+  }
   async status() {
     if(process.platform!=='win32'||process.arch!=='x64')return {ready:false,message:'Esta versão requer Windows x64 e WSL2.'};
     if(Number(os.release().split('.')[2])<22000)return {ready:false,wsl:false,phase:'unsupported-windows',message:'Esta candidata requer Windows 11 x64 (build 22000 ou posterior).'};
     try {
-      const probe=await probeWsl();if(!probe.wsl||probe.error)return {ready:false,...probe};
+      const probe=await this.probe();if(!probe.wsl||probe.error)return {ready:false,...probe};
       const installed=probe.listingUnknown?await this.exec(['test','-f','/etc/genein-desktop-owner'],{root:true,onLog:()=>{}}).then(()=>true,()=>false):probe.names.includes(this.state.distro);
       if(!installed)return {ready:false,wsl:true,message:'Prepare o ambiente para começar. Os demais ambientes WSL serão preservados.'};
       await this.owned();
       const identity=await hash(this.archive);
       if(!this.state.ready)return {ready:false,wsl:true,message:'O ambiente precisa ser preparado.'};
       await this.exec(['test','-x',this.state.bundle+'/env/bin/python']);
+      const preflight=await this.preflight();
+      if(!preflight.ready)return {ready:false,wsl:true,phase:'dependencies-missing',preflight,message:preflight.message};
       const updateAvailable=this.state.sourceHash!==identity;
-      return {ready:true,wsl:true,distro:this.state.distro,updateAvailable,message:updateAvailable?'Versão anterior disponível. Prepare a atualização quando desejar; seus dados foram preservados.':'Ambiente preparado.'};
-    } catch(e) {return {ready:false,message:e.message,wsl:true,phase:'runtime-error'};}
+      return {ready:true,wsl:true,distro:this.state.distro,updateAvailable,preflight,message:updateAvailable?'Dependências da versão anterior verificadas. Há uma atualização disponível; prepare quando desejar. Entradas e banco serão validados por execução.':preflight.message};
+    } catch(e) {return {ready:false,wsl:true,...wslDiagnostic(e)};}
   }
   async prepare() {
     if(this.busy)throw new Error('Já existe uma preparação em andamento.');this.busy=true;
     try {
-      const probe=await probeWsl();if(!probe.wsl||probe.error)throw new Error(probe.message);
+      const probe=await this.probe();if(!probe.wsl||probe.error)throw new Error(probe.message);
       const names=probe.names;
       if(probe.listingUnknown){try{await this.owned();names.push(this.state.distro);}catch{}}
       if(!names.includes(this.state.distro)) {
@@ -129,6 +145,8 @@ class WslRuntime {
       await this.exec(['setsid','--wait','bash','-s','--',linuxPath(this.archive),identity,build.environment_id,this.state.prepareOperation],{root:true,input:setup});
       await this.exec(['test','-f',this.state.pendingSource+'/.runtime-ready'],{onLog:()=>{}});
       await this.exec(['test','-x','/home/genein/runtimes/'+build.environment_id+'/env/bin/python'],{onLog:()=>{}});
+      const preflight=await this.preflight(this.state.pendingSource,'/home/genein/runtimes/'+build.environment_id);
+      if(!preflight.ready)throw new Error(preflight.message);
       const prior=this.state.source;
       if(prior&&prior!==this.state.pendingSource)this.state.previous={source:prior,bundle:this.state.bundle,sourceHash:this.state.sourceHash,sessionProtocol:this.state.sessionProtocol||1,dataSchema:this.state.dataSchema||1};
       this.state.source=this.state.pendingSource;this.state.sourceHash=identity;
@@ -137,6 +155,10 @@ class WslRuntime {
       this.state.ready=true;this.state.phase='ready';await this.save();
       const status=await this.status();if(!status.ready)throw new Error(status.message);
       this.log('Preparação concluída.\n');return status;
+    } catch(error){
+      const diagnostic=wslDiagnostic(error);
+      if(diagnostic.phase==='windows-restart-required')throw new Error(diagnostic.message,{cause:error});
+      throw error;
     } finally {this.busy=false;}
   }
   async validateBackupDestination(destination,includeBanks=false){
@@ -195,7 +217,8 @@ class WslRuntime {
     await this.exec(['bash','-s','--',drive],{root:true,input:script});
   }
   async launch() {
-    if(!(await this.status()).ready)throw new Error('Prepare o ambiente antes de abrir o Gene-In.');
+    const status=await this.status();
+    if(!status.ready)throw new Error(status.message||'Prepare o ambiente antes de abrir o Gene-In.');
     await this.owned();
     const token=sessionToken();const ready='/home/genein/.desktop-ready-'+randomUUID();
     const modern=(this.state.sessionProtocol||1)>=2;
@@ -226,4 +249,4 @@ class WslRuntime {
     child.kill();throw new Error('O painel não respondeu. Tente abrir novamente.');
   }
 }
-module.exports={WslRuntime,run,hash,download,decode,probeWsl,validateState,authenticateBackend};
+module.exports={WslRuntime,run,hash,download,decode,probeWsl,validateState,authenticateBackend,wslDiagnostic};

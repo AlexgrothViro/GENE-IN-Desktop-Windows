@@ -2,8 +2,13 @@
 const {app,BrowserWindow,ipcMain,dialog,Menu,shell,Tray,powerMonitor,protocol} = require('electron');
 const path=require('node:path');
 const fs=require('node:fs/promises');
+const {createMainLog}=require('./main-log.cjs');
+const mainLog=createMainLog(path.join(process.env.LOCALAPPDATA||app.getPath('userData'),'Gene-In Desktop','logs'));
+mainLog.write('startup',{version:app.getVersion(),packaged:app.isPackaged,execPath:process.execPath,resourcesPath:process.resourcesPath,dirname:__dirname,electron:process.versions.electron,node:process.versions.node,noAsar:Boolean(process.noAsar),responseType:typeof Response});
+process.on('uncaughtExceptionMonitor',error=>mainLog.write('uncaught-exception',{error:error.stack||String(error)}));
+process.on('unhandledRejection',error=>mainLog.write('unhandled-rejection',{error:error?.stack||String(error)}));
 const {WslRuntime,run}=require('./wsl.cjs');
-const {sameOrigin,linuxPath}=require('./policy.cjs');
+const {sameOrigin,linuxPath,selectedFile}=require('./policy.cjs');
 const {userDataDir,runtimeDir,windowsScript}=require('./locations.cjs');
 const sessionApi=require('./session-api.cjs');
 let main,setup,runtime,backend,quitting=false,logBuffer='';
@@ -14,6 +19,7 @@ app.setName('Gene-In Desktop');
 app.setPath('userData',userDataDir());
 const appIcon=()=>app.isPackaged?path.join(process.resourcesPath,'genein.ico'):path.join(__dirname,'../genein.ico');
 function log(text) {
+  mainLog.write('diagnostic',{message:String(text)});
   logBuffer=(logBuffer+text).slice(-120000);
   if(setup&&!setup.isDestroyed())setup.webContents.send('setup-log',text);
 }
@@ -24,6 +30,9 @@ function secureWindow(options={}) {
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   win.webContents.session.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));
   win.webContents.on('will-attach-webview',event=>event.preventDefault());
+  win.webContents.on('did-fail-load',(_event,errorCode,errorDescription,url,isMainFrame)=>mainLog.write('did-fail-load',{errorCode,errorDescription,url,isMainFrame}));
+  win.webContents.on('did-finish-load',()=>mainLog.write('did-finish-load',{url:win.webContents.getURL()}));
+  win.webContents.on('preload-error',(_event,file,error)=>mainLog.write('preload-error',{file,error:error.stack||String(error)}));
   return win;
 }
 function checkSender(event) {
@@ -35,6 +44,7 @@ async function showSetup() {
   setup.webContents.on('will-navigate',event=>event.preventDefault());
   setup.on('closed',()=>{setup=null;});
   await setup.loadURL(setupUrl);
+  mainLog.write('setup-loaded',{url:setupUrl});
 }
 async function api(route,body) {
   if(!backend)throw new Error('Abra o Gene-In primeiro.');
@@ -44,7 +54,7 @@ async function openPanel() {
   if(main&&!main.isDestroyed()){main.show();return;}
   await ensureBackend();
   if(!backend)throw new Error('O ambiente encerrou durante a abertura. Tente abrir novamente.');
-  main=secureWindow({webPreferences:{partition:'genein-desktop'}});
+  main=secureWindow({webPreferences:{partition:'genein-desktop',preload:path.join(__dirname,'dashboard-preload.cjs')}});
   const origin=new URL(backend.url).origin;
   const session=main.webContents.session;
   session.webRequest.onBeforeSendHeaders((details,callback)=>{
@@ -113,10 +123,30 @@ else {
   app.on('window-all-closed',()=>{if(!backend&&!runtime?.busy){quitting=true;app.quit();}});
   app.whenReady().then(async()=>{
     const uiTypes={'/setup.html':'text/html; charset=utf-8','/setup.css':'text/css; charset=utf-8','/setup.js':'text/javascript; charset=utf-8'};
+    // getAppPath points into resources/app.asar in production, and to desktop in development.
+    const uiRoot=path.join(app.getAppPath(),'ui');
+    for(const name of Object.keys(uiTypes)){
+      const file=path.join(uiRoot,name.slice(1));
+      try{
+        const stat=await fs.stat(file);
+        if(!stat.isFile()||!stat.size)throw new Error('Asset vazio ou inválido.');
+        mainLog.write('ui-asset',{file,bytes:stat.size});
+      }catch(error){
+        mainLog.write('ui-asset-failed',{file,error:error.stack||String(error)});
+        throw new Error('Não foi possível ler um arquivo da tela de preparação: '+file,{cause:error});
+      }
+    }
     protocol.handle('genein-ui',async request=>{
       const url=new URL(request.url),type=uiTypes[url.pathname];
       if(request.method!=='GET'||url.hostname!=='setup'||!type)return new Response('Não encontrado',{status:404});
-      return new Response(await fs.readFile(path.join(__dirname,'ui',url.pathname.slice(1))),{headers:{'Content-Type':type,'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"}});
+      const file=path.join(uiRoot,url.pathname.slice(1));
+      try{
+        mainLog.write('protocol-request',{url:request.url,file});
+        const body=await fs.readFile(file);
+        const response=new Response(body,{headers:{'Content-Type':type,'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"}});
+        mainLog.write('protocol-response',{url:request.url,file,bytes:body.length});
+        return response;
+      }catch(error){mainLog.write('protocol-failed',{url:request.url,file,error:error.stack||String(error)});throw error;}
     });
     const archive=app.isPackaged?path.join(process.resourcesPath,'source.tar'):path.join(__dirname,'generated/source.tar');
     runtime=new WslRuntime(runtimeDir(),archive,path.join(__dirname,'linux'),log);
@@ -130,6 +160,25 @@ else {
     tray.setContextMenu(Menu.buildFromTemplate([{label:'Mostrar Gene-In',click:()=>openPanel().catch(e=>dialog.showErrorBox('Gene-In',e.message))},{label:'Ambiente e importação',click:showSetup},{label:'Encerrar',click:requestQuit}]));
     tray.on('double-click',()=>{if(main&&!main.isDestroyed())main.show();else showSetup();});
     powerMonitor.on('resume',()=>{if(backend)api('api/desktop/health',{}).catch(e=>log(e.message+'\n'));});
+    ipcMain.handle('pick-evidence-file',async(event,kind)=>{
+      if(!backend||!main||event.sender!==main.webContents||event.senderFrame!==main.webContents.mainFrame||
+        !sameOrigin(event.senderFrame.url,new URL(backend.url).origin))throw new Error('Solicitação de janela não autorizada.');
+      const options=new Map([
+        ['competitionDb',{title:'Selecione o manifesto do banco competitivo',extensions:['json'],suffix:/\.db-manifest\.json$/i}],
+        ['competitionLabels',{title:'Selecione a tabela de rótulos',extensions:['tsv'],suffix:/\.tsv$/i}],
+        ['remappingReference',{title:'Selecione a referência FASTA',extensions:['fa','fasta','fna','fas','fsa'],suffix:/\.(fa|fasta|fna|fas|fsa)$/i}],
+        ['remappingIndex',{title:'Selecione um componente do índice Bowtie2',extensions:['bt2','bt2l'],suffix:/\.(?:rev\.[12]|[1-4])\.bt2l?$/i}],
+      ]);
+      const option=options.get(kind);
+      if(!option)throw new Error('Tipo de arquivo opcional inválido.');
+      const picked=await dialog.showOpenDialog(main,{title:option.title,properties:['openFile'],filters:[{name:option.title,extensions:option.extensions}]});
+      if(picked.canceled)return null;
+      const local=await selectedFile(picked.filePaths[0]);
+      if(!option.suffix.test(local))throw new Error('O arquivo selecionado não corresponde ao tipo solicitado.');
+      await runtime.ensureDrive(local);
+      const file=linuxPath(local);
+      return kind==='competitionDb'||kind==='remappingIndex'?file.replace(option.suffix,''):file;
+    });
     for(const [channel,handler] of Object.entries({
       status:async()=>({...await runtime.status(),log:logBuffer,version:app.getVersion()}),
       prepare:async()=>{
@@ -203,8 +252,13 @@ else {
     Menu.setApplicationMenu(Menu.buildFromTemplate([
       {label:'Gene-In',submenu:[{label:'Abrir painel',click:()=>openPanel().catch(e=>dialog.showErrorBox('Gene-In',e.message))},{label:'Ambiente e importação de arquivos',click:showSetup},{type:'separator'},{label:'Encerrar',click:requestQuit}]},
       {label:'Editar',submenu:[{role:'undo'},{role:'redo'},{type:'separator'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}]},
+      {label:'Navegação',submenu:[
+        {label:'Voltar',accelerator:'Alt+Left',click:()=>{const history=main?.webContents.navigationHistory;if(history?.canGoBack())history.goBack();}},
+        {label:'Avançar',accelerator:'Alt+Right',click:()=>{const history=main?.webContents.navigationHistory;if(history?.canGoForward())history.goForward();}},
+        {label:'Página inicial',accelerator:'Alt+Home',click:()=>{if(main&&backend)main.loadURL(backend.url+'#/home');}}
+      ]},
       {label:'Visualizar',submenu:[{role:'resetZoom'},{role:'zoomIn'},{role:'zoomOut'},{role:'togglefullscreen'}]}
     ]));
     await showSetup();
-  }).catch(error=>{dialog.showErrorBox('Não foi possível iniciar o Gene-In',error.message);quitting=true;app.quit();});
+  }).catch(error=>{mainLog.write('bootstrap-failed',{error:error.stack||String(error)});dialog.showErrorBox('Não foi possível iniciar o Gene-In',error.message+'\nDiagnóstico: '+mainLog.file);quitting=true;app.quit();});
 }

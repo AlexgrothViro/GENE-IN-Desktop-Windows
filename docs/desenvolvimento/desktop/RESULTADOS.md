@@ -96,3 +96,17 @@ Os testes automatizados de grupos e SIGKILL não comprovam todas as combinaçõe
 Backup exportável existe, com bancos opcionais; restauração, rollback de schemas e remoção segura da distribuição não estão implementados como percursos completos. Catálogo/gestão unificada de bancos, assinatura, SBOM completa e rastreabilidade desktop em todas as saídas continuam necessários para o produto completo.
 
 Não foram executadas análises biológicas nem aprovados todos os percursos de análise/lote/filogenia/bancos/exportação ou a equivalência científica. Fonte científica em `src/`, `scripts/`, `config/` e locks continua preservada em relação à base; adaptadores e testes novos ficam em `desktop/`.
+
+## 14/11/2026 — revisão parcial da 0.1.7 para Windows
+
+Base `5418bf9`; correções de Desktop e empacotamento selecionadas da candidata `c5f3d26` (PR #3). A revisão preserva o código do motor da base e os workflows de engenharia e ShellCheck.
+
+| Cenário | Estado desta rodada |
+| --- | --- |
+| Preparação WSL, testes unitários e política de caminhos | Validação local por Node/Python e checks do PR. |
+| Pacote Windows, identidade da fonte e abertura do executável | O recibo CANDIDATO.json identifica o SHA exato. A verificação do pacote e a abertura do executável usam a construção desse SHA. |
+| Instalação limpa e reinício completos | Pendentes de aceite. A abertura em perfil isolado comprova a tela de preparação do executável. |
+| Tabela B0, PhiX e controle negativo pela interface | Sem resultados nesta revisão. As mudanças na regra competitiva, no resgate e no remapeamento ficaram fora do diff. |
+| Restauração, rollback e schema | Fora da entrega 0.1.7. A exportação TAR e o SHA-256 preexistentes continuam disponíveis. |
+
+No GitHub Actions, os checks de PR selecionam o SHA da ponta do PR. O upload do instalador fica no job opcional acionado manualmente, com retenção de três dias.

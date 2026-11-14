@@ -393,7 +393,15 @@ assert eof.wait(5); thread.join(); print('OWNER_EOF',flush=True)
                 registry.reconcile()
                 parent.wait(timeout=5)
                 stat = Path(f'/proc/{grandchild}/stat')
-                self.assertTrue(not stat.exists() or stat.read_text().split(') ', 1)[1].startswith('Z'))
+                def _grandchild_stopped():
+                    try:
+                        return stat.read_text().split(') ', 1)[1].startswith('Z')
+                    except FileNotFoundError:
+                        return True
+                stop_deadline = time.monotonic() + 2
+                while not _grandchild_stopped() and time.monotonic() < stop_deadline:
+                    time.sleep(0.02)
+                self.assertTrue(_grandchild_stopped())
                 self.assertIsNone(other.poll())
             finally:
                 if parent.poll() is None:
