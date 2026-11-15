@@ -105,7 +105,7 @@ Base `5418bf9`; correções de Desktop e empacotamento selecionadas da candidata
 | --- | --- |
 | Preparação WSL, testes unitários e política de caminhos | Validação local por Node/Python e checks do PR. |
 | Pacote Windows, identidade da fonte e abertura do executável | O recibo CANDIDATO.json identifica o SHA exato. A verificação do pacote e a abertura do executável usam a construção desse SHA. |
-| Instalação limpa e reinício completos | Pendentes de aceite. A abertura em perfil isolado comprova a tela de preparação do executável. |
+| Reinstalação via NSIS e reinício do Windows | Aprovados para abertura da tela de preparação com o perfil existente. Ver registros de 14 e 15/11 abaixo. |
 | Tabela B0, PhiX e controle negativo pela interface | Sem resultados nesta revisão. As mudanças na regra competitiva, no resgate e no remapeamento ficaram fora do diff. |
 | Restauração, rollback e schema | Fora da entrega 0.1.7. A exportação TAR e o SHA-256 preexistentes continuam disponíveis. |
 
@@ -120,7 +120,7 @@ Instalador Windows x64 do commit `1814af5eb7988bcca50ee7d58c65aafa0ca8829b`, SHA
 | --- | --- |
 | Primeira abertura em perfil vazio | Aprovada. |
 | Encerrar e abrir novamente o aplicativo | Aprovado, com a mesma identidade de runtime. |
-| Instalação limpa via NSIS e reboot do Windows | Pendentes. O aplicativo original estava aberto na tela de resultados, com backend WSL ativo. O perfil isolado foi exercitado por extração do pacote. O logon automático estava desativado. |
+| Instalação via NSIS e reboot do Windows | Exercitados na rodada seguinte com o perfil existente. Neste ensaio, o perfil vazio foi exercitado por extração do pacote. |
 | `make test-operational`, PhiX e controle negativo pela interface | Não executados nesta rodada. |
 
 
@@ -128,4 +128,10 @@ Instalador Windows x64 do commit `1814af5eb7988bcca50ee7d58c65aafa0ca8829b`, SHA
 
 O Gene-In existente foi encerrado pelo menu e liberou o lock do backend. O desinstalador e o instalador NSIS de `1814af5eb7988bcca50ee7d58c65aafa0ca8829b` concluíram em modo silencioso para o usuário atual. A pasta de dados e a distribuição WSL existentes foram preservadas. O hash de `runtime.json` ficou igual durante a desinstalação e a instalação. O `build.json` instalado identifica o commit do recibo e o SHA-256 do `app.asar` confere.
 
-A primeira abertura pelo executável instalado chegou à tela de preparação às 19h23 em Brasília, com HTML, CSS e JavaScript servidos pelo protocolo do aplicativo. A verificação pós-reboot depende do próximo logon na VM.
+A primeira abertura pelo executável instalado chegou à tela de preparação às 19h23 em Brasília, com HTML, CSS e JavaScript servidos pelo protocolo do aplicativo.
+
+### 15/11/2026 — abertura após reinício do Windows
+
+A GENEIN-TEST iniciou às 15h37 (Brasília). Após o logon, o executável instalado abriu a janela **Gene-In — Preparação** às 15h38. O log do processo novo registrou o carregamento de HTML, CSS e JavaScript, seguido de `setup-loaded`, sem erros de inicialização observados nessa abertura. O `build.json` e o SHA-256 do `app.asar` instalado conferiram com o recibo do commit `1814af5eb7988bcca50ee7d58c65aafa0ca8829b`.
+
+O aceite cobre a reinstalação pelo NSIS e a abertura após reboot com os dados existentes. O provisionamento WSL do zero e a execução de análises ficaram fora deste ensaio.
