@@ -1,10 +1,10 @@
-# Gene-In Desktop para Windows — candidata 0.1.5
+# Gene-In Desktop para Windows — candidata 0.1.8
 
 Aplicativo com janela própria e WSL2 administrado, construído sobre Gene-In 2.0.2. Código científico preservado na base d3aab5742683a80a74c31f4f3d7786b400ec945b.
 
 Consulte o [guia desktop](docs/desktop/LEIA-ME.md), o [andamento](docs/desenvolvimento/desktop/ANDAMENTO.md) e as [verificações e pendências](docs/desenvolvimento/desktop/RESULTADOS.md). A receita do instalador fica em desktop/; a ação **Desktop Windows** gera um candidato NSIS x64. A versão é de engenharia, com aceites de Windows limpo e percursos completos ainda pendentes.
 
-A documentação abaixo descreve o motor Gene-In herdado do repositório de origem.
+A documentação abaixo descreve o motor Gene-In herdado do repositório de origem. Os arquivos `.bat` da raiz e o `LEIA_PRIMEIRO.md` pertencem à instalação manual herdada, que exige uma distribuição Ubuntu com conta criada pelo usuário; o instalador desktop não os utiliza e cria seu próprio ambiente, sem conta.
 
 # Gene-In — recuperação e triagem de sequências
 

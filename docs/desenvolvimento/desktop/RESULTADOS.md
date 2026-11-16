@@ -1,6 +1,31 @@
-# Verificações da candidata desktop 0.1.5 — 05/11/2026
+# Verificações das candidatas desktop
 
-## Rodada atual: correções restantes do parecer da 0.1.4
+A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
+
+## 16/11/2026 — candidata 0.1.8: correções da análise de lançamento
+
+Base: 0.1.7 (`175c967`). Esta rodada foi feita em Linux, sem Electron e sem WSL. Cada mudança está classificada pelo que realmente a exercitou; nenhuma delas foi usada em um Windows com WSL.
+
+| Mudança | Testado nesta rodada (Linux) | Coberto pelo CI Windows (janela empacotada, sem WSL) | Não exercitado: precisa de Windows com WSL |
+|---|---|---|---|
+| Encerrar sem confirmação do ambiente | Fechamento do canal privado, inclusive ausente ou quebrado. | Carregamento do processo principal. | Diálogo real e cancelamento dos trabalhos pelo ambiente após 30 s. |
+| Espaço antes de preparar | Recusa abaixo do piso antes de baixar/importar; aviso; medição indisponível não bloqueia. | Mesmos testes em Windows. | Preparação real em disco quase cheio. Os limites de 4 GB e 12 GB são estimativas. |
+| Local dos dados | Padrão inalterado; pasta escolhida recebe o disco virtual; troca recusada depois que o ambiente existe. | Validação com pasta real do Windows. | `wsl --import` em outro disco e uso posterior do ambiente. |
+| Não suspender durante trabalhos | Regra de reter e liberar, inclusive em todas as saídas. | Carregamento do processo principal. | Efeito sobre a suspensão do Windows. |
+| Diário de trabalhos | Falha de escrita registrada uma vez por período, retomada, diário anterior ilegível ou malformado. | — | Disco cheio real dentro do ambiente. |
+| Liberar espaço | Script real em árvore temporária: remove só `env.interrupted.<n>`, ignora links, recusa com lock ocupado; confirmação antes de remover. | Mesmos testes do lado Node. | Execução dentro da distribuição. |
+| Preparação visível e retomada da importação | Sintaxe do script da janela. | Janela empacotada: botões, status, diagnóstico e ausência de erros no renderer. | Preparação longa e janela reaberta durante importação real. |
+| Backup em disco sem hard link | — | Testes de falha do backup, que continuam exigindo erro em EIO. | Destino FAT32/exFAT real; os códigos EISDIR e ENOSYS acrescentados não foram observados. |
+| Pacote sem `docs/desenvolvimento` | Exclusão conferida no arquivo gerado pelo Git; teste de links aprovado. | Construção e conferência do pacote. | — |
+| Contrato com o painel | Teste novo: só GET/POST no painel, funções substituídas alcançadas pelo módulo, assinaturas usadas. | — | — |
+
+Resultados locais: 48 testes Node (38 aprovados e 10 pulados, que só rodam em Windows), 54 testes Python com `-W error::ResourceWarning`, ShellCheck sem avisos em todos os scripts rastreados, três testes de links e `make test` aprovados. Na base 0.1.7, dois testes Node falhavam fora do Windows por dependerem de caminhos Windows; passaram a ser pulados fora dele, como os demais do mesmo arquivo, sem alteração do que verificam em Windows. O resultado do CI Windows fica nos checks do commit no GitHub.
+
+Os cinco arquivos da receita guardados por hash não mudaram; `version` permanece 2 e o prefixo de dependências é reutilizado. Nenhum algoritmo, perfil ou limiar foi alterado. Não há ainda registro de uma preparação real com a receita 2.
+
+Continuam sem aceite: habilitação do WSL em Windows limpo pelo aplicativo, análise real pela interface (PhiX e controle negativo), restauração e rollback, remoção da distribuição, assinatura do instalador, proxy institucional, suspensão física e limite de memória do WSL2.
+
+## Rodada da 0.1.5: correções restantes do parecer da 0.1.4
 
 23 testes Node e 32 Python aprovados, com ShellCheck. Os novos testes Windows usam arquivos reais e transporte WSL simulado para verificar falha de publicação, divergência de checksum, cleanup do parcial, preservação de parcial antigo, destino alheio e parcial substituído. Também há testes de reconhecimento por estágio, recibo de movimentação com falha de fsync, .new-* com conteúdo, guarda de receita e prazo de encerramento.
 
