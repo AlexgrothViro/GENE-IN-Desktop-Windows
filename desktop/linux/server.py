@@ -326,31 +326,57 @@ def stop_jobs():
             time.sleep(.1)
 
 
-def journal(stop, directory):
-    directory.mkdir(parents=True, exist_ok=True)
+def journal_previous(directory, target):
+    """Retain interrupted records for inspection, without assuming PID ownership."""
+    if not target.exists():
+        return
+    try:
+        previous = json.loads(target.read_text())
+        if not isinstance(previous, dict) or not all(isinstance(job, dict) for job in previous.values()):
+            raise ValueError('Diário de trabalhos inválido')
+    except (OSError, ValueError):
+        target.rename(directory / f'jobs-corrupt-{time.time_ns()}.json')
+        return
+    for job in previous.values():
+        if job.get('status') in ACTIVE_JOB_STATES:
+            job['status'] = 'interrupted'
+    if any(job.get('status') == 'interrupted' for job in previous.values()):
+        recovery = directory / f'interrupted-{time.time_ns()}.json'
+        recovery.write_text(json.dumps(previous, indent=2), encoding='utf8')
+
+
+def journal_once(target):
+    with jobs_lock:
+        snapshot = {key: {field: value.get(field) for field in ('status', 'action', 'sample', 'started_at', 'finished_at', 'returncode')} for key, value in jobs.items()}
+    temp = target.with_suffix('.tmp')
+    temp.write_text(json.dumps(snapshot, indent=2), encoding='utf8')
+    temp.replace(target)
+    if REGISTRY:
+        REGISTRY.completed(snapshot)
+
+
+def journal(stop, directory, interval=1, report=None):
+    """A write failure (full disk, permissions) must not end the journal for the session."""
+    report = report or (lambda text: print(text, file=sys.stderr, flush=True))
     target = directory / 'jobs.json'
-    # Retain interrupted records for inspection, without assuming PID ownership.
-    if target.exists():
-        try:
-            previous = json.loads(target.read_text())
-        except (OSError, ValueError):
-            target.rename(directory / f'jobs-corrupt-{time.time_ns()}.json')
-            previous = {}
-        for job in previous.values():
-            if job.get('status') in ACTIVE_JOB_STATES:
-                job['status'] = 'interrupted'
-        if any(job.get('status') == 'interrupted' for job in previous.values()):
-            recovery = directory / f'interrupted-{time.time_ns()}.json'
-            recovery.write_text(json.dumps(previous, indent=2), encoding='utf8')
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+        journal_previous(directory, target)
+    except OSError as error:
+        report('Diário de trabalhos: registro anterior não pôde ser preservado: '+str(error))
+    failing = False
     while not stop.is_set():
-        with jobs_lock:
-            snapshot = {key: {field: value.get(field) for field in ('status', 'action', 'sample', 'started_at', 'finished_at', 'returncode')} for key, value in jobs.items()}
-        temp = target.with_suffix('.tmp')
-        temp.write_text(json.dumps(snapshot, indent=2), encoding='utf8')
-        temp.replace(target)
-        if REGISTRY:
-            REGISTRY.completed(snapshot)
-        stop.wait(1)
+        try:
+            journal_once(target)
+            if failing:
+                report('Diário de trabalhos: gravação restabelecida.')
+            failing = False
+        except (OSError, ValueError) as error:
+            # Reported once per failure period, never once per second.
+            if not failing:
+                report('Diário de trabalhos: gravação falhou e será repetida; o estado dos trabalhos pode ficar desatualizado: '+str(error))
+            failing = True
+        stop.wait(interval)
 
 
 def main():

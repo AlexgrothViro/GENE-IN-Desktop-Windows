@@ -1,5 +1,5 @@
 'use strict';
-const {app,BrowserWindow,ipcMain,dialog,Menu,shell,Tray,powerMonitor,protocol} = require('electron');
+const {app,BrowserWindow,ipcMain,dialog,Menu,shell,Tray,powerMonitor,powerSaveBlocker,protocol} = require('electron');
 const path=require('node:path');
 const fs=require('node:fs/promises');
 const {createMainLog}=require('./main-log.cjs');
@@ -11,8 +11,12 @@ const {WslRuntime,run}=require('./wsl.cjs');
 const {sameOrigin,linuxPath,selectedFile}=require('./policy.cjs');
 const {userDataDir,runtimeDir,windowsScript}=require('./locations.cjs');
 const sessionApi=require('./session-api.cjs');
+const {createSleepGuard}=require('./sleep-guard.cjs');
 let main,setup,runtime,backend,quitting=false,logBuffer='';
-let heartbeat,tray,opening;
+let heartbeat,tray,opening,activeImport=null;
+// Windows must not suspend during analyses, preparation or backup.
+const sleepGuard=createSleepGuard(powerSaveBlocker,held=>mainLog.write('sleep-guard',{held}));
+async function whileAwake(task){sleepGuard.update(true);try{return await task();}finally{sleepGuard.release();}}
 const setupUrl='genein-ui://setup/setup.html';
 protocol.registerSchemesAsPrivileged([{scheme:'genein-ui',privileges:{standard:true,secure:true}}]);
 app.setName('Gene-In Desktop');
@@ -76,7 +80,7 @@ async function ensureBackend(){
   const started=await runtime.launch();backend=started;
   started.child.once('close',()=>{
     if(backend!==started)return;
-    clearInterval(heartbeat);
+    clearInterval(heartbeat);sleepGuard.release();activeImport=null;
     backend=null;
     if(!quitting){log('O ambiente de processamento encerrou. Os arquivos foram preservados.\n');if(main&&!main.isDestroyed())main.destroy();main=null;showSetup();}
   });
@@ -89,7 +93,7 @@ async function ensureBackend(){
     }
     if(backend!==started||started.child.exitCode!==null)throw new Error('O ambiente encerrou durante a abertura.');
     clearInterval(heartbeat);
-    heartbeat=setInterval(()=>api('api/desktop/health').catch(error=>log(error.message+'\n')),10000);
+    heartbeat=setInterval(()=>api('api/desktop/health').then(state=>sleepGuard.update(state.active?.length>0)).catch(error=>log(error.message+'\n')),10000);
   }catch(error){
     await sessionApi.closeFailedSession(started,log);if(backend===started)backend=null;
     throw error;
@@ -109,8 +113,15 @@ async function requestQuit() {
       }
       await api('api/desktop/shutdown',{});
     }
+    sleepGuard.release();quitting=true;app.quit();
+  } catch(error) {
+    // The default keeps the application open; leaving without confirmation is an explicit choice.
+    const {response}=await dialog.showMessageBox({type:'error',message:'Não foi possível confirmar o encerramento.',detail:error.message+'\n\nVocê pode voltar e tentar de novo. “Encerrar mesmo assim” fecha o aplicativo sem a confirmação do ambiente: trabalhos em andamento serão cancelados pelo próprio ambiente cerca de 30 segundos depois, e os arquivos já gravados são preservados. Nenhum processo é encerrado à força pelo aplicativo.',buttons:['Voltar','Encerrar mesmo assim'],defaultId:0,cancelId:0});
+    if(response!==1)return;
+    log('Encerramento sem confirmação do ambiente, a pedido do usuário.\n');
+    sessionApi.abandon(backend,log);clearInterval(heartbeat);sleepGuard.release();
     quitting=true;app.quit();
-  } catch(error) {await dialog.showMessageBox({type:'error',message:'Não foi possível confirmar o encerramento.',detail:error.message+'\nOs processos não serão encerrados à força.'});}
+  }
 }
 async function stopBackend(){
   if(!backend)return;
@@ -180,10 +191,14 @@ else {
       return kind==='competitionDb'||kind==='remappingIndex'?file.replace(option.suffix,''):file;
     });
     for(const [channel,handler] of Object.entries({
-      status:async()=>({...await runtime.status(),log:logBuffer,version:app.getVersion()}),
+      status:async()=>{
+        const state=await runtime.status();
+        return {...state,log:logBuffer,version:app.getVersion(),dataLocation:runtime.dataLocation(),
+          canChooseLocation:!runtime.busy&&!runtime.state.ready&&(state.installed===false||state.wsl===false&&!runtime.state.installLocation),importJob:backend?activeImport:null};
+      },
       prepare:async()=>{
         if(backend)throw new Error('Feche o painel antes de reparar o ambiente.');
-        const status=await runtime.prepare();
+        const status=await whileAwake(()=>runtime.prepare());
         await run('reg.exe',['delete','HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce','/v','GeneInDesktopResume','/f'],{allowedCodes:[0,1]}).catch(error=>log('Retomada Windows: '+error.message+'\n'));
         return status;
       },
@@ -196,7 +211,7 @@ else {
         if(choice.response===2)return {cancelled:true};
         const includeBanks=choice.response===1;
         await runtime.validateBackupDestination(pick.filePath,includeBanks);
-        await stopBackend();return runtime.backup(pick.filePath,includeBanks);
+        await stopBackend();return whileAwake(()=>runtime.backup(pick.filePath,includeBanks));
       },
       open:async()=>{await openPanel();return {ok:true};},
       'install-wsl':async()=>{
@@ -222,7 +237,10 @@ else {
         const total=(await Promise.all(files.map(file=>fs.stat(file)))).reduce((sum,item)=>sum+item.size,0);
         const volume=await fs.statfs(runtime.state.installLocation||runtime.dir);const hostFree=volume.bavail*volume.bsize;
         if(hostFree<total*2.1+2*1024**3)throw new Error('Espaço insuficiente no disco Windows que armazena o ambiente.');
-        return api('api/desktop/import',{sample,r1:linuxPath(files[0]),r2:r2?linuxPath(files[1]):null,single:Boolean(single),host_free_bytes:hostFree});
+        const started=await api('api/desktop/import',{sample,r1:linuxPath(files[0]),r2:r2?linuxPath(files[1]):null,single:Boolean(single),host_free_bytes:hostFree});
+        // Remembered here so a reopened window can resume following and cancelling it.
+        if(started.job_id){activeImport=started.job_id;sleepGuard.update(true);}
+        return started;
       },
       graph:async()=>{
         if(!backend)await openPanel();
@@ -236,7 +254,25 @@ else {
       },
       job:async(_event,id)=>{
         if(!/^[a-f0-9]{32}$/.test(id))throw new Error('Trabalho inválido.');
-        return api('api/job/'+id);
+        const job=await api('api/job/'+id);
+        if(id===activeImport&&!['queued','starting','running','cancelling'].includes(job.status))activeImport=null;
+        return job;
+      },
+      'choose-location':async()=>{
+        const current=runtime.dataLocation();
+        const choice=await dialog.showMessageBox(setup,{type:'question',message:'Onde guardar o ambiente e os dados?',detail:'Local atual: '+current+'\n\nO disco virtual do ambiente guarda ferramentas, amostras, bancos e resultados, e pode ocupar dezenas de GB. Escolha uma pasta em um disco local com espaço. Depois que o ambiente for criado, o local não pode ser alterado por aqui.',buttons:['Cancelar','Escolher pasta…','Usar o local padrão'],defaultId:0,cancelId:0});
+        if(choice.response===0)return {cancelled:true};
+        if(choice.response===2)return {message:'Local do ambiente e dados: '+await runtime.chooseDataRoot(null)};
+        const picked=await dialog.showOpenDialog(setup,{title:'Pasta para o ambiente e os dados do Gene-In',properties:['openDirectory','createDirectory']});
+        if(picked.canceled)return {cancelled:true};
+        return {message:'Local do ambiente e dados: '+await runtime.chooseDataRoot(picked.filePaths[0])};
+      },
+      cleanup:async()=>{
+        if(backend)throw new Error('Encerre o painel antes de liberar espaço.');
+        return runtime.cleanup(async({bytes,count})=>{
+          const choice=await dialog.showMessageBox(setup,{type:'question',message:'Remover instalações interrompidas?',detail:`Foram encontradas ${count} instalação(ões) de dependências que não chegaram ao fim, com cerca de ${(bytes/1024**3).toFixed(1).replace('.',',')} GB. Elas não contêm amostras, bancos nem resultados e não são usadas pelo ambiente atual. A remoção não pode ser desfeita.`,buttons:['Cancelar','Remover'],defaultId:0,cancelId:0});
+          return choice.response===1;
+        });
       },
       cancel:async(_event,id)=>{if(!/^[a-f0-9]{32}$/.test(id))throw new Error('Trabalho inválido.');return api('api/job/'+id+'/cancel',{});},
       'open-data':async()=>{
