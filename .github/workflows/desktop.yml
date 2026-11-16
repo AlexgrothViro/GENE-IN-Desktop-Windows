@@ -1,9 +1,34 @@
 name: Desktop Windows
 on:
   push:
-    paths: ['desktop/**', '.github/workflows/desktop.yml']
+    # The installer packages the engine too, not only desktop/.
+    paths:
+      - 'desktop/**'
+      - 'bundle/**'
+      - 'scripts/**'
+      - 'src/**'
+      - 'dashboard/**'
+      - 'config/**'
+      - 'docs/**'
+      - 'environment*'
+      - 'requirements.lock.txt'
+      - 'pyproject.toml'
+      - 'Makefile'
+      - '.github/workflows/desktop.yml'
   pull_request:
-    paths: ['desktop/**', '.github/workflows/desktop.yml']
+    paths:
+      - 'desktop/**'
+      - 'bundle/**'
+      - 'scripts/**'
+      - 'src/**'
+      - 'dashboard/**'
+      - 'config/**'
+      - 'docs/**'
+      - 'environment*'
+      - 'requirements.lock.txt'
+      - 'pyproject.toml'
+      - 'Makefile'
+      - '.github/workflows/desktop.yml'
   workflow_dispatch:
 jobs:
   security:
@@ -17,7 +42,8 @@ jobs:
           python-version: '3.11'
       - run: pip install jsonschema
       - run: python -m unittest discover -s desktop/tests -p 'test_*.py' -v
-      - run: bash -n desktop/linux/prepare.sh desktop/linux/launch.sh desktop/linux/mount-data.sh
+      - name: Syntax of every desktop shell script
+        run: for script in desktop/linux/*.sh; do bash -n "$script"; done
   windows:
     runs-on: windows-latest
     steps:

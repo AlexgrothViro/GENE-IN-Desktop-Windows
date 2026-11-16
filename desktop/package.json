@@ -1,6 +1,6 @@
 {
   "name": "gene-in-desktop",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "productName": "Gene-In Desktop",
   "description": "Gene-In Desktop para Windows com WSL2",
   "author": "Alexsander Groth",
@@ -13,7 +13,7 @@
     "dist": "npm run prepare:source && electron-builder --win nsis --x64 && node scripts/verify-package.cjs && node scripts/receipt.cjs",
     "pack": "npm run prepare:source && electron-builder --win --dir --x64"
   },
-  "devDependencies": { "electron": "45.2.3", "electron-builder": "26.18.0" },
+  "devDependencies": { "@electron/asar": "3.4.1", "@electron/fuses": "1.8.0", "electron": "45.2.3", "electron-builder": "26.18.0" },
   "build": {
     "appId": "org.genein.desktop",
     "productName": "Gene-In Desktop",
