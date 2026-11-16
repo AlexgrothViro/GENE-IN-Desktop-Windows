@@ -4,7 +4,7 @@ Escopo: aplicativo Windows/WSL2 do próprio Gene-In. Base científica em desktop
 
 As instruções atuais do autor prevalecem. A implementação e a criação de repositório separado foram autorizadas em 05/11/2026. Não modificar algoritmos, perfis ou limiares para facilitar empacotamento. Preservar o repositório upstream.
 
-Use modelos simples em tarefas delimitadas. Modelos Astra, Argon e Fable são proibidos em qualquer papel. Não ativar serviços pagos ou créditos adicionais.
+Use modelos simples em tarefas delimitadas. Modelos Astra e Argon são proibidos em qualquer papel. Fable também, salvo quando o autor o selecionar explicitamente na sessão; em 16/11/2026 o autor autorizou seu uso na revisão e nas correções da candidata 0.1.8. Não ativar serviços pagos ou créditos adicionais.
 
 Antes de alterar, ler componentes envolvidos e definir verificação proporcional. Não declarar funcionamento integral sem evidência. Registrar verificações e limitações em docs/desenvolvimento/desktop/RESULTADOS.md.
 
