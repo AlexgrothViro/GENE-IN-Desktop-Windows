@@ -36,7 +36,7 @@ Antes de baixar ou importar qualquer coisa, a preparação mede o espaço livre 
 
 Enquanto houver trabalho ativo, preparação ou backup, o aplicativo pede ao Windows para não suspender o computador. Fechar a tampa, hibernação forçada e falta de energia não são evitados.
 
-Se o ambiente não confirmar o encerramento, o aviso oferece **Voltar** ou **Encerrar mesmo assim**. A segunda opção fecha o aplicativo sem a confirmação: o próprio ambiente cancela os trabalhos em andamento cerca de 30 segundos depois de perder o contato, e os arquivos já gravados são preservados. O aplicativo continua sem encerrar processos à força.
+Se o ambiente não confirmar o encerramento, o aviso oferece **Voltar** ou **Encerrar mesmo assim**. A segunda opção fecha o aplicativo sem a confirmação: o próprio ambiente deve cancelar os trabalhos em andamento cerca de 30 segundos depois de perder o contato, e os arquivos já gravados são preservados. O aplicativo continua sem encerrar processos à força; confira o diagnóstico na abertura seguinte.
 
 Uma janela de preparação reaberta durante uma importação volta a acompanhar e a permitir o cancelamento dessa importação.
 
@@ -46,7 +46,7 @@ Instalar uma nova versão do aplicativo preserva seus dados de usuário e a dist
 
 Para repetir a preparação, clique em Encerrar painel e em Preparar / reparar Gene-In. A janela oferece cancelamento da preparação e exportação do diagnóstico. Exportar backup permite escolher projetos/resultados/configuração/logs ou incluir bancos também. Referências próprias sem outra cópia devem ser incluídas. O destino é validado antes de encerrar o painel. Arquivos referenciados por links são copiados para o TAR; links quebrados ou inacessíveis impedem a exportação. A desinstalação Windows remove o aplicativo, preservando ambiente/dados; não executa unregister da distribuição.
 
-**Liberar espaço** remove somente instalações de dependências que não chegaram ao fim (runtimes/<id>/env.interrupted.*), depois de mostrar o tamanho e pedir confirmação, com o painel encerrado. Versões anteriores de código e dependências, amostras, bancos e resultados não são removidos. O arquivo de disco virtual no Windows não diminui automaticamente depois da remoção.
+**Liberar espaço** remove somente instalações de dependências que não chegaram ao fim (runtimes/<id>/env.interrupted.*), depois de mostrar o tamanho e pedir confirmação, com o painel encerrado. O tamanho mostrado é um teto: parte dele pode continuar ocupada pelo cache de pacotes, que é mantido. Versões anteriores de código e dependências, amostras, bancos e resultados não são removidos. O arquivo de disco virtual no Windows não diminui automaticamente depois da remoção.
 
 ## Desenvolvimento e pacote
 

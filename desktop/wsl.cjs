@@ -137,7 +137,7 @@ class WslRuntime {
       if(!await confirm({bytes,count}))return {cancelled:true};
       const removed=Number(await this.exec(['bash','-s','--','remove','/home/genein'],{input:script}));
       if(!Number.isSafeInteger(removed))throw new Error('Resposta inválida da remoção de instalações interrompidas.');
-      return {removed,bytes,message:`${removed} instalação(ões) interrompida(s) removida(s), cerca de ${(bytes/GIB).toFixed(1).replace('.',',')} GB dentro do ambiente. O arquivo de disco no Windows não diminui automaticamente.`};
+      return {removed,bytes,message:`${removed} instalação(ões) interrompida(s) removida(s): até cerca de ${(bytes/GIB).toFixed(1).replace('.',',')} GB dentro do ambiente; parte pode continuar ocupada pelo cache de pacotes, que é mantido. O arquivo de disco no Windows não diminui automaticamente.`};
     }finally{this.busy=false;}
   }
   async owned() {const value=await this.exec(['cat','/etc/genein-desktop-owner'],{root:true,onLog:()=>{}});if(value!==this.state.owner)throw new Error('Esta distribuição não pertence a esta instalação. Nenhuma alteração foi feita.');}

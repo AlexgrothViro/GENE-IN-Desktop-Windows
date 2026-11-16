@@ -116,7 +116,7 @@ async function requestQuit() {
     sleepGuard.release();quitting=true;app.quit();
   } catch(error) {
     // The default keeps the application open; leaving without confirmation is an explicit choice.
-    const {response}=await dialog.showMessageBox({type:'error',message:'Não foi possível confirmar o encerramento.',detail:error.message+'\n\nVocê pode voltar e tentar de novo. “Encerrar mesmo assim” fecha o aplicativo sem a confirmação do ambiente: trabalhos em andamento serão cancelados pelo próprio ambiente cerca de 30 segundos depois, e os arquivos já gravados são preservados. Nenhum processo é encerrado à força pelo aplicativo.',buttons:['Voltar','Encerrar mesmo assim'],defaultId:0,cancelId:0});
+    const {response}=await dialog.showMessageBox({type:'error',message:'Não foi possível confirmar o encerramento.',detail:error.message+'\n\nVocê pode voltar e tentar de novo. “Encerrar mesmo assim” fecha o aplicativo sem a confirmação do ambiente: trabalhos em andamento devem ser cancelados pelo próprio ambiente cerca de 30 segundos depois de perder o contato, e os arquivos já gravados são preservados. Nenhum processo é encerrado à força pelo aplicativo; confira o diagnóstico na próxima abertura.',buttons:['Voltar','Encerrar mesmo assim'],defaultId:0,cancelId:0});
     if(response!==1)return;
     log('Encerramento sem confirmação do ambiente, a pedido do usuário.\n');
     sessionApi.abandon(backend,log);clearInterval(heartbeat);sleepGuard.release();
@@ -270,7 +270,7 @@ else {
       cleanup:async()=>{
         if(backend)throw new Error('Encerre o painel antes de liberar espaço.');
         return runtime.cleanup(async({bytes,count})=>{
-          const choice=await dialog.showMessageBox(setup,{type:'question',message:'Remover instalações interrompidas?',detail:`Foram encontradas ${count} instalação(ões) de dependências que não chegaram ao fim, com cerca de ${(bytes/1024**3).toFixed(1).replace('.',',')} GB. Elas não contêm amostras, bancos nem resultados e não são usadas pelo ambiente atual. A remoção não pode ser desfeita.`,buttons:['Cancelar','Remover'],defaultId:0,cancelId:0});
+          const choice=await dialog.showMessageBox(setup,{type:'question',message:'Remover instalações interrompidas?',detail:`Foram encontradas ${count} instalação(ões) de dependências que não chegaram ao fim, com até cerca de ${(bytes/1024**3).toFixed(1).replace('.',',')} GB; parte desse espaço pode continuar ocupada pelo cache de pacotes, que é mantido. Elas não contêm amostras, bancos nem resultados e não são usadas pelo ambiente atual. A remoção não pode ser desfeita.`,buttons:['Cancelar','Remover'],defaultId:0,cancelId:0});
           return choice.response===1;
         });
       },
