@@ -68,12 +68,13 @@ def build_receipt(
     src = str(root / "src")
     if src not in sys.path:
         sys.path.insert(0, src)
-    from genein.identity import software_version, source_commit
+    from genein.identity import build_identity, software_version, source_commit
 
     return {
         "schema_version": SCHEMA_VERSION,
         "software_version": software_version(root),
         "source_commit": source_commit(root),
+        "build_identity": build_identity(root),
         "sample": sample,
         "status": status,
         "exit_code": exit_code,

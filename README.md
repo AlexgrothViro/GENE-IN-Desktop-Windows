@@ -4,13 +4,13 @@ Aplicativo com janela própria e WSL2 administrado, construído sobre Gene-In 2.
 
 Consulte o [guia desktop](docs/desktop/LEIA-ME.md), o [andamento](docs/desenvolvimento/desktop/ANDAMENTO.md) e as [verificações e pendências](docs/desenvolvimento/desktop/RESULTADOS.md). A receita do instalador fica em desktop/; a ação **Desktop Windows** gera um candidato NSIS x64. A versão é de engenharia, com aceites de Windows limpo e percursos completos ainda pendentes.
 
-A documentação abaixo descreve o motor Gene-In herdado do repositório de origem. Os arquivos `.bat` da raiz e o `LEIA_PRIMEIRO.md` pertencem à instalação manual herdada, que exige uma distribuição Ubuntu com conta criada pelo usuário; o instalador desktop não os utiliza e cria seu próprio ambiente, sem conta.
+A documentação abaixo descreve o motor Gene-In herdado do repositório de origem. Os arquivos `.bat` da raiz e o `LEIA_PRIMEIRO.md` pertencem à instalação manual herdada, que exige uma distribuição Ubuntu com conta criada pelo usuário. O instalador desktop cria seu próprio ambiente.
 
-# Gene-In — recuperação e triagem de sequências
+# Gene-In — análise metagenômica viral
 
 [English](README.en.md) · [Instalação](docs/installation-reproducibility.md) · [Uso e bancos](docs/uso-e-bancos.md) · [Documentação](docs/README.md) · [Citação](docs/citacao.md)
 
-O Gene-In recupera e organiza sequências candidatas de dados de sequenciamento fragmentados para revisão humana. O programa é geral: o hospedeiro e o banco de referência são escolhas de quem analisa. Suíno e picornavírus são apenas o caso-modelo usado na validação, não um limite do programa. Integra controle de qualidade, filtro opcional do hospedeiro, montadores, busca por similaridade, proveniência e exportação. Preserva candidatos de **20–100 pb e maiores**. O resultado depende das entradas, dos adaptadores e das referências; um alinhamento não atribui origem, espécie ou diagnóstico.
+O Gene-In apoia a detecção e identificação viral por metagenômica, organizando sequências candidatas para revisão humana. O percurso principal combina controle de qualidade, montagem, comparação com referências e relatório de evidência graduada; a recuperação de fragmentos de **20–100 pb** é complementar. O programa é geral: o hospedeiro e o banco de referência são escolhas de quem analisa. Suíno e picornavírus são apenas o caso-modelo usado na validação, não um limite do programa. O resultado depende das entradas, dos adaptadores e das referências; similaridade, sozinha, não confirma origem, espécie ou diagnóstico clínico.
 
 **2.0.2 — integração de memória sobre a distribuição 2.0.1, na main desde o PR #2 (`572a827`); o instalador (PR #3) também já está na main.** O contrato Evidence continua `2.0.0-alpha.2`, com recuperação `fragment_recovery_20_100_v1` e revisão `scientific_review_20261005_v1`. A [nota da integração](docs/integracao-memoria-22out.md) explica o processamento em disco, as saídas preservadas e o alcance das verificações. Parâmetros, perfis e locks científicos permanecem os mesmos.
 
@@ -100,3 +100,12 @@ Verificações funcionais sintéticas demonstram caminhos do programa; não esti
 A [Gene-In Limited Public Use License v1.0](LICENSE) permite avaliação acadêmica, ensino e pesquisa não comercial. Redistribuição, modificação e os demais usos restritos dependem de autorização prévia por escrito do titular. Componentes de terceiros mantêm suas [licenças próprias](THIRD_PARTY_NOTICES.md). Consulte [como citar](docs/citacao.md) e registre versão, bancos e parâmetros.
 
 O [índice da documentação](docs/README.md) reúne instalação, utilidades, solução de problemas e desenvolvimento. O [CHANGELOG](CHANGELOG.md) preserva as entregas. Dados, bancos, ambientes e resultados ficam separados do código versionado.
+
+## Como o Gene-In confere se o sinal é do alvo
+
+Na etapa Amostra, importe os FASTQ pareados R1 e R2. Em Configuração, abra Verificações adicionais e ative as opções desejadas para a execução.
+
+- **Painel competitivo (decoy)** compara as sequências recuperadas com o alvo e com referências alternativas. Escolha o manifesto .db-manifest.json de um banco BLAST preparado e o TSV de rótulos que identifica as referências do alvo e as competidoras. Mantenha os componentes do banco junto ao manifesto.
+- **Remapeamento** alinha novamente as leituras da amostra para medir o suporte e a cobertura. Escolha o FASTA de referência e um componente .bt2 ou .bt2l do índice Bowtie2 construído com esse FASTA. Mantenha os demais componentes do índice na mesma pasta.
+
+Clique em Conferir arquivos opcionais e confira a seleção na etapa Revisão. No laudo, consulte a preferência no painel, o suporte por leituras e a cobertura do locus. A interpretação depende das referências e dos controles disponíveis.

@@ -113,7 +113,7 @@ function databaseSummary(wizard) {
 }
 
 const HISTORY_ARTIFACT_TYPES = {
-  run_qc_html: ["Relatório QC", "qc_html"], run_qc_json: ["QC JSON", "qc_json"],
+  run_qc_html: ["Baixar relatório QC (HTML)", "qc_html"], run_qc_json: ["QC JSON", "qc_json"],
   run_cleaned_r1: ["Leituras limpas R1", "cleaned_r1"], run_cleaned_r2: ["Leituras limpas R2", "cleaned_r2"],
   run_report: ["Relatório", "report"], run_log: ["Log", "log"], run_blast_tsv: ["BLAST bruto", "blast"],
   run_labeled_hits_tsv: ["Hits classificados", "labeled"], run_adj_identity_tsv: ["Identidade ajustada", "adj_identity"],
@@ -135,8 +135,8 @@ export function renderHome() {
   const root = h("div", { class: "stack" });
   root.append(h("section", { class: "gi-masthead" }, [
     h("div", { class: "gi-masthead__text" }, [
-      h("h1", { text: "Recuperação de sequências candidatas para revisão" }),
-      h("p", { text: "Hospedeiro e banco são escolhas da análise. Suíno e picornavírus são o caso-modelo de validação. Execução local." }),
+      h("h1", { text: "Análise metagenômica viral com evidência graduada" }),
+      h("p", { text: "Gene-In organiza resultados com rastreabilidade para revisão especializada. A recuperação de fragmentos curtos é complementar; os resultados não têm finalidade clínica. Execução local." }),
       h("div", { class: "gi-btnrow" }, [linkButton("Iniciar nova análise", "#/new"), linkButton("Acompanhar execução", "#/track", "quiet")]),
       h("a", { href: "/help", text: "Ajuda, instalação, bancos e licenças" }),
     ]),
@@ -331,7 +331,7 @@ export async function renderNewAnalysis(store, rerender) {
     card.append(field("Banco de referência", select, "A seleção delimita a busca por homologia; não altera limiares científicos."));
     card.append(field("Outro vírus / banco customizado — query NCBI", query, "Preencha para qualquer vírus fora da lista. Aceita qualquer query NCBI válida; obrigatório se escolher Outro vírus."));
     card.append(h("p", { text: "Query é a expressão de busca no NCBI: [Organism] indica o organismo; OR combina alternativas; AND exige ambas as condições; refseq[filter] limita às referências RefSeq. A análise inclui relatórios e rastreabilidade das sequências candidatas." }));
-    card.append(h("p", { text: "Bancos não acompanham o pacote. Preparar baixa referências do NCBI e cria índices locais; requer internet, espaço e tempo. Selecionar um banco não o prepara automaticamente nesta tela." }));
+    card.append(h("p", { text: "Bancos não acompanham o pacote. Preparar baixa referências do NCBI e cria índices locais; requer internet, espaço e tempo. Selecionar um banco não o prepara automaticamente nesta tela. Esta tela não importa arquivos FASTA locais." }));
     const dbStatus = h("p");
     const refreshStatus = () => {
       const selected = (wizard.databases || []).find((item) => databaseValue(item) === select.value);
@@ -354,7 +354,22 @@ export async function renderNewAnalysis(store, rerender) {
     selectOptions(select, wizard.samples || [], (item) => item, (item) => item);
     select.value = wizard.sample;
     select.addEventListener("change", () => { store.set({ wizard: { sample: select.value }, context: { sample: select.value || "Não selecionada" } }); });
-    card.append(field("Amostra pareada já importada", select, "Entradas locais já importadas, com arquivos R1 e R2 válidos."));
+    card.append(field("Amostra pareada já importada", select, "Selecione uma amostra existente ou adicione abaixo um par FASTQ R1/R2 ou um ZIP com esse par."));
+    const importer = sampleImportCard(store, {
+      framed: false,
+      onImported: async (sampleId) => {
+        const samples = await getJSON("/api/samples");
+        const selected = store.get().wizard.sample;
+        store.set({ wizard: { samples: samples.samples || [], sample: selected || sampleId }, context: { sample: selected || sampleId } });
+        if (selected && selected !== sampleId) toast(`Importada ${sampleId}. A seleção continua em ${selected}; selecione a nova amostra quando desejar.`);
+        rerender();
+      },
+    });
+    card.append(button("Adicionar amostra", () => {
+      const name = importer.querySelector("#import-upload-sample");
+      name?.scrollIntoView({ block: "center" });
+      name?.focus({ preventScroll: true });
+    }, "secondary"), importer);
     const role = h("select", { id: "wizard-role" }, [
       ["sample", "Amostra"], ["positive", "Controle positivo"], ["negative_extraction", "Controle negativo — extração"],
       ["negative_library", "Controle negativo — biblioteca"], ["negative_sequencing", "Controle negativo — sequenciamento"],
@@ -368,17 +383,6 @@ export async function renderNewAnalysis(store, rerender) {
     expected.required = role.value === "positive";
     role.addEventListener("change", () => { expected.required = role.value === "positive"; });
     card.append(field("Papel da amostra", role), field("Lote (opcional)", batch, "Identifica a execução. A avaliação conjunta de controles usa o manifesto em Ferramentas → Configuração e lotes."), field("Alvo esperado (obrigatório para controle positivo)", expected));
-    if (!(wizard.samples || []).length) card.append(statusPanel("empty", "Nenhuma amostra importada ainda", "Use o upload, um caminho local ou a amostra DEMO abaixo."));
-    card.append(sampleImportCard(store, {
-      framed: false,
-      onImported: async (sampleId) => {
-        const samples = await getJSON("/api/samples");
-        const selected = store.get().wizard.sample;
-        store.set({ wizard: { samples: samples.samples || [], sample: selected || sampleId }, context: { sample: selected || sampleId } });
-        if (selected && selected !== sampleId) toast(`Importada ${sampleId}. A seleção continua em ${selected}; selecione a nova amostra quando desejar.`);
-        rerender();
-      },
-    }));
   }
   if (wizard.step === 3) {
     card.append(panelHead("4. Configuração"));
@@ -598,12 +602,43 @@ function reviewRerun(store, run) {
   location.hash = "#/new";
 }
 
+function gradedContent(graded, sampleIds = []) {
+  const columns = [
+    ...(sampleIds.length ? [{ key: "sample_id", label: "Amostra" }] : []),
+    { key: "reference_id", label: "Referência" }, { key: "level", label: "Nível" },
+    { key: "unique_templates", label: "Templates", render: row => row.unique_templates ?? "NA" },
+    { key: "distinct_starts", label: "Inícios distintos", render: row => row.distinct_starts ?? "NA" },
+    ...[["breadth_1x", "1×"], ["breadth_3x", "3×"]].map(([key, depth]) => ({
+      key, label: `Cobertura ${depth}`,
+      render: row => row[key] == null ? "NA" : `${(row[key] * 100).toFixed(2)}%`,
+    })),
+    { key: "tie", label: "Empate", render: row => row.tie ? "SIM — atribuição ambígua" : row.tie === null ? "Não avaliado" : "Não observado no painel" },
+    { key: "negative_note", label: "Negativo do lote" },
+  ];
+  const primary = graded.grades.filter(row => !row.similarity_only);
+  const groups = new Map((sampleIds.length ? sampleIds : [""]).map(id => [id, []]));
+  graded.grades.filter(row => row.similarity_only).forEach(row => groups.get(row.sample_id || "").push(row));
+  const content = (graded.notes || []).map(text => h("p", { text }));
+  if (primary.length) content.push(dataTable(columns, primary));
+  for (const [id, signals] of groups) {
+    const label = `${id ? id + " · " : ""}Sinais por similaridade (${signals.length})`;
+    content.push(signals.length
+      ? h("details", {}, [h("summary", { text: label }), dataTable(columns, signals)])
+      : h("p", { text: label }));
+  }
+  for (const {sample_id, note} of graded.control_notes || []) {
+    content.push(h("p", { text: `${sample_id} · ${note}` }));
+  }
+  return content;
+}
+
 export async function renderResults(store, selectedRunId = "") {
   const root = h("div", { class: "stack" }, [pageHeader("Operação", "Resultados", "Conclusões e artefatos da análise com sua rastreabilidade técnica.")]);
   const history = await getJSON("/api/history").catch(() => ({ runs: [] }));
   const completed = (history.runs || []).map(runIdentity).filter((run) => ["done", "partial", "failed", "cancelled", "not_evaluable"].includes(run.status) || run.evidence);
   if (!completed.length) { root.append(statusPanel("empty", "Nenhum resultado concluído", "Execuções em andamento ou falhas permanecem disponíveis em Acompanhar e Histórico.")); return root; }
   const run = completed.find((item) => item.id === selectedRunId) || completed[0];
+  store.set({ context: { sample: run.sample, job: jobLabel(run.status), database: run.effectiveConfig.db || run.params.db || "Registrado no laudo" } });
   const select = h("select", { id: "results-run" });
   completed.forEach((item) => select.append(h("option", { value: item.id, text: `${item.sample} · ${item.id}` })));
   select.value = run.id;
@@ -618,6 +653,27 @@ export async function renderResults(store, selectedRunId = "") {
   } else if (run.status === "validation_pending") {
     root.append(statusPanel("empty", "Validando resultados", "Os arquivos estão sendo verificados em segundo plano. Atualize esta página em instantes."));
     root.append(button("Atualizar resultados", () => location.reload(), "secondary"));
+  } else if (run.evidence && run.action === "evidence_batch") {
+    try {
+      const result = await getJSON(`/api/evidence/result?run=${encodeURIComponent(run.id)}`);
+      if (!result.valid_alpha2) {
+        root.append(statusPanel("not_evaluable", "Lote ainda não validado", result.compatibility?.message || "Atualize os resultados após a validação dos arquivos."));
+      } else {
+        root.append(statusPanel("done", "Lote concluído", "Cada amostra conserva sua própria conclusão. Controles sem suporte medido permanecem não avaliados."));
+        root.append(dataTable([
+          { key: "sample_id", label: "Amostra" },
+          { key: "analysis_outcome", label: "Conclusão computacional" },
+          { key: "control_status", label: "Controle", render: row => row.control_status === "NOT_EVALUATED" ? "Não avaliado" : row.control_status },
+        ], result.evidence_v2.samples));
+        const graded = await getJSON(`/api/desktop/graded?run=${encodeURIComponent(run.id)}`);
+        root.append(panel("Evidência graduada por amostra", [
+        ...gradedContent(graded, result.evidence_v2.samples.map(sample => sample.sample_id)),
+        h("p", { text: "Amostras sem candidatos aparecem na tabela de conclusões acima. Os níveis não constituem diagnóstico clínico." }),
+        linkButton("Baixar laudo graduado do lote", `/api/desktop/graded?run=${encodeURIComponent(run.id)}&format=md`, "secondary")]));
+        const files = [["batch_report", "Laudo do lote"], ["control_status", "Avaliação dos controles"], ["provenance", "Rastreabilidade do lote"]];
+        root.append(h("div", { class: "gi-btnrow" }, files.map(([type, label]) => linkButton(label, `/api/evidence/artifact?run=${encodeURIComponent(run.id)}&type=${type}`, "secondary"))));
+      }
+    } catch (error) { root.append(statusPanel("not_evaluable", "Laudo do lote indisponível", error.payload?.error || error.message)); }
   } else if (run.evidence) {
     root.append(button("Revalidar arquivos", async () => {
       try {
@@ -632,6 +688,33 @@ export async function renderResults(store, selectedRunId = "") {
         root.append(outcomePanel("NOT_EVALUABLE"));
       } else {
         root.append(outcomePanel(summary.metadata.analysis_outcome));
+        try {
+          const graded = await getJSON(`/api/desktop/graded?run=${encodeURIComponent(run.id)}`);
+          const card = panel("Evidência graduada", [h("p", { text: "Atribuição limitada ao banco e aos dados medidos. Não é diagnóstico clínico." })]);
+          card.append(...gradedContent(graded));
+          if (!graded.grades.length) card.append(h("p", { text: "SEM_SINAL_RECUPERADO nas condições executadas; não exclui presença." }));
+          card.append(linkButton("Baixar laudo com evidência graduada", `/api/desktop/graded?run=${encodeURIComponent(run.id)}&format=md`, "secondary"));
+          if (graded.grades.length) {
+            const reference = h("select", { id: "confirmation-reference" });
+            [...new Set(graded.grades.map((row) => row.reference_id))].forEach((id) => reference.append(h("option", { value: id, text: id })));
+            const method = h("select", { id: "confirmation-method" }, [h("option", { value: "PCR", text: "PCR" }), h("option", { value: "SEQUENCIAMENTO", text: "Sequenciamento" })]);
+            const record = h("input", { id: "confirmation-record", type: "text", maxlength: "500" });
+            const author = h("input", { id: "confirmation-author", type: "text", maxlength: "500" });
+            const detail = h("details", {}, [h("summary", { text: "Registrar confirmação externa" }),
+              h("p", { text: "Registre apenas um ensaio externo realizado. A confirmação é declarada pelo usuário; o Gene-In não verifica o ensaio. A data e o registro são preservados separadamente da análise original." }),
+              field("Referência confirmada", reference), field("Método", method), field("Identificador do laudo/ensaio externo", record), field("Registrado por", author),
+              button("Registrar ensaio externo", async () => {
+                if (!record.value.trim() || !author.value.trim()) { toast("Informe o registro do ensaio e seu autor."); return; }
+                try {
+                  await postJSON("/api/desktop/confirmation", { run: run.id, record: { reference_id: reference.value, method: method.value, record_id: record.value.trim(), recorded_by: author.value.trim() } });
+                  location.reload();
+                } catch (error) { toast(error.payload?.error || error.message, "error"); }
+              }, "secondary"),
+            ]);
+            card.append(detail);
+          }
+          root.append(card);
+        } catch (error) { root.append(statusPanel("warning", "Evidência graduada indisponível", error.payload?.error || error.message)); }
         const result = await getJSON(`/api/evidence/result?run=${encodeURIComponent(run.id)}`);
         const available = new Set(result.artifacts || []);
         const recoveryActions = h("div", { class: "gi-btnrow" });
@@ -661,7 +744,7 @@ export async function renderResults(store, selectedRunId = "") {
   ]));
   const actions = h("div", { class: "gi-btnrow" });
   if (["failed", "cancelled"].includes(run.status) && run.sample) actions.append(button("Revisar e reexecutar", () => reviewRerun(store, run), "secondary"));
-  if (run.evidence && run.valid) actions.append(linkButton("Abrir explorador avançado", `#/analytics?run=${encodeURIComponent(run.id)}`, "secondary"));
+  if (run.evidence && run.valid && run.action !== "evidence_batch") actions.append(linkButton("Abrir explorador avançado", `#/analytics?run=${encodeURIComponent(run.id)}`, "secondary"));
   if (run.runDir && run.valid !== false) actions.append(artifactActions(run));
   if (run.runDir && run.action && !run.evidence && !run.comparison) actions.append(button("Reexecutar", () => rerunOfficial(store, run), "secondary"));
   root.append(actions);
@@ -675,7 +758,7 @@ export async function renderHistory(store) {
     const runs = (payload.runs || []).map(runIdentity);
     if (!runs.length) { root.append(statusPanel("empty", "Histórico vazio", "Nenhuma execução foi registrada.")); return root; }
     root.append(dataTable([
-      { key: "id", label: "Execução", render: (run) => run.evidence ? h("a", { href: `#/analytics?run=${encodeURIComponent(run.id)}`, text: run.id }) : run.id },
+      { key: "id", label: "Execução", render: (run) => run.evidence ? h("a", { href: `#/results?run=${encodeURIComponent(run.id)}`, text: run.id }) : run.id },
       { key: "sample", label: "Amostra" }, { key: "status", label: "Estado técnico", render: (run) => badge(jobLabel(run.status), run.status) },
       { key: "label", label: "Rótulo" },
       { key: "params", label: "Configuração da execução", render: (run) => {

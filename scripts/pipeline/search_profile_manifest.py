@@ -18,15 +18,30 @@ name is invented here.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
+import sys
 
 SCHEMA_VERSION = "1.0"
+SOURCE_ROOT = Path(__file__).resolve().parents[2]
+SOURCE_SRC = SOURCE_ROOT / "src"
+if str(SOURCE_SRC) not in sys.path:
+    sys.path.insert(0, str(SOURCE_SRC))
+from genein.identity import build_identity  # noqa: E402
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def _artifact(path: str) -> dict:
     """Describe one artifact path without ever failing on a missing file."""
-    entry: dict = {"path": path, "present": False, "size": 0}
+    entry: dict = {"path": path, "present": False, "size": 0, "sha256": ""}
     if not path:
         return entry
     candidate = Path(path)
@@ -34,6 +49,7 @@ def _artifact(path: str) -> dict:
         if candidate.is_file():
             entry["present"] = True
             entry["size"] = candidate.stat().st_size
+            entry["sha256"] = _sha256(candidate)
     except OSError:
         pass
     return entry
@@ -46,20 +62,67 @@ def _database_identity(config: dict, database_manifest: str) -> dict:
         "db": config.get("db", ""),
         "db_query": config.get("db_query", ""),
         "manifest": _artifact(database_manifest),
+        "manifest_sha256": "",
         "generation_id": "",
         "source_fasta_sha256": "",
+        "index_files": {},
+        "index_set_sha256": "",
     }
     if identity["manifest"]["present"]:
         try:
-            with open(database_manifest, "r", encoding="utf-8") as handle:
-                manifest = json.load(handle)
+            manifest_path = Path(database_manifest)
+            raw = manifest_path.read_bytes()
+            manifest = json.loads(raw.decode("utf-8"))
         except (OSError, ValueError):
             return identity
+        identity["manifest_sha256"] = hashlib.sha256(raw).hexdigest()
         identity["generation_id"] = str(manifest.get("generation_id", ""))
         source = manifest.get("source_fasta")
         if isinstance(source, dict):
             identity["source_fasta_sha256"] = str(source.get("sha256", ""))
+        produced = manifest.get("produced_files")
+        if isinstance(produced, dict):
+            files = {
+                name: {"size": record.get("size"), "sha256": record.get("sha256")}
+                for name, record in sorted(produced.items())
+                if isinstance(name, str) and isinstance(record, dict)
+            }
+            identity["index_files"] = files
+            canonical = json.dumps(files, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            identity["index_set_sha256"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
     return identity
+
+
+def _effective_parameters(config: dict) -> dict:
+    keys = (
+        "analysis_profile", "analysis_strategy", "assembler", "threads", "velvet_k",
+        "spades_params", "advanced_kmers", "blast_task", "blast_word_size", "blast_evalue",
+        "qc_min_len", "qc_min_qual", "qc_adapter_r1", "qc_adapter_r2",
+        "host_filter_enabled", "host_name", "host_accession", "host_index_prefix",
+        "short_fragment", "search_profile",
+    )
+    result = {key: config[key] for key in keys if key in config}
+    evidence = config.get("evidence", {})
+    if isinstance(evidence, dict):
+        result["evidence"] = {
+            key: evidence[key] for key in (
+                "v2", "library_mode", "umi_mode", "role", "expected_target",
+                "composite_db",
+            ) if key in evidence
+        }
+    return result
+
+
+def _database_identities(config: dict, primary_manifest: str) -> dict:
+    identities = {"primary": _database_identity(config, primary_manifest)}
+    evidence = config.get("evidence", {})
+    composite = evidence.get("composite_db", "") if isinstance(evidence, dict) else ""
+    if composite:
+        composite_config = {"blast_db": composite, "db": "composite", "db_query": ""}
+        identities["composite"] = _database_identity(
+            composite_config, f"{composite}.db-manifest.json",
+        )
+    return identities
 
 
 def build_manifest(
@@ -67,6 +130,7 @@ def build_manifest(
     config: dict,
     sample: str,
     database_manifest: str = "",
+    resolved_config_path: str = "",
     contigs: str = "",
     contig_blast_tsv: str = "",
     short_fragment_fasta: str = "",
@@ -77,10 +141,20 @@ def build_manifest(
     short_fragment = config.get("short_fragment", {})
     evidence = config.get("evidence", {})
     database = _database_identity(config, database_manifest)
+    databases = _database_identities(config, database_manifest)
 
     return {
         "schema_version": SCHEMA_VERSION,
         "sample": sample,
+        "build_identity": build_identity(SOURCE_ROOT),
+        "resolved_config_sha256": (
+            hashlib.sha256(Path(resolved_config_path).read_bytes()).hexdigest()
+            if resolved_config_path and Path(resolved_config_path).is_file() else ""
+        ),
+        "database_identity": database,
+        "database_identities": databases,
+        "effective_parameters": _effective_parameters(config),
+        "parameter_origins": config.get("parameter_origins", {}),
         "identity": profile.get("identity", ""),
         "requested": profile.get("requested", ""),
         "selected": profile.get("selected", ""),
@@ -155,6 +229,7 @@ def main() -> None:
         config=config,
         sample=args.sample,
         database_manifest=args.database_manifest,
+        resolved_config_path=args.config,
         contigs=args.contigs,
         contig_blast_tsv=args.contig_blast_tsv,
         short_fragment_fasta=args.short_fragment_fasta,

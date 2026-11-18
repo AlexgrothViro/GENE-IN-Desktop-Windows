@@ -74,7 +74,7 @@ class BatchMetricSemanticsTests(unittest.TestCase):
             evidence_root, run_ids = self.make_evidence(root)
             self.write_fastp(root, "sample-a", 100)
             rows = collect([manifest_row("sample-a")], root, evidence_root, run_ids)
-            self.assertEqual(rows[0]["rpm_post_qc"], "0.00000000")
+            self.assertEqual(rows[0]["rpm_post_qc"], "NA")
             self.assertEqual(rows[0]["rpm_nonhost"], "NA")
             nonhost = root / "data/host_removed/sample-a_R1.host_removed.fastq.gz"
             nonhost.parent.mkdir(parents=True)
@@ -89,15 +89,52 @@ class BatchMetricSemanticsTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "incomplete record"):
                 fastq_reads(path)
 
-    def test_control_evaluation_rejects_unmeasured_or_incomparable_metrics(self):
+    def test_positive_control_rpm_uses_only_measured_support_for_its_target(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            evidence_root, run_ids = self.make_evidence(root)
+            self.write_fastp(root, "sample-a", 100)
+            run_dir = evidence_root / "runs" / run_ids["sample-a"]
+            candidates = [
+                {"reference_id": "ref-a", "taxon": "virus-a",
+                 "support": {"status": "SUPPORT_AVAILABLE", "unique_templates": 8}},
+                {"reference_id": "ref-b", "taxon": "virus-b",
+                 "support": {"status": "SUPPORT_AVAILABLE", "unique_templates": 0}},
+            ]
+            (run_dir / "fragment_evidence.tsv").write_text(
+                "sseqid\ttaxon\tsequence_sha256\nref-a\tvirus-a\ta\nref-b\tvirus-b\tb\n",
+                encoding="utf-8",
+            )
+            evidence = {"candidates": candidates, "metrics": {"unique_templates": 8},
+                        "analysis_outcome": "EVIDENCE_RECOVERED", "evidence_level": "DETECTED"}
+            with patch("collect_batch_metrics.validate_document", return_value=evidence):
+                for target, rpm, qualification, hashes in (
+                    ("ref-a", "80000.00000000", "QUALIFIED", "a"),
+                    ("virus-a", "80000.00000000", "QUALIFIED", "a"),
+                    ("ref-b", "0.00000000", "NOT_QUALIFIED", "b"),
+                    ("ref-c", "NA", "NOT_QUALIFIED", ""),
+                ):
+                    with self.subTest(target=target):
+                        manifest = [dict(manifest_row("sample-a", "positive"), expected_target=target)]
+                        row = collect(manifest, root, evidence_root, run_ids)[0]
+                        self.assertEqual(row["rpm_post_qc"], rpm)
+                        self.assertEqual(row["positive_control_qualification"], qualification)
+                        self.assertEqual(row["sequence_hashes"], hashes)
+
+    def test_control_evaluation_marks_unmeasured_or_incomparable_metrics(self):
         manifest = [manifest_row("sample-a"), manifest_row("negative", "negative_library")]
-        with self.assertRaisesRegex(ValueError, "rpm_post_qc is not measured"):
-            evaluate(manifest, [metric_row("sample-a", "NA"), metric_row("negative", "0")])
-        with self.assertRaisesRegex(ValueError, "rpm_nonhost is not measured"):
-            evaluate(
+        rows = evaluate(manifest, [metric_row("sample-a", "NA"), metric_row("negative", "0")])
+        sample = next(row for row in rows if row['sample_id'] == 'sample-a')
+        self.assertEqual(sample['control_status'], 'NOT_EVALUATED')
+        self.assertEqual(sample['sample_rpm'], 'NA')
+        rows = evaluate(
                 manifest,
                 [metric_row("sample-a", "10", "10"), metric_row("negative", "0", "NA")],
             )
+        sample = next(row for row in rows if row['sample_id'] == 'sample-a')
+        self.assertEqual(sample['control_status'], 'NOT_EVALUATED')
+        self.assertEqual(sample['sample_rpm'], '10.00000000')
+        self.assertEqual(sample['maximum_negative_rpm'], 'NA')
 
     def test_measured_zero_negative_remains_distinct_from_missing(self):
         manifest = [manifest_row("sample-a"), manifest_row("negative", "negative_library")]
@@ -145,6 +182,12 @@ class ArtifactIntegrityTests(unittest.TestCase):
                 write_provenance.main()
             provenance = json.loads(output.read_text(encoding="utf-8"))
             self.assertEqual(provenance["artifacts"]["primary_metric"]["path"], "metric.tsv")
+            package = json.loads((ROOT / "desktop/package.json").read_text(encoding="utf-8"))
+            self.assertEqual(provenance["build_identity"]["desktop"]["version"], package["version"])
+            self.assertEqual(
+                provenance["build_identity"]["engine"]["version"],
+                provenance["software_version"],
+            )
             final.parent.mkdir(parents=True)
             staging.replace(final)
             validate_provenance(final / "provenance.json")

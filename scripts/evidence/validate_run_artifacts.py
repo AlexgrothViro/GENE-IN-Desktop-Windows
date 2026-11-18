@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 from collections.abc import Iterable
 import csv
+import gzip
 import json
 import shutil
 import subprocess
@@ -100,6 +101,15 @@ def is_sha256(value: object) -> bool:
         and len(value) == 64
         and all(character in "0123456789abcdef" for character in value)
     )
+
+
+def _artifact_path(directory: Path, name: str) -> Path:
+    """Resolve the compressed form of a canonical TSV artifact when present."""
+    path = directory / name
+    if path.is_file() or not name.endswith(".tsv"):
+        return path
+    compressed = directory / f"{name}.gz"
+    return compressed if compressed.is_file() else path
 HISTORICAL_REQUIRED_HEADERS = {
     "fragment_evidence.tsv": {"qseqid", "sseqid", "task", "query_covered_bp", "reference_covered_bp", "adj_identity"},
     "locus_evidence.tsv": {
@@ -124,21 +134,23 @@ def validate_tsv(
     # TSV readers so validation does not reject valid large artifacts at the
     # csv module's 128 KiB default.
     configure_csv_field_limit()
-    with path.open("r", encoding="utf-8", errors="strict", newline="") as handle:
+    opener = gzip.open if path.suffix == ".gz" else Path.open
+    with opener(path, "rt", encoding="utf-8", errors="strict", newline="") as handle:
         reader = csv.reader(handle, delimiter="\t")
         header = next(reader, None)
         if not header or any(not value for value in header):
             raise ValueError(f"invalid TSV header: {path.name}")
         if len(header) != len(set(header)):
             raise ValueError(f"duplicate TSV columns: {path.name}")
-        required = headers.get(path.name)
+        canonical_name = path.name[:-3] if path.name.endswith(".gz") else path.name
+        required = headers.get(canonical_name)
         if required is not None:
             if historical or not isinstance(required, list):
                 required_set = set(required)
                 # The review adds per-reference competition to Alpha.2. Old
                 # committed tables remain readable; their best-reference-only
                 # evidence never qualifies other references or species.
-                optional_extension = {"target_evidence_json"} if path.name == "competitive_hits.tsv" else set()
+                optional_extension = {"target_evidence_json"} if canonical_name == "competitive_hits.tsv" else set()
                 missing = sorted(required_set - optional_extension - set(header))
                 if missing:
                     raise ValueError(f"missing required TSV columns: {', '.join(missing)}")
@@ -149,7 +161,7 @@ def validate_tsv(
             else:
                 if header != list(required):
                     raise ValueError(
-                        f"TSV header must equal producer FIELDS exactly: {path.name}"
+                        f"TSV header must equal producer FIELDS exactly: {canonical_name}"
                     )
         for line_number, row in enumerate(reader, 2):
             if len(row) != len(header):
@@ -435,9 +447,10 @@ def _validate_candidate_summary(path: Path, rows: Iterable[dict]) -> None:
 def validate_candidate_exports(directory: Path) -> list[str]:
     """New recovery artifacts must agree before transactional publication."""
     names = ("candidate_queries.json", "candidate_sequences.tsv", "candidate_sequences.fa")
-    if not any((directory / name).exists() for name in names):
+    candidate_table = _artifact_path(directory, names[1])
+    if not any((directory / name).exists() for name in (names[0], names[2])) and not candidate_table.exists():
         return []
-    if not all((directory / name).is_file() for name in names):
+    if not (directory / names[0]).is_file() or not candidate_table.is_file() or not (directory / names[2]).is_file():
         return ["candidate recovery exports are incomplete"]
     try:
         manifest = json.loads((directory / names[0]).read_text(encoding="utf-8"))
@@ -445,16 +458,17 @@ def validate_candidate_exports(directory: Path) -> list[str]:
             raise ValueError("invalid candidate query manifest")
         metadata = manifest["queries"]
         sequences = read_fasta(directory / names[2])
-        row_count = sum(1 for _ in iter_tsv(directory / names[1]))
+        row_count = sum(1 for _ in iter_tsv(candidate_table))
         fragment_count = 0
         aligned_queries = set()
-        for fragment in iter_tsv(directory / "fragment_evidence.tsv"):
+        fragment_path = _artifact_path(directory, "fragment_evidence.tsv")
+        for fragment in iter_tsv(fragment_path):
             fragment_count += 1
             aligned_queries.add(fragment["qseqid"])
         if row_count != fragment_count or set(sequences) != aligned_queries:
             raise ValueError("candidate exports do not cover every aligned query")
-        for row, fragment in zip(iter_tsv(directory / names[1]),
-                                 iter_tsv(directory / "fragment_evidence.tsv")):
+        for row, fragment in zip(iter_tsv(candidate_table),
+                                 iter_tsv(fragment_path)):
             query = fragment["qseqid"]
             entry = metadata[query]
             sequence = sequences[query]
@@ -473,7 +487,7 @@ def validate_candidate_exports(directory: Path) -> list[str]:
                     raise ValueError(f"candidate alignment mismatch for {query}: {field}")
         summary_path = directory / "candidate_summary.tsv"
         if summary_path.is_file():
-            _validate_candidate_summary(summary_path, iter_tsv(directory / names[1]))
+            _validate_candidate_summary(summary_path, iter_tsv(candidate_table))
         return []
     except (OSError, ValueError, KeyError, TypeError, csv.Error) as exc:
         return [f"invalid candidate recovery exports: {exc}"]
@@ -524,7 +538,7 @@ def validate(
     required_tsv = HISTORICAL_REQUIRED_TSV if historical else REQUIRED_TSV
     header_contract = HISTORICAL_REQUIRED_HEADERS if historical else REQUIRED_HEADERS
     for name in sorted(required_tsv | REQUIRED_JSON | REQUIRED_TEXT):
-        path = directory / name
+        path = _artifact_path(directory, name) if name.endswith(".tsv") else directory / name
         if not path.is_file() or path.stat().st_size == 0:
             errors.append(f"missing or empty artifact: {name}")
             continue

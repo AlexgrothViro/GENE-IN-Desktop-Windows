@@ -2,6 +2,9 @@
 set -euo pipefail
 
 SAMPLE=""; CONTIGS=""; BLAST=""; OUT=""; SEARCH_PROFILE=""
+SHORT_MODE=""; SHORT_MODE_EXE=""; SHORT_BLAST_FLAG=""; SHORT_BLAST_EXE=""
+RESCUE_REQ=""; RESCUE_EXE=""; RESCUE_REASON=""
+RESCUE_RAW_TSV=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --sample) SAMPLE="${2:-}"; shift 2 ;;
@@ -9,6 +12,14 @@ while [[ $# -gt 0 ]]; do
     --blast) BLAST="${2:-}"; shift 2 ;;
     --out) OUT="${2:-}"; shift 2 ;;
     --search-profile) SEARCH_PROFILE="${2:-}"; shift 2 ;;
+    --short-fragment-mode) SHORT_MODE="${2:-}"; shift 2 ;;
+    --short-fragment-mode-executed) SHORT_MODE_EXE="${2:-}"; shift 2 ;;
+    --short-fragment-blast) SHORT_BLAST_FLAG="${2:-}"; shift 2 ;;
+    --short-fragment-blast-executed) SHORT_BLAST_EXE="${2:-}"; shift 2 ;;
+    --rescue-requested) RESCUE_REQ="${2:-}"; shift 2 ;;
+    --rescue-executed) RESCUE_EXE="${2:-}"; shift 2 ;;
+    --rescue-reason) RESCUE_REASON="${2:-}"; shift 2 ;;
+    --rescue-raw) RESCUE_RAW_TSV="${2:-}"; shift 2 ;;
     *) echo "[ERRO] arg inválido: $1" >&2; exit 1 ;;
   esac
 done
@@ -62,7 +73,7 @@ if [[ -s "$ADJ_TSV" ]]; then
 fi
 
 # ---------------------------------------------------------------------------
-# Exportação FASTA dos contigs com hit viral
+# Exportação FASTA dos contigs candidatos para revisão humana
 # ---------------------------------------------------------------------------
 HIT_CONTIGS_FA="${BLAST_OUTDIR}/${SAMPLE}_hit_contigs.fa"
 HIT_CONTIGS_SUMMARY="${BLAST_OUTDIR}/${SAMPLE}_hit_contigs_summary.tsv"
@@ -158,7 +169,8 @@ labels = {
 print("## Perfil de busca")
 print()
 print(f"- **Identidade:** `{manifest.get('identity', '')}`")
-print(f"- **Perfis executados:** {manifest.get('selected', '')}")
+print(f"- **Perfis selecionados no manifesto:** {manifest.get('selected', '')}")
+print("- Seleção no manifesto não significa que o braço curto ou o resgate tenham executado.")
 requested = manifest.get("requested") or "nenhum (padrão público)"
 print(f"- **Perfis pedidos no run:** {requested}")
 print()
@@ -169,7 +181,131 @@ for key in ("A", "B", "C"):
     active = "Sim" if entry.get("active") else "Não"
     print(f"| {key} — {labels[key]} | {active} | `{entry.get('flags', '')}` |")
 print()
+
+def cell(value):
+    if isinstance(value, (dict, list)):
+        value = json.dumps(value, ensure_ascii=False, sort_keys=True)
+    return str(value).replace("|", "\\|").replace("`", "\\`").replace("\n", " ")
+
+def flatten(value, prefix=""):
+    if isinstance(value, dict):
+        rows = []
+        for name, item in sorted(value.items()):
+            rows.extend(flatten(item, f"{prefix}.{name}" if prefix else name))
+        return rows
+    return [(prefix, value)]
+
+identity = manifest.get("build_identity", {})
+print("### Identidade do programa\n")
+print("| Componente | Versão | Commit |")
+print("|---|---|---|")
+for key, label in (("desktop", "Desktop"), ("engine", "Motor")):
+    item = identity.get(key, {})
+    print(f"| {label} | {cell(item.get('version', 'não avaliado'))} | {cell(item.get('commit', 'não avaliado'))} |")
+if identity.get("engine", {}).get("upstream_base_commit"):
+    print(f"\n- Commit-base upstream do motor: `{cell(identity['engine']['upstream_base_commit'])}`")
+print(f"\n- SHA-256 da configuração efetiva: `{cell(manifest.get('resolved_config_sha256') or 'não avaliado')}`")
+
+databases = manifest.get("database_identities", {})
+if not databases:
+    database = manifest.get("database_identity", {})
+    databases = {"primary": database} if database else {}
+if databases:
+    print("\n### Banco efetivamente utilizado\n")
+    parameter_origins = manifest.get("parameter_origins", {})
+    labels = {"primary": "Banco principal", "composite": "Banco competitivo"}
+    for key, database in sorted(databases.items()):
+        print(f"#### {labels.get(key, key)}\n")
+        origin_key = "database" if key == "primary" else "composite_database"
+        origin = parameter_origins.get(origin_key, "não registrado")
+        origin_labels = {
+            "user_cli": "alterado pelo usuário (interface/CLI)",
+            "user_environment": "alterado pelo usuário (ambiente)",
+            "user_config": "alterado pelo usuário (configuração)",
+            "default": "padrão",
+            "not_applicable": "não aplicável",
+        }
+        print(f"- Prefixo BLAST: `{cell(database.get('blast_db', 'não avaliado'))}`")
+        print(f"- Origem da seleção: `{cell(origin_labels.get(origin, origin))}`")
+        print(f"- Geração: `{cell(database.get('generation_id', 'não avaliado'))}`")
+        print(f"- SHA-256 do manifesto: `{cell(database.get('manifest_sha256', 'não avaliado'))}`")
+        print(f"- SHA-256 do conjunto de índices: `{cell(database.get('index_set_sha256', 'não avaliado'))}`")
+        files = database.get("index_files", {})
+        if files:
+            print("\n| Arquivo do índice | Tamanho | SHA-256 |")
+            print("|---|---:|---|")
+            for name, details in sorted(files.items()):
+                print(f"| `{cell(name)}` | {cell(details.get('size', 'não avaliado'))} | `{cell(details.get('sha256', 'não avaliado'))}` |")
+
+parameters = manifest.get("effective_parameters", {})
+if parameters:
+    origins = dict(flatten(manifest.get("parameter_origins", {})))
+    labels = {
+        "user_cli": "alterado pelo usuário (interface/CLI)",
+        "user_environment": "alterado pelo usuário (ambiente)",
+        "user_config": "alterado pelo usuário (configuração)",
+        "default": "padrão",
+        "derived_from_analysis_profile": "derivado do perfil de análise",
+        "derived_from_search_profile": "derivado do perfil de busca",
+        "derived_from_database_and_short_fragment_settings": "derivado da configuração do banco e de fragmentos",
+        "public_policy": "política pública padrão",
+        "experimental_policy": "política experimental selecionada",
+        "blast_routing_provenance": "proveniência do roteamento BLAST",
+        "execution_context": "contexto desta execução",
+        "derived_or_tool_reported": "derivado ou informado pela ferramenta",
+        "not_applicable": "não aplicável",
+    }
+    print("\n### Parâmetros efetivos\n")
+    print("| Parâmetro | Valor efetivo | Origem |")
+    print("|---|---|---|")
+    for name, value in flatten(parameters):
+        origin = origins.get(name, origins.get(name.rsplit(".", 1)[0], "não registrado"))
+        print(f"| `{cell(name)}` | {cell(value)} | {cell(labels.get(origin, origin))} |")
+    print()
 print(f"_Manifesto do perfil de busca: `{sys.argv[1]}`_")
+print()
+print("## Banco desta execução")
+print()
+database = profiles.get("A", {}).get("database", {}) if isinstance(profiles.get("A"), dict) else {}
+if not isinstance(database, dict):
+    database = {}
+configured = str(database.get("db") or "").strip()
+effective = str(database.get("blast_db") or "").strip()
+print(f"- Banco configurado (nome DB no manifesto): {configured or 'não verificado'}")
+print(f"- Banco efetivo (caminho BLAST_DB no manifesto): {effective or 'não verificado'}")
+print("- O nome configurado e o caminho efetivo são campos distintos.")
+print(f"- Geração: {database.get('generation_id') or 'não verificado'}")
+print(f"- SHA-256 do FASTA fonte: {database.get('source_fasta_sha256') or 'não verificado'}")
+manifest_entry = database.get("manifest") if isinstance(database.get("manifest"), dict) else {}
+manifest_path = str(manifest_entry.get("path") or "")
+taxonomy = ""
+accession = ""
+manifest_sha = ""
+if manifest_path:
+    from pathlib import Path
+    manifest_file = Path(manifest_path)
+    if manifest_file.is_file():
+        raw = manifest_file.read_bytes()
+        manifest_sha = __import__("hashlib").sha256(raw).hexdigest()
+        try:
+            payload = json.loads(raw.decode("utf-8"))
+        except ValueError:
+            payload = {}
+        if isinstance(payload, dict):
+            source = payload.get("source_fasta") if isinstance(payload.get("source_fasta"), dict) else {}
+            for key in ("taxonomy", "taxon", "organism"):
+                text = str(payload.get(key) or source.get(key) or "").strip()
+                if text:
+                    taxonomy = text
+                    break
+            for key in ("accession_version", "accession.version", "accession"):
+                text = str(payload.get(key) or source.get(key) or "").strip()
+                if text:
+                    accession = text
+                    break
+print(f"- SHA-256 do manifesto de geração: {manifest_sha or 'não verificado'}")
+print(f"- Taxonomia: {taxonomy or 'não registrada no manifesto (não inferida)'}")
+print(f"- accession.version: {accession or 'não verificado'}")
 PY
 )"
 fi
@@ -180,7 +316,37 @@ fi
   if [[ -n "$SEARCH_PROFILE_SECTION" ]]; then
     echo "$SEARCH_PROFILE_SECTION"
     echo
+  else
+    echo "## Banco desta execução"
+    echo
+    echo "- Banco configurado (nome DB no manifesto): não verificado"
+    echo "- Banco efetivo (caminho BLAST_DB no manifesto): não verificado"
+    echo "- O nome configurado e o caminho efetivo são campos distintos."
+    echo "- Geração: não verificado"
+    echo "- SHA-256 do FASTA fonte: não verificado"
+    echo "- SHA-256 do manifesto de geração: não verificado"
+    echo "- Taxonomia: não registrada no manifesto (não inferida)"
+    echo "- accession.version: não verificado"
+    echo
   fi
+  arm_line() {
+    local name="$1" requested="$2" executed="$3" reason="$4"
+    if [[ -z "$requested" || -z "$executed" ]]; then
+      echo "- ${name}: não verificado. ${reason:-O fluxo não informou solicitação nem execução.}"
+    elif [[ "$executed" == "true" ]]; then
+      echo "- ${name}: executado. ${reason}"
+    elif [[ "$requested" == "false" ]]; then
+      echo "- ${name}: skipped. ${reason:-Não solicitado nesta execução.}"
+    else
+      echo "- ${name}: solicitado e não executado. ${reason}"
+    fi
+  }
+  echo "## Braço curto e resgate"
+  echo
+  arm_line "Modo de fragmento curto" "$SHORT_MODE" "$SHORT_MODE_EXE" "observação do fluxo 1.1 nesta execução"
+  arm_line "BLAST curto" "$SHORT_BLAST_FLAG" "$SHORT_BLAST_EXE" "observação do fluxo 1.1 nesta execução"
+  arm_line "Resgate de reads" "$RESCUE_REQ" "$RESCUE_EXE" "$RESCUE_REASON"
+  echo
   echo "## Assembly"
   echo "- Montador requisitado: ${ASSEMBLER_REQUESTED:-desconhecido}"
   echo "- Montador utilizado: ${ASSEMBLER_USED:-desconhecido}"
@@ -188,9 +354,15 @@ fi
   echo "- Tipo de falha de montagem: ${ASSEMBLY_FAILURE_TYPE:-Nenhuma}"
   echo "- Contigs gerados: ${contig_count}"
   echo "- Maior contig (bp): ${max_len}"
-  echo "- Resgate de leituras (Read-level) acionado: $([[ ${RESCUE_TRIGGERED:-0} -eq 1 ]] && echo "Sim" || echo "Não")"
+  if [[ -z "${RESCUE_TRIGGERED+x}" ]]; then
+    echo "- Resgate de leituras (Read-level): não verificado (RESCUE_TRIGGERED não foi informado a este relatório)"
+  elif [[ "${RESCUE_TRIGGERED}" -eq 1 ]]; then
+    echo "- Resgate de leituras (Read-level) acionado: sim, conforme RESCUE_TRIGGERED desta execução"
+  else
+    echo "- Resgate de leituras (Read-level) acionado: não, conforme RESCUE_TRIGGERED desta execução"
+  fi
   echo
-  echo "## BLAST (vs banco viral selecionado)"
+  echo "## BLAST (vs banco de referência selecionado)"
   echo "- HSPs/alinhamentos tabulares: ${hit_count} (um qseqid pode ter múltiplos HSPs e referências)"
   if [[ -n "$top_adj_summary" ]]; then
     echo "- Melhor identidade ajustada: ${top_adj_summary}"
@@ -230,39 +402,41 @@ fi
   echo "| Contigs sem hit | ${_sel_no_hit} | mantidos no ledger como NO_BLAST_HIT |"
   echo
   echo "- **Regra de melhor hit:** classe, identidade ajustada, bitscore, cobertura da query e e-value, nessa ordem."
-  echo "- **Filtros deste relatório:** classes ALL e comprimento mínimo 0 bp; nenhuma classe ou comprimento foi excluído. A classe REVIEW permanece registrada e não compõe a alegação canônica ACTIONABLE."
+  echo "- **Filtros deste relatório:** classes ALL e comprimento mínimo 0 bp; nenhuma classe ou comprimento foi excluído. A classe REVIEW permanece registrada para revisão humana e não entra no conjunto exportado como candidato principal."
   echo "- **Seleção final para interpretação:** não executada por este relatório; exportação FASTA é retenção de candidatos, não seleção científica final."
   echo "- **Ledger completo:** \`${BLAST_OUTDIR}/${SAMPLE}_selection_ledger.tsv\`; resumo: \`${SELECTION_SUMMARY}\`. Loci não são calculados pelo relatório clássico; consulte a tabela Evidence V2 quando disponível."
   echo
 
-  # -----------------------------------------------------------------------
-  # Nova seção: Contigs com Hit Viral (FASTA exportado)
-  # -----------------------------------------------------------------------
-  echo "## Contigs com Hit Viral – Exportação FASTA"
+  echo "## Contigs candidatos para revisão humana"
+  echo
+  echo "Os contigs abaixo são candidatos de alinhamento no banco selecionado. Não são identificação, presença do alvo na amostra nem confirmação externa."
+  echo "Bitscore, identidade e e-value ranqueiam alinhamentos. Não são probabilidade."
+  echo "O conjunto exportado para revisão humana reúne classes internas de compatibilidade. O código interno não é exibido neste texto; a coluna correspondente permanece só na tabela para leitura por programa."
   echo
   if [[ "${_ec_count}" -gt 0 ]] 2>/dev/null; then
     echo "- **Arquivo FASTA:** \`${HIT_CONTIGS_FA}\`"
     echo "- **Summary TSV:** \`${HIT_CONTIGS_SUMMARY}\`"
     echo "- **Total de contigs exportados:** ${_ec_count}"
-    echo "- **Referências virais distintas atingidas:** ${_ec_refs}"
+    echo "- **Referências distintas no banco selecionado:** ${_ec_refs}"
     echo
-    echo "### Distribuição por legacy_label"
+    echo "### Leitura dos contigs exportados"
     echo
-    echo "| Classe | Contigs |"
+    echo "A coluna confidence_tier do TSV é código interno de máquina. A leitura abaixo não repete esse código."
+    echo
+    echo "| Leitura | Contigs |"
     echo "|---|---:|"
-    [[ "${_ec_strong}"       -gt 0 ]] 2>/dev/null && echo "| STRONG           | ${_ec_strong}   |"
-    [[ "${_ec_strong_div}"   -gt 0 ]] 2>/dev/null && echo "| STRONG_DIVERGENT | ${_ec_strong_div} |"
-    [[ "${_ec_moderate}"     -gt 0 ]] 2>/dev/null && echo "| MODERATE         | ${_ec_moderate} |"
-    [[ "${_ec_weak}"         -gt 0 ]] 2>/dev/null && echo "| WEAK_RECOVERABLE | ${_ec_weak}     |"
-    [[ "${_ec_review}"       -gt 0 ]] 2>/dev/null && echo "| REVIEW           | ${_ec_review}   |"
-    echo "- **Contigs ACTIONABLE na alegação canônica:** ${_ec_canonical}"
+    echo "| Candidato para revisão humana | ${_ec_canonical} |"
+    _ec_audit=0
+    [[ "${_ec_weak}" =~ ^[0-9]+$ ]] && _ec_audit=$((_ec_audit + _ec_weak))
+    [[ "${_ec_review}" =~ ^[0-9]+$ ]] && _ec_audit=$((_ec_audit + _ec_review))
+    echo "| Candidato para auditoria humana | ${_ec_audit} |"
+    echo "- **Contigs candidatos para revisão humana neste conjunto:** ${_ec_canonical}"
     if [[ "${_ec_review}" -gt 0 ]] 2>/dev/null; then
       echo
-      echo "> **Nota:** hits REVIEW são sinal para auditoria/revisão -- não participam"
-      echo "> da alegação canônica do pipeline. Apenas hits confidence_tier=ACTIONABLE"
-      echo "> compõem essa alegação; um REVIEW secundário nunca substitui um hit"
-      echo "> ACTIONABLE do mesmo contig. Veja a coluna confidence_tier em"
-      echo "> \`${HIT_CONTIGS_SUMMARY}\`."
+      echo "> **Nota:** a classe REVIEW permanece para auditoria humana."
+      echo "> Ela não substitui outro contig do mesmo conjunto."
+      echo "> A coluna de compatibilidade fica em \`${HIT_CONTIGS_SUMMARY}\` para programas;"
+      echo "> este relatório não a usa como alegação biológica."
     fi
     echo
     echo "### Tamanho dos contigs exportados (bp)"
@@ -279,8 +453,9 @@ fi
     echo
     echo "> O arquivo FASTA contém os contigs candidatos e as métricas calculadas para o banco selecionado."
   else
-    echo "_Nenhum contig com hit viral foi exportado para esta amostra._"
-    echo "- **Contigs ACTIONABLE na alegação canônica:** 0"
+    echo "_Nenhum contig candidato foi exportado para revisão humana nesta amostra._"
+    echo "- **Contigs candidatos para revisão humana neste conjunto:** 0"
+    echo "- Este 0 é a contagem de contigs no FASTA exportado nesta execução. Não é métrica indisponível e não afirma que o alvo esteja fora da amostra."
     if [[ -f "$HIT_CONTIGS_FA" ]]; then
       echo
       echo "_(Arquivo FASTA vazio gerado em: \`${HIT_CONTIGS_FA}\`)_"
@@ -288,12 +463,20 @@ fi
   fi
   RESCUE_TSV="${BLAST_OUTDIR}/${SAMPLE}_read_level_candidates.tsv"
   RESCUE_DECISIONS="${RESCUE_TSV}.decisions.tsv"
+  [[ -f "${RESCUE_DECISIONS}.gz" ]] && RESCUE_DECISIONS="${RESCUE_DECISIONS}.gz"
   RESCUE_PROVENANCE="${RESCUE_TSV}.provenance.json"
-  RESCUE_RAW_TSV="${RESCUE_RAW_OUT:-}"
   if [[ -s "$RESCUE_RAW_TSV" || -s "$RESCUE_TSV" ]]; then
     n_reads=$(tail -n +2 "$RESCUE_TSV" | wc -l | tr -d ' ')
-    raw_read_hsps=0
-    [[ -z "$RESCUE_RAW_TSV" || ! -f "$RESCUE_RAW_TSV" ]] || raw_read_hsps=$(wc -l < "$RESCUE_RAW_TSV" | tr -d ' ')
+    raw_read_hsps="não registrado"
+    if [[ -s "$RESCUE_PROVENANCE" ]]; then
+      raw_read_hsps=$(python3 - "$RESCUE_PROVENANCE" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as handle:
+    value = json.load(handle).get("input_alignment_rows")
+print(value if isinstance(value, int) else "não registrado")
+PY
+)
+    fi
     echo "## Resgate direto de reads (separado de contigs e loci)"
     echo
     echo "- Alinhamentos BLAST brutos: ${raw_read_hsps}"
@@ -313,7 +496,7 @@ PY
     echo
     if [[ $n_reads -gt 0 ]]; then
       echo "> [!NOTE]"
-      echo "> Hits computacionais foram detectados por busca direta das reads; este resultado é separado da montagem e não confirma origem biológica."
+      echo "> Alinhamentos da busca direta de reads foram listados. O resultado fica separado da montagem e não é atribuição biológica."
       echo
       echo "- **Total de reads resgatadas:** ${n_reads}"
       echo "- **Arquivo de candidatos:** \`${RESCUE_TSV}\`"

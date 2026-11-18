@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import gzip
 import json
 from collections import Counter
 from pathlib import Path
@@ -20,8 +21,43 @@ def iter_rows(path: Path):
     if not path.is_file():
         return
     configure_csv_field_limit()
-    with path.open(encoding="utf-8", newline="") as handle:
+    opener = gzip.open if path.suffix == ".gz" else Path.open
+    with opener(path, "rt", encoding="utf-8", newline="") as handle:
         yield from csv.DictReader(handle, delimiter="\t")
+
+
+def render_panel_summary(run_dir: Path) -> str:
+    comparison = max(
+        (row for row in iter_rows(run_dir / "competitive_hits.tsv") if row.get("target_sseqid")),
+        key=lambda row: float(row["target_bitscore"]),
+        default=None,
+    )
+    if not comparison:
+        return ""
+    target, competitor = comparison["target_sseqid"], comparison.get("competitor_sseqid")
+    task = comparison.get("task", "blastn")
+    target_metric = f'{float(comparison["target_bitscore"]):g} bits, {float(comparison["target_qcov"]):.2%} da query'
+    lines = [f"Comparação de maior bitscore do alvo ({task}) — `{target}`: {target_metric}."]
+    if competitor:
+        competitor_metric = f'{float(comparison["competitor_bitscore"]):g} bits, {float(comparison["competitor_qcov"]):.2%} da query'
+        lines.append(f"Melhor referência competidora nessa comparação — `{competitor}`: {competitor_metric}.")
+        if comparison["specificity_status"] == "TARGET_SPECIFIC":
+            lines.append("A sequência favorece o alvo pelos critérios do painel.")
+        elif comparison["specificity_status"] == "AMBIGUOUS":
+            lines.append(f"Revise o alinhamento com `{competitor}` e os rótulos do painel antes de atribuir a sequência.")
+    support = max(
+        (row for row in iter_rows(run_dir / "read_support.tsv")
+         if row.get("reference_id") == target and row.get("unique_templates") not in ("", None)),
+        key=lambda row: int(row["unique_templates"]),
+        default=None,
+    )
+    if support:
+        locus = support["locus_id"]
+        coverage = next((row for row in iter_rows(run_dir / "coverage.tsv")
+                         if row.get("reference_id") == target and row.get("locus_id") == locus), {})
+        bases = coverage.get("covered_bases_1x") or "NA"
+        lines.append(f"Remapeamento — locus `{locus}` com maior suporte no alvo: {support['unique_templates']} templates; {bases} bases cobertas a 1×.")
+    return "\n\n".join(lines)
 
 
 def render_details(run_dir: str | Path, data: dict) -> str:
@@ -37,8 +73,11 @@ def render_details(run_dir: str | Path, data: dict) -> str:
     reason_counts = Counter()
     best_by_locus = {}
     hsp_path = root / "hsp_evidence.tsv"
+    if not hsp_path.is_file() and (root / "hsp_evidence.tsv.gz").is_file():
+        hsp_path = root / "hsp_evidence.tsv.gz"
     if hsp_path.is_file():
-        with hsp_path.open(encoding="utf-8", newline="") as handle:
+        opener = gzip.open if hsp_path.suffix == ".gz" else Path.open
+        with opener(hsp_path, "rt", encoding="utf-8", newline="") as handle:
             for row in csv.DictReader(handle, delimiter="\t"):
                 hsp_count += 1
                 status = row.get("eligible", "").lower()
@@ -56,7 +95,10 @@ def render_details(run_dir: str | Path, data: dict) -> str:
               for c in candidates}
     matched_queries = {}
     assembler_methods, qids, unique_sequences, accessions = set(), set(), set(), set()
-    for row in iter_rows(root / "fragment_evidence.tsv"):
+    fragment_path = root / "fragment_evidence.tsv"
+    if not fragment_path.is_file() and (root / "fragment_evidence.tsv.gz").is_file():
+        fragment_path = root / "fragment_evidence.tsv.gz"
+    for row in iter_rows(fragment_path):
         for field, values in (("assembly_method", assembler_methods), ("qseqid", qids),
                               ("sequence_sha256", unique_sequences), ("sseqid", accessions)):
             if row.get(field):
@@ -73,7 +115,7 @@ def render_details(run_dir: str | Path, data: dict) -> str:
         "AVAILABLE" if row.get("breadth_1x") not in ("", None) else "NOT_EVALUATED"
         for row in coverage
     )
-    artifact_refs = "`fragment_evidence.tsv`, `hsp_evidence.tsv`, `locus_evidence.tsv`, `competitive_hits.tsv`, `read_support.tsv` e `coverage.tsv`"
+    artifact_refs = f"`{fragment_path.name}`, `{hsp_path.name}`, `locus_evidence.tsv`, `competitive_hits.tsv`, `read_support.tsv` e `coverage.tsv`"
     lines = [
         "## Recuperação e avaliação posterior",
         "",
@@ -81,14 +123,14 @@ def render_details(run_dir: str | Path, data: dict) -> str:
         "",
         "| Etapa/unidade | Contagem | Estado ou definição |",
         "|---|---:|---|",
-        f"| IDs de contigs/query recuperados em alinhamentos | {len(qids)} | qseqid distintos em `fragment_evidence.tsv` |",
+        f"| IDs de contigs/query recuperados em alinhamentos | {len(qids)} | qseqid distintos em `{fragment_path.name}` |",
         f"| Sequências distintas | {len(unique_sequences)} | hashes SHA-256 distintos entre fragmentos alinhados |",
         f"| HSPs | {hsp_count} | todos os HSPs na tabela; elegíveis: {eligible_count}, rejeitados: {rejected_count} |",
         f"| Loci | {locus_count} | linhas de `locus_evidence.tsv` |",
         f"| Accessions de referência | {len(accessions)} | sseqid distintos; não somar como genomas recuperados |",
         f"| Montador(es) registrado(s) | {', '.join(assembler_methods) if assembler_methods else 'NOT_RECORDED'} | campo `assembly_method` das queries alinhadas |",
         f"| Candidatos retidos para avaliação posterior | {len(candidates)} | seleção final: NÃO EXECUTADA neste classificador |",
-        f"| Excluídos por gates de promoção | 0 | nenhum gate de promoção foi executado |",
+        "| Excluídos por gates de promoção | não avaliado | nenhum gate de promoção foi executado; zero não é contagem medida |",
         "",
         "| Classe de candidato | Contagem |",
         "|---|---:|",
@@ -114,14 +156,16 @@ def render_details(run_dir: str | Path, data: dict) -> str:
                       "| Referência | Segmento | Bases alinhadas únicas | Estado |",
                       "|---|---|---:|---|"])
         for reference in data.get("reference_coverage", {}).get("by_reference", []):
-            lines.append(f"| `{reference['reference_id']}` | {reference['segment']} | {reference['aligned_reference_bp']} | {reference['status']} |")
+            bases = reference.get("aligned_reference_bp")
+            bases_cell = "não avaliado" if reference.get("status") == "NOT_EVALUATED" or bases is None else bases
+            lines.append(f"| `{reference['reference_id']}` | {reference['segment']} | {bases_cell} | {reference['status']} |")
         lines.extend(["", "Qualificação científica dos candidatos: NOT_EVALUATED. Disponibilidade para revisão não é elegibilidade para confirmação.", "",
                       "| Candidato/locus | Taxon rotulado na referência | Atribuição no painel |",
                       "|---|---|---|"])
         for candidate in candidates:
             lines.append(f"| `{candidate.get('locus_id', '')}` | {candidate.get('taxon') or 'não informado'} | {candidate.get('taxonomic_status', 'NOT_EVALUATED')} |")
         lines.extend(["", "PANEL_TAXON_PREFERRED indica preferência entre os hits taxonômicos reportados no painel; não confirma espécie. AMBIGUOUS mantém a atribuição em revisão."])
-    lines.extend(["", "## Detalhe por candidato/locus", "", "Identidade e comprimento vêm dos HSPs elegíveis associados ao locus. Cobertura de query = bases cobertas na query / comprimento da query. O candidato continua disponível para avaliação; a classe não é uma seleção final.", "", "| Locus | Query(s) | Referência/accession | Classe | Identidade % | Alinhamento máx. (bp) | Query: cobertas/tamanho | Cobertura da query | Especificidade | Suporte | Cobertura reads | Concordância de montagem |", "|---|---|---|---|---:|---:|---|---:|---|---|---|---|"])
+    lines.extend(["", "## Detalhe por candidato/locus", "", "Identidade e comprimento vêm dos HSPs elegíveis associados ao locus. A cobertura de alinhamento divide as bases alinhadas pelo comprimento da query. A cobertura 1×/3× da evidência graduada mede a fração do locus coberta pelas leituras remapeadas nessas profundidades. Bitscore, e-value e identidade ordenam alinhamentos; são escores de ranqueamento, não probabilidade. Esta tabela não emite um marcador de empate do melhor hit: a linha mostrada é a de maior bitscore já escolhida pela ordenação existente. O candidato continua disponível para avaliação; a classe não é uma seleção final.", "", "| Locus | Query(s) | Referência/accession | Classe | Identidade % | Alinhamento máx. (bp) | Query: bases alinhadas/total | Cobertura de alinhamento da query | Especificidade | Suporte | Cobertura reads | Concordância de montagem |", "|---|---|---|---|---:|---:|---|---:|---|---|---|---|"])
     for candidate in candidates:
         locus_id = candidate.get("locus_id", "")
         best = best_by_locus.get(locus_id, {})
@@ -129,13 +173,18 @@ def render_details(run_dir: str | Path, data: dict) -> str:
         locus_task = locus_tasks.get(locus_id, "")
         matched_query = matched_queries.get((best_qid, candidate.get("reference_id"), locus_task), {})
         qlen = int(matched_query.get("qlen") or 0)
-        qcovered = int(matched_query.get("query_covered_bp") or 0)
-        qcov = qcovered / qlen if qlen else 0.0
+        qcovered = matched_query.get("query_covered_bp")
+        measured = qlen > 0 and qcovered not in (None, "")
+        query_bases = f"{qcovered}/{qlen}" if measured else "NA"
+        query_coverage = f"{int(qcovered) / qlen:.2%}" if measured else "NA"
         lines.append(
-            f"| `{locus_id}` | `{';'.join(candidate.get('query_ids', []))}` | `{candidate.get('reference_id', '')}` | {candidate.get('candidate_class', 'NOT_EVALUATED')} | {best.get('identity_pct', 'NA')} | {best.get('alignment_length', 'NA')} | {qcovered}/{qlen or 'NA'} | {qcov:.3f} | {candidate.get('specificity_status', 'NOT_EVALUATED')} | {candidate.get('support', {}).get('status', 'NOT_EVALUATED')} | {candidate.get('coverage', {}).get('status', 'NOT_EVALUATED')} | {candidate.get('assembly_support', {}).get('status', 'NOT_EVALUATED')} |"
+            f"| `{locus_id}` | `{';'.join(candidate.get('query_ids', []))}` | `{candidate.get('reference_id', '')}` | {candidate.get('candidate_class', 'NOT_EVALUATED')} | {best.get('identity_pct', 'NA')} | {best.get('alignment_length', 'NA')} | {query_bases} | {query_coverage} | {candidate.get('specificity_status', 'NOT_EVALUATED')} | {candidate.get('support', {}).get('status', 'NOT_EVALUATED')} | {candidate.get('coverage', {}).get('status', 'NOT_EVALUATED')} | {candidate.get('assembly_support', {}).get('status', 'NOT_EVALUATED')} |"
         )
     if (root / "candidate_queries.json").is_file():
-        lines.extend(["", "Sequências candidatas para revisão: `candidate_sequences.fa`; alinhamentos e comprimentos: `candidate_sequences.tsv`; origens e hashes: `candidate_queries.json`.",
+        candidate_table = root / "candidate_sequences.tsv"
+        if not candidate_table.is_file() and (root / "candidate_sequences.tsv.gz").is_file():
+            candidate_table = root / "candidate_sequences.tsv.gz"
+        lines.extend(["", f"Sequências candidatas para revisão: `candidate_sequences.fa`; alinhamentos e comprimentos: `{candidate_table.name}`; origens e hashes: `candidate_queries.json`.",
                       "A recuperação inclui contigs e reads resgatados. Ocorrências de uma sequência em reads não equivalem a templates independentes nem confirmam origem viral."])
     else:
         lines.append("Os sinais de resgate direto de reads pertencem ao relatório clássico e não são somados aos contigs/loci acima.")

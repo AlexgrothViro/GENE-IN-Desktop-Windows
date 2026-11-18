@@ -136,7 +136,7 @@ def reference_coverage(candidates):
             "reference_id": reference, "segment": segment,
             "reference_length": entry["length"] or None,
             "reference_intervals": format_intervals(entry["intervals"]),
-            "aligned_reference_bp": interval_size(entry["intervals"]),
+            "aligned_reference_bp": interval_size(entry["intervals"]) if measured else None,
             "status": "PARTIAL" if measured and entry["missing"] else "AVAILABLE" if measured else "NOT_EVALUATED",
         })
     return output
@@ -199,6 +199,9 @@ def classify(sample: str, loci: list[dict[str, str]], competitive: list[dict[str
         key = _candidate_key(locus)
         support = support_by_key.get(key)
         covered = coverage_by_key.get(key)
+        support_status = support.get("support_status", "NOT_EVALUATED") if support else "NOT_EVALUATED"
+        support_measured = support_status == "SUPPORT_AVAILABLE"
+        coverage_measured = bool(covered)
         aligned_query_bp = as_int(locus.get("max_query_covered_bp"))
         query_length = as_int(locus.get("max_query_length"))
         # Apply the existing candidate-length policy to the query span that
@@ -212,7 +215,7 @@ def classify(sample: str, loci: list[dict[str, str]], competitive: list[dict[str
         assembly_key = "|".join(key)
         assembly_support = assembly_by_locus.get(assembly_key, {
             "supporting_assemblers": [],
-            "support_count": 0,
+            "support_count": None,
             "status": "NOT_EVALUATED",
         })
         evaluated_candidates.append({
@@ -234,17 +237,17 @@ def classify(sample: str, loci: list[dict[str, str]], competitive: list[dict[str
             "covered_reference_bp": as_int(locus.get("covered_reference_bp")),
             "candidate_bp": candidate_bp,
             "support": {
-                "status": support.get("support_status", "NOT_EVALUATED") if support else "NOT_EVALUATED",
-                "unique_templates": as_int(support.get("unique_templates")) if support else 0,
-                "distinct_starts": as_int(support.get("distinct_starts")) if support else 0,
-                "proper_pair_templates": as_int(support.get("proper_pair_templates")) if support else 0,
+                "status": support_status,
+                "unique_templates": as_int(support.get("unique_templates")) if support_measured else None,
+                "distinct_starts": as_int(support.get("distinct_starts")) if support_measured else None,
+                "proper_pair_templates": as_int(support.get("proper_pair_templates")) if support_measured else None,
             },
             "coverage": {
-                "status": "AVAILABLE" if covered else "NOT_EVALUATED",
-                "breadth_1x": as_float(covered.get("breadth_1x")) if covered else 0.0,
-                "breadth_3x": as_float(covered.get("breadth_3x")) if covered else 0.0,
-                "median_depth_covered": as_float(covered.get("median_depth_covered")) if covered else 0.0,
-                "max_window_depth_fraction": as_float(covered.get("max_window_depth_fraction")) if covered else 0.0,
+                "status": "AVAILABLE" if coverage_measured else "NOT_EVALUATED",
+                "breadth_1x": as_float(covered.get("breadth_1x")) if coverage_measured else None,
+                "breadth_3x": as_float(covered.get("breadth_3x")) if coverage_measured else None,
+                "median_depth_covered": as_float(covered.get("median_depth_covered")) if coverage_measured else None,
+                "max_window_depth_fraction": as_float(covered.get("max_window_depth_fraction")) if coverage_measured else None,
             },
             "assembly_support": assembly_support,
         })
@@ -286,51 +289,69 @@ def classify(sample: str, loci: list[dict[str, str]], competitive: list[dict[str
     if candidates:
         caveats.append("Candidatos recuperados para triagem humana; DETECTED é o código de recuperação, não confirmação de origem viral ou espécie.")
         if specificity_status == "NON_TARGET_BEST":
-            caveats.append("O melhor alinhamento competitivo é de um não alvo; os candidatos permanecem disponíveis como sinais não confirmados.")
+            caveats.append("O melhor alinhamento competitivo é de um não alvo; os candidatos permanecem disponíveis para revisão humana.")
         elif specificity_status != "TARGET_SPECIFIC":
             caveats.append("A especificidade do grupo alvo não foi estabelecida para todos os candidatos.")
         if any(c["support"]["status"] != "SUPPORT_AVAILABLE" for c in candidates):
-            caveats.append("Suporte por reads não foi medido para todos os candidatos; zero em métricas indisponíveis não representa uma medição.")
+            caveats.append("Suporte por reads não foi medido para todos os candidatos; métrica indisponível fica nula e não é zero medido.")
         if any(c["support"]["status"] == "SUPPORT_AVAILABLE" and c["support"]["unique_templates"] == 0 for c in candidates):
             caveats.append("Há candidato com suporte medido e zero templates independentes registrados.")
-        if control_status not in {"CONTROL_BELOW_SAMPLE", "CONTROL_NOT_DETECTED", "CONTROL_NOT_APPLICABLE"}:
-            caveats.append("Controles ausentes ou com ressalvas; a recuperação não constitui confirmação biológica.")
-        caveats.append("A atribuição taxonômica é condicionada ao painel e aos hits reportados; preferência no painel não confirma espécie.")
+        if control_status == "UNCONTROLLED":
+            caveats.append(
+                "Sem controle negativo nesta execução, a leitura fica em candidato ou atribuição. "
+                "UNCONTROLLED não é um resultado negativo biológico."
+            )
+        elif control_status not in {"CONTROL_BELOW_SAMPLE", "CONTROL_NOT_DETECTED", "CONTROL_NOT_APPLICABLE"}:
+            caveats.append(
+                f"Estado de controle {control_status}: há ressalva de controle. "
+                "A leitura fica em candidato ou atribuição. Isso não afirma falta de controle na amostra."
+            )
+        caveats.append("A atribuição taxonômica é condicionada ao painel e aos hits reportados; preferência no painel não é confirmação de espécie.")
         if any(r["status"] != "AVAILABLE" for r in aligned_references):
-            caveats.append("Intervalos de referência ausentes: a união de bases alinhadas está incompleta ou não foi medida.")
+            caveats.append("Intervalos de referência não informados: a união de bases alinhadas está incompleta ou não foi medida.")
     if analysis_outcome == "NO_EVIDENCE_RECOVERED":
-        # A negative computational result is not a biological claim: it
-        # reports what this analysis did not recover, not that the target is
-        # absent from the sample (sensitivity is not measured/guaranteed).
         caveats.append(
-            "Ausência de evidência recuperada não demonstra ausência do "
-            "vírus na amostra; nenhuma sensibilidade analítica é aferida "
-            "ou garantida por este resultado."
+            "Nenhum candidato acima do limiar nas condições desta análise. "
+            "A falta de candidato nesta análise não exclui a presença do alvo na amostra."
         )
     gates: list[dict] = []
 
+    def _max_measured(values):
+        present = [item for item in values if item is not None]
+        return max(present) if present else None
+
+    reference_coverage_status = (
+        "NOT_EVALUATED" if not aligned_references or all(r["status"] == "NOT_EVALUATED" for r in aligned_references)
+        else "AVAILABLE" if all(r["status"] == "AVAILABLE" for r in aligned_references)
+        else "PARTIAL"
+    )
+    if reference_coverage_status == "NOT_EVALUATED":
+        total_nonredundant_reference_bp = None
+    else:
+        total_nonredundant_reference_bp = sum(
+            item["aligned_reference_bp"] for item in aligned_references
+            if item["status"] != "NOT_EVALUATED"
+        )
     metrics = {
         "candidate_count": len(candidates),
         "available_candidate_count": len(candidates),
-        "promotion_eligible_candidate_count": 0,
-        "qualifying_loci": 0,
+        "promotion_eligible_candidate_count": None,
+        "qualifying_loci": None,
         "qualification_status": "NOT_EVALUATED",
-        "total_nonredundant_reference_bp": sum(item["aligned_reference_bp"] for item in aligned_references),
-        "reference_coverage_status": (
-            "NOT_EVALUATED" if not aligned_references or all(r["status"] == "NOT_EVALUATED" for r in aligned_references)
-            else "AVAILABLE" if all(r["status"] == "AVAILABLE" for r in aligned_references)
-            else "PARTIAL"
+        "total_nonredundant_reference_bp": total_nonredundant_reference_bp,
+        "reference_coverage_status": reference_coverage_status,
+        "unique_templates": _max_measured(item["unique_templates"] for item in matched_support),
+        "distinct_starts": _max_measured(item["distinct_starts"] for item in matched_support),
+        "proper_pair_templates": _max_measured(item["proper_pair_templates"] for item in matched_support),
+        "breadth_1x": _max_measured(item["breadth_1x"] for item in matched_coverage),
+        "breadth_3x": _max_measured(item["breadth_3x"] for item in matched_coverage),
+        "median_depth_covered": _max_measured(item["median_depth_covered"] for item in matched_coverage),
+        "max_window_depth_fraction": _max_measured(item["max_window_depth_fraction"] for item in matched_coverage),
+        "multi_assembler_locus_count": (
+            None if not assembly_concordance
+            else as_int(assembly_concordance.get("multi_assembler_locus_count"))
         ),
-        "unique_templates": max((item["unique_templates"] for item in matched_support), default=0),
-        "distinct_starts": max((item["distinct_starts"] for item in matched_support), default=0),
-        "proper_pair_templates": max((item["proper_pair_templates"] for item in matched_support), default=0),
-        "breadth_1x": max((item["breadth_1x"] for item in matched_coverage), default=0.0),
-        "breadth_3x": max((item["breadth_3x"] for item in matched_coverage), default=0.0),
-        "median_depth_covered": max((item["median_depth_covered"] for item in matched_coverage), default=0.0),
-        "max_window_depth_fraction": max((item["max_window_depth_fraction"] for item in matched_coverage), default=0.0),
-        "multi_assembler_locus_count": as_int(
-            assembly_concordance.get("multi_assembler_locus_count")
-        ),
+        "unavailable_metric_encoding": "null",
     }
 
     document = {
@@ -369,6 +390,12 @@ def classify(sample: str, loci: list[dict[str, str]], competitive: list[dict[str
         },
         "library_mode": library_mode,
         "metrics": metrics,
+        "validation_domain": "PENDENTE DE DECISÃO DO AUTOR",
+        "validation_domain_not_evaluated": (
+            "Tarefa/uso, resolução taxonômica, catálogo e versão, plataforma/biblioteca, "
+            "matrizes, significado de poucas reads, interferentes e custo dos erros "
+            "não estão decididos. Esta execução não preenche esses campos."
+        ),
         # Read-only compatibility aliases for the existing dashboard/API.
         "specificity_status": specificity_status,
         "coverage_status": coverage_status,

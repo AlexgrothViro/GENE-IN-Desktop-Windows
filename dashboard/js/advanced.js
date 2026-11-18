@@ -30,7 +30,7 @@ function moduleRoute(title, description, href) {
 
 export async function renderAdvanced(store) {
   const { root, body } = advancedShell(
-    pageHeader("Gene-In", "Ferramentas de análise", "Execute análises, explore resultados e compare arquivos identificados."),
+    pageHeader("Gene-In", "Ferramentas de análise", "Execute análises, explore resultados e compare arquivos encontrados."),
     "advanced",
   );
   body.append(
@@ -221,7 +221,7 @@ function configEditor(store, values) {
       return false;
     }
   };
-  host.append(hostGrid, button("Validar índice", validateHost, "secondary"), h("p", { text: "Validar apenas verifica o índice; use Salvar configuração para persistir o prefixo." }), hostStatus);
+  host.append(hostGrid, button("Conferir índice", validateHost, "secondary"), h("p", { text: "Conferir apenas verifica o índice; use Salvar configuração para persistir o prefixo." }), hostStatus);
   const advanced = h("details", {}, [h("summary", { text: "Configuração avançada" })]);
   const advancedGrid = h("div", { class: "grid grid--2", style: "margin-top: 16px" });
   CONFIG_FIELDS.slice(9).forEach((item) => advancedGrid.append(configControl(item, values)));
@@ -272,7 +272,7 @@ export async function renderSettings(store) {
     body.append(...configEditor(store, values));
     body.append(panel("Configuração padrão global salva", [h("div", { id: "effective-config-table" }, dataTable([{ key: "key", label: "Chave" }, { key: "value", label: "Valor" }], rows, "Configuração salva"))]));
     body.append(sampleImportCard(store));
-    const dbBuild = panel("Preparar banco viral", [
+    const dbBuild = panel("Preparar banco de referência", [
       h("p", { text: "Use um alvo do catálogo ou informe uma query NCBI para qualquer vírus fora da lista." }),
     ]);
     const dbName = h("select", { id: "build-db-name" });
@@ -282,7 +282,7 @@ export async function renderSettings(store) {
       const value = typeof target === "string" ? target : (target.id || target.key || "");
       const label = typeof target === "string" ? target : (target.label || target.display_name || target.name || value);
       if (value) {
-        const groupName = value.startsWith("picornaviridae_") ? "Família Picornaviridae" : "Alvos específicos";
+        const groupName = value.startsWith("picornaviridae_") ? "Família Picornaviridae" : "Perfis históricos";
         if (groupName !== dbGroupName) { dbGroup = h("optgroup", { label: groupName }); dbName.append(dbGroup); dbGroupName = groupName; }
         dbGroup.append(h("option", { value, text: label + (target.reference_size_bytes != null ? ` — referência local: ${target.reference_size_bytes} bytes` : " — tamanho local indisponível") }));
       }
@@ -361,9 +361,10 @@ export async function renderSettings(store) {
       manifestExport,
     ]), field("Query do banco customizado (quando aplicável)", batchQuery), field("Filtro do lote", hostMode),
       field("Nome do hospedeiro", hostName), field("Prefixo do índice do hospedeiro", hostIndex),
-      field("Importar manifesto TSV", manifestText), button("Validar e importar manifesto", async () => {
+      field("Importar manifesto TSV", manifestText, "Use caminhos relativos à pasta de dados do Gene-In, por exemplo data/raw/AMOSTRA_R1.fastq.gz e data/raw/AMOSTRA_R2.fastq.gz."), button("Conferir e importar manifesto", async () => {
       try {
         const result = await postJSON("/api/evidence/manifests/import", { content: manifestText.value });
+        if (!result.valid || !result.manifest_id) throw new Error(result.error || "Manifesto inválido. Confira os caminhos e as linhas informadas.");
         const option = h("option", { value: result.manifest_id, text: result.manifest_id });
         manifestSelect.append(option); manifestSelect.value = result.manifest_id; updateExport();
         toast(`Manifesto importado: ${result.manifest_id}`);

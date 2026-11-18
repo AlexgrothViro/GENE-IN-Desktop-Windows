@@ -50,6 +50,7 @@ bash "$ROOT/scripts/evidence/run.sh" \
 FINAL="$WORK/evidence/runs/b4-test-run-0001"
 python3 - "$FINAL" <<'PY'
 import csv
+import gzip
 import json
 import sys
 from pathlib import Path
@@ -63,14 +64,14 @@ with (root / "sample_evidence.json").open(encoding="utf-8") as handle:
     evidence = json.load(handle)
 with (root / "competitive_hits.tsv").open(encoding="utf-8", newline="") as handle:
     competitive = list(csv.DictReader(handle, delimiter="\t"))
-for name in ("blastn-short.tsv", "blastn.tsv"):
+for name in ("blastn-short.tsv.gz", "blastn.tsv.gz"):
     if not (root / name).is_file():
         raise SystemExit(f"generated BLAST artifact was not preserved: {name}")
 blast_paths = {
     record["path"] for key, record in provenance["artifacts"].items()
     if key.startswith("blast_")
 }
-if blast_paths != {"blastn-short.tsv", "blastn.tsv"}:
+if blast_paths != {"blastn-short.tsv.gz", "blastn.tsv.gz"}:
     raise SystemExit("generated BLAST provenance is not run-relative and durable")
 if provenance["parameters"]["blast_search_complete"] != "true":
     raise SystemExit("BLAST search was not recorded as complete")

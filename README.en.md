@@ -72,3 +72,4 @@ The label shown in the report and the panel is `CANDIDATOS_PARA_REVISAO` when ca
 Functional synthetic checks do not establish biological accuracy, clinical sensitivity, superiority or recovery of every fragment. The historical 27-library campaign belongs to an earlier configuration and retains its failed G0.8 gate. See [validation scope](docs/validacao.md).
 
 The [Gene-In Limited Public Use License v1.0](LICENSE) permits academic evaluation, education and non-commercial research. Redistribution, modification and other restricted uses require prior written permission from the copyright holder. [Third-party terms](THIRD_PARTY_NOTICES.md) apply separately. Cite **Alexsander Groth, Gene-In, version 2.0.2, 2026**, the source commit, databases and parameters; see [CITATION.cff](CITATION.cff) and the [citation guide](docs/citacao.md).
+

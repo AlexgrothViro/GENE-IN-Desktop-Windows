@@ -40,8 +40,8 @@ class ScientificCorrectionsTests(unittest.TestCase):
         self.assertEqual(value["evidence_label"], "Candidatos recuperados")
         self.assertEqual(value["specificity_status"], "NON_TARGET_BEST")
         self.assertEqual(value["metrics"]["available_candidate_count"], 1)
-        self.assertEqual(value["metrics"]["promotion_eligible_candidate_count"], 0)
-        self.assertEqual(value["metrics"]["qualifying_loci"], 0)
+        self.assertIsNone(value["metrics"]["promotion_eligible_candidate_count"])
+        self.assertIsNone(value["metrics"]["qualifying_loci"])
         self.assertEqual(value["candidates"][0]["availability_status"], "AVAILABLE_FOR_REVIEW")
         report = render(value)
         self.assertEqual(value["analysis_outcome"], "EVIDENCE_RECOVERED")
@@ -72,7 +72,8 @@ class ScientificCorrectionsTests(unittest.TestCase):
 
     def test_missing_coordinates_are_not_invented_from_covered_count(self):
         value = run([locus(intervals="")], [])
-        self.assertEqual(value["metrics"]["total_nonredundant_reference_bp"], 0)
+        self.assertIsNone(value["metrics"]["total_nonredundant_reference_bp"])
+        self.assertIsNone(value["reference_coverage"]["by_reference"][0]["aligned_reference_bp"])
         self.assertEqual(value["metrics"]["reference_coverage_status"], "NOT_EVALUATED")
         self.assertEqual(value["reference_coverage"]["by_reference"][0]["status"], "NOT_EVALUATED")
 
@@ -141,7 +142,7 @@ class ScientificCorrectionsTests(unittest.TestCase):
             with patch.object(service, '_run', return_value=('id', directory, {}, {'valid_alpha2': True}, {})):
                 response = service.summary('id')
             self.assertEqual(response['metadata']['evidence_label'], 'Candidatos recuperados')
-            self.assertEqual(response['promotion_summary']['eligible'], 0)
+            self.assertIsNone(response['promotion_summary']['eligible'])
             self.assertEqual(response['availability_summary']['available'], 1)
             self.assertEqual(response['availability_summary']['qualification_status'], 'NOT_EVALUATED')
             self.assertEqual(response['candidates'][0]['specificity_status'], 'NON_TARGET_BEST')

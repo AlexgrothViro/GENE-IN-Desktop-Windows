@@ -140,7 +140,7 @@ class Etapa6DashboardCommunicationTests(unittest.TestCase):
         self.assertEqual(payload["metadata"]["reported_conclusion"], "NO_EVIDENCE_RECOVERED")
         self.assertFalse(payload["metadata"]["shadow_mode"])
         self.assertEqual(payload["metadata"]["analysis_outcome"], payload["metadata"]["reported_conclusion"])
-        self.assertTrue(any("não demonstra ausência" in item for item in payload["caveats"]))
+        self.assertTrue(any("Nenhum candidato acima do limiar nas condições desta análise" in item for item in payload["caveats"]))
         self.assertEqual(payload["controls"]["status"], "UNCONTROLLED")
 
 

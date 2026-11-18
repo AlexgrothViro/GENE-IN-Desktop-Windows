@@ -1,6 +1,6 @@
 # Gene-In Desktop — Windows e WSL2
 
-Aplicação desktop em desenvolvimento 0.1.8 sobre Gene-In 2.0.2, base d3aab5742683a80a74c31f4f3d7786b400ec945b. Interface Electron 45.2.3 e motor original Linux. REA/Bancada/Geneious e Builder separado não integram este produto.
+Aplicação desktop em desenvolvimento 0.1.8 sobre Gene-In 2.0.2, base d3aab5742683a80a74c31f4f3d7786b400ec945b. Gene-In apoia detecção e identificação viral por metagenômica com relatório de evidência graduada; a recuperação de fragmentos curtos é complementar. Os resultados apoiam revisão especializada e não constituem diagnóstico clínico. Interface Electron 45.2.3 e motor original Linux. REA/Bancada/Geneious e Builder separado não integram este produto.
 
 Alvo técnico desta candidata: Windows 11 x64, build 22000 ou posterior. Windows 10 e ARM não foram validados e ficam fora da promessa de suporte atual. Essa restrição é uma decisão técnica registrada, não uma afirmação de incompatibilidade universal do WSL com Windows 10.
 
@@ -14,7 +14,7 @@ Alvo técnico desta candidata: Windows 11 x64, build 22000 ou posterior. Windows
 
 O ambiente é criado pelo próprio aplicativo: não é preciso instalar uma distribuição Linux nem criar conta ou senha no WSL. Antes da primeira preparação, **Local dos dados…** permite escolher a pasta de um disco local que receberá o disco virtual do ambiente, com ferramentas, amostras, bancos e resultados. Sem escolha, o local é a pasta de dados do aplicativo em %LOCALAPPDATA%. Pastas de rede não são aceitas, e o local não é alterado pelo aplicativo depois que o ambiente existe.
 
-Bancos não acompanham o instalador. Prepare ou importe as referências pelos percursos existentes do painel. Falha de requisito continua sendo falha, nunca resultado negativo.
+Bancos não acompanham o instalador. No painel, abra **Nova análise → Banco viral**, escolha um perfil disponível ou **Outro vírus — query NCBI**, e clique em **Preparar banco selecionado**. Essa ação baixa referências do NCBI e cria índices locais; exige internet, espaço e tempo. Escolher um banco não o prepara automaticamente: aguarde a conclusão e confira o manifesto local antes de continuar. Esta tela não importa um arquivo FASTA local. Falha de requisito continua sendo falha, nunca resultado negativo.
 
 ## Dados e processos
 
@@ -50,7 +50,7 @@ Para repetir a preparação, clique em Encerrar painel e em Preparar / reparar G
 
 ## Desenvolvimento e pacote
 
-Em desktop/: npm ci, npm test, npm run dist. O instalador NSIS é gerado em desktop/dist/. npm start usa o arquivo preparado por npm run prepare:source.
+Em desktop/: npm ci, npm test, npm run dist. O instalador NSIS é gerado em desktop/dist/ com o recibo CANDIDATO.json, o manifesto ASSETS.json e o arquivo SHA256SUMS.txt para conferência independente do instalador. npm start usa o arquivo preparado por npm run prepare:source.
 
 O arquivo fonte do motor inclui apenas diretórios e arquivos explicitamente enumerados. Não inclui .git, amostras, resultados, ambientes ou os registros de desenvolvimento de docs/desenvolvimento. Licença original e avisos de terceiros permanecem na árvore. O pacote baixa as ferramentas de suas fontes configuradas; não inclui bancos biológicos.
 

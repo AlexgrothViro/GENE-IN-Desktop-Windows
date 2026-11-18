@@ -1,0 +1,18 @@
+{
+  "desktop_commit": "9a09c3a05330a394489663df462dc6cbcf06a794",
+  "desktop_version": "0.1.7",
+  "upstream_commit": "d3aab5742683a80a74c31f4f3d7786b400ec945b",
+  "epoch": 1794285621,
+  "environment_id": "219ad94688538ab70dd5fc369b741c496219868fbe0de311ab35a970e9fffbe9",
+  "environment_recipe_version": 2,
+  "data_schema": 1,
+  "session_protocol": 2,
+  "source_archive_sha256": "a81d5704b709dae96535934f2fa8a08802930b298bdc64ca0e7791d15166dca3",
+  "installer": "Gene-In-Desktop-0.1.7-Windows-x64.exe",
+  "installer_bytes": 122690060,
+  "installer_sha256": "b93c7327f3ed72ecf723e7537f30ecb846e5a226cfbec2019f3688a1df87a8b6",
+  "app_asar_bytes": 116695,
+  "app_asar_sha256": "ce9a85410174b333d4621f7839ad4397c7196d1acc8dc47d489f616581e2433a",
+  "assets_manifest": "ASSETS.json",
+  "state": "ENGINEERING_CANDIDATE"
+}

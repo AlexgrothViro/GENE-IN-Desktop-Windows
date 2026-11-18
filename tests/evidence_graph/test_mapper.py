@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import gzip
 from pathlib import Path
 
 import pytest
@@ -62,6 +63,24 @@ def test_reader_alpha2_promoted(tmp_path):
     assert errors == []
     source = read(_request(run_dir, tmp_path / "output" / "alpha2"))
     assert source.run_id == "fixture-alpha2-run"
+
+
+def test_reader_accepts_compressed_required_fragment_artifact(tmp_path):
+    run_dir = materialize_run("no_hsp", root=tmp_path)
+    fragment = run_dir / "fragment_evidence.tsv"
+    compressed = run_dir / "fragment_evidence.tsv.gz"
+    with gzip.open(compressed, "wb", compresslevel=1) as handle:
+        handle.write(fragment.read_bytes())
+    fragment.unlink()
+    from tests.evidence_graph.mapper_fixtures import write_manifest, write_success
+    write_manifest(run_dir)
+    write_success(run_dir)
+
+    request = _request(run_dir, tmp_path / "output" / "compressed")
+    assert verify_promotion(request) == []
+    source = read(request)
+    assert "fragment_evidence.tsv" in source.tables
+    assert "fragment_evidence.tsv" in source.digests
 
 
 def _rewrite_manifest(run_dir: Path, manifest: dict) -> None:

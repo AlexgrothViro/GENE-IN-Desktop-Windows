@@ -1,5 +1,7 @@
 # Projeto de validação de competição com decoys e remapeamento
 
+Registro histórico datado de 02/11/2026. O desenho abaixo, inclusive fundo de hospedeiro suíno e a lista PTV, PSV, SVA e EV-G, é o pedido daquela proposta. Não foi invalidado. Não é requisito atual. Não preenche o domínio de validação, que permanece PENDENTE DE DECISÃO DO AUTOR para tarefa/uso, resolução taxonômica, catálogo e versão, plataforma/biblioteca, matrizes, significado de poucas reads, interferentes e custo dos erros.
+
 - Status: **PROPOSTA DE PRÉ-REGISTRO — NÃO EXECUTAR** (02/11/2026).
 - Responsáveis pelas decisões: **Alexsander e Orientador**. Executor previsto: Antigravity, no Argon, após aprovação registrada.
 - FATO: este documento não contém resultados de piloto ou de corrida principal. Não foram escolhidos acessos, margem definitiva ou tamanho de amostra.

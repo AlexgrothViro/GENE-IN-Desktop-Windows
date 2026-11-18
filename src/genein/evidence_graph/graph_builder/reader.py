@@ -15,12 +15,17 @@ from genein.evidence_graph.graph_builder.parse import (
 from genein.evidence_graph.graph_builder.types import BuildRequest, SourceArtifacts
 
 SUCCESS_STATUSES = frozenset({"done", "done_with_warning"})
+CONTRACT_TSV_NAMES = frozenset(
+    name for name in (REQUIRED_TSV | CONTRACT_022_ARTIFACTS | OPTIONAL_ARTIFACTS)
+    if name.endswith(".tsv")
+)
 CONTRACT_DISK_NAMES = frozenset(
     REQUIRED_TSV
     | REQUIRED_JSON
     | CONTRACT_022_ARTIFACTS
     | OPTIONAL_ARTIFACTS
     | {"SUCCESS.json", "artifact_manifest.json", "evidence_report.md", "run_state.json"}
+    | {f"{name}.gz" for name in CONTRACT_TSV_NAMES}
 )
 
 
@@ -111,13 +116,13 @@ def verify_promotion(request: BuildRequest) -> list[str]:
             errors.append("SUCCESS.artifact_manifest_sha256 diverge do manifesto")
 
     for name in sorted(REQUIRED_TSV | REQUIRED_JSON):
-        if name not in files:
+        if name not in files and f"{name}.gz" not in files:
             errors.append(f"artefato obrigatório ausente do manifesto: {name}")
 
     mapper_source_version = success.get("mapper_source_version")
     if mapper_source_version == "0.2.2":
         for name in sorted(CONTRACT_022_ARTIFACTS):
-            if name not in files:
+            if name not in files and f"{name}.gz" not in files:
                 errors.append(
                     f"contrato 0.2.2 incompleto: {name} obrigatório quando "
                     "mapper_source_version=0.2.2"
@@ -181,12 +186,17 @@ def verify_promotion(request: BuildRequest) -> list[str]:
         if not path.is_file():
             continue
         name = path.name
-        if name in CONTRACT_DISK_NAMES and name not in files and name not in {
+        canonical_name = name[:-3] if name.endswith(".tsv.gz") else name
+        is_contract_name = (
+            name in CONTRACT_DISK_NAMES
+            or canonical_name in (REQUIRED_TSV | REQUIRED_JSON | CONTRACT_022_ARTIFACTS | OPTIONAL_ARTIFACTS)
+        )
+        if is_contract_name and name not in files and name not in {
             "SUCCESS.json", "artifact_manifest.json",
         }:
             # SUCCESS/manifest are commit metadata, not in files map by design in some layouts;
             # still flag other contract names sitting undeclared.
-            if name in (REQUIRED_TSV | REQUIRED_JSON | CONTRACT_022_ARTIFACTS | OPTIONAL_ARTIFACTS | {"evidence_report.md", "run_state.json"}):
+            if canonical_name in (REQUIRED_TSV | REQUIRED_JSON | CONTRACT_022_ARTIFACTS | OPTIONAL_ARTIFACTS | {"evidence_report.md", "run_state.json"}):
                 errors.append(f"artefato de contrato não declarado no manifesto: {name}")
 
     return errors
@@ -200,17 +210,20 @@ def read(request: BuildRequest) -> SourceArtifacts:
         raise ValueError("; ".join(errors))
 
     manifest = _load_json(run_dir / "artifact_manifest.json")
-    digests = manifest["files"]
+    digests = dict(manifest["files"])
     success = _load_json(run_dir / "SUCCESS.json")
 
     tables: dict[str, list[dict[str, str]]] = {}
     documents: dict[str, dict] = {"SUCCESS.json": success}
 
-    for relative in digests:
+    for relative in list(digests):
         path = run_dir / relative
         try:
-            if relative.endswith(".tsv"):
-                tables[relative] = read_tsv(path)
+            if relative.endswith(".tsv") or relative.endswith(".tsv.gz"):
+                canonical = relative[:-3] if relative.endswith(".tsv.gz") else relative
+                tables[canonical] = read_tsv(path)
+                if canonical != relative:
+                    digests.setdefault(canonical, digests[relative])
             elif relative.endswith(".json") and relative != "artifact_manifest.json":
                 documents[relative] = _load_json(path)
         except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:

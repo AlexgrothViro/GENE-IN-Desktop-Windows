@@ -1,0 +1,328 @@
+{
+  "activation_record_id": "OPEN-ANALYSIS",
+  "activation_record_sha256": "4fba0cba0cd107d1fe402500d2c5eee0029908462dfd2c287a7df572411b91bb",
+  "analysis_outcome": "EVIDENCE_RECOVERED",
+  "candidates": [
+    {
+      "assembly_support": {
+        "status": "NOT_EVALUATED",
+        "support_count": 0,
+        "supporting_assemblers": []
+      },
+      "availability_status": "AVAILABLE_FOR_REVIEW",
+      "blocking_reasons": [],
+      "candidate_bp": 4965,
+      "candidate_class": "LOCUS_CANDIDATE",
+      "candidate_id": "LOCUS_c481f394f014",
+      "category": "UNLABELED",
+      "coverage": {
+        "breadth_1x": 0.0,
+        "breadth_3x": 0.0,
+        "max_window_depth_fraction": 0.0,
+        "median_depth_covered": 0.0,
+        "status": "NOT_EVALUATED"
+      },
+      "covered_reference_bp": 4965,
+      "locus_id": "LOCUS_c481f394f014",
+      "orientation": "+",
+      "promotion_status": "AVAILABLE",
+      "qualification_status": "NOT_EVALUATED",
+      "query_ids": [
+        "NODE_1_length_4965_cov_8.960720"
+      ],
+      "reference_id": "e4_target",
+      "reference_intervals": "9-4973",
+      "reference_length": 5000,
+      "segment": "unsegmented",
+      "specificity_status": "NOT_EVALUATED",
+      "support": {
+        "distinct_starts": 0,
+        "proper_pair_templates": 0,
+        "status": "NOT_EVALUATED",
+        "unique_templates": 0
+      },
+      "task": "blastn",
+      "taxon": "",
+      "taxonomic_flags": [],
+      "taxonomic_scope": "REPORTED_LABELLED_PANEL_ONLY",
+      "taxonomic_status": "NOT_EVALUATED"
+    }
+  ],
+  "caveats": [
+    "Candidatos recuperados para triagem humana; DETECTED é o código de recuperação, não confirmação de origem viral ou espécie.",
+    "A especificidade do grupo alvo não foi estabelecida para todos os candidatos.",
+    "Suporte por reads não foi medido para todos os candidatos; zero em métricas indisponíveis não representa uma medição.",
+    "Controles ausentes ou com ressalvas; a recuperação não constitui confirmação biológica.",
+    "A atribuição taxonômica é condicionada ao painel e aos hits reportados; preferência no painel não confirma espécie."
+  ],
+  "control_status": "UNCONTROLLED",
+  "controls": {
+    "metrics": {},
+    "status": "UNCONTROLLED"
+  },
+  "coverage": {
+    "by_candidate": [
+      {
+        "breadth_1x": 0.0,
+        "breadth_3x": 0.0,
+        "candidate_id": "LOCUS_c481f394f014",
+        "max_window_depth_fraction": 0.0,
+        "median_depth_covered": 0.0,
+        "status": "NOT_EVALUATED"
+      }
+    ],
+    "status": "COVERAGE_UNAVAILABLE"
+  },
+  "coverage_status": "COVERAGE_UNAVAILABLE",
+  "evidence_label": "Candidatos recuperados",
+  "evidence_level": "DETECTED",
+  "execution_status": "done",
+  "library_mode": "unknown",
+  "metrics": {
+    "available_candidate_count": 1,
+    "breadth_1x": 0.0,
+    "breadth_3x": 0.0,
+    "candidate_count": 1,
+    "distinct_starts": 0,
+    "max_window_depth_fraction": 0.0,
+    "median_depth_covered": 0.0,
+    "multi_assembler_locus_count": 0,
+    "promotion_eligible_candidate_count": 0,
+    "proper_pair_templates": 0,
+    "qualification_status": "NOT_EVALUATED",
+    "qualifying_loci": 0,
+    "reference_coverage_status": "AVAILABLE",
+    "total_nonredundant_reference_bp": 4965,
+    "unique_templates": 0
+  },
+  "pipeline_version": "2.0.0-alpha.2",
+  "profile_id": "open-analysis",
+  "profile_sha256": "2f69e4c2463ab779355fd709718786001fbe31866560240ad1c9d7334d41ec00",
+  "profile_version": "3.0",
+  "promotion_gates": [],
+  "provenance": {
+    "artifacts": {
+      "blast_blastn-short_e4canonR_candidate_short.tsv": {
+        "path": "/tmp/before-e2e/genein-e4-e2e.BOhGEA/pipeline/results/blast/e4canonR_candidate_short.tsv",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "size": 0
+      },
+      "blast_blastn_e4canonR_candidate_conventional.tsv": {
+        "path": "/tmp/before-e2e/genein-e4-e2e.BOhGEA/pipeline/results/blast/e4canonR_candidate_conventional.tsv",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "size": 0
+      },
+      "blast_blastn_e4canonR_spades_vs_db.tsv": {
+        "path": "/tmp/before-e2e/genein-e4-e2e.BOhGEA/pipeline/results/blast/e4canonR_spades_vs_db.tsv",
+        "sha256": "24cec52a103d8165ba6d7a221da4f72a5ba65fdb92d2b02c45415731246916ba",
+        "size": 99
+      },
+      "candidate_queries_manifest": {
+        "path": "/tmp/before-e2e/genein-e4-e2e.BOhGEA/pipeline/results/short_fragments/e4canonR_candidate_queries.json",
+        "sha256": "d214d5e2daa57c853932619a1b7e0dfa3598b39f84641eb7960efa923aafba58",
+        "size": 1075
+      },
+      "database_generation_manifest": {
+        "path": "/tmp/before-e2e/genein-e4-e2e.BOhGEA/blastdb/e4target.db-manifest.json",
+        "sha256": "65ada70bafb6fd85c33ffef67191dafa41d2df418ae49a458d481591fbde1fe6",
+        "size": 1587
+      },
+      "e1_activation_policy": {
+        "path": "/tmp/genein-0694ec6/config/evidence_activation.json",
+        "sha256": "34419dfec57a285e60766e79df15bd4c5aeab34e4ffa7b5fe5ff0d9f1912586b",
+        "size": 285
+      },
+      "fastp_report": {
+        "path": "/tmp/before-e2e/genein-e4-e2e.BOhGEA/pipeline/results/qc/e4canonR_fastp.json",
+        "sha256": "b08ac2d79c9332b8916eae8d51976aa6db3a36f2c4f4cb06776412d73c826a37",
+        "size": 94936
+      },
+      "hsp_evidence": {
+        "path": "hsp_evidence.tsv",
+        "sha256": "e13f4f081cfff90d30dd8b72a43e41187a102f435e1019930a32a2838a3c50ec",
+        "size": 451
+      },
+      "input_r1": {
+        "path": "/tmp/before-e2e/genein-e4-e2e.BOhGEA/pipeline/data/cleaned/e4canonR_R1.clean.fastq.gz",
+        "sha256": "1cecc2d54e7a6fcb7de60209f126f87c9e1e4e4d9885ac932b33e5bef766aa76",
+        "size": 7929
+      },
+      "input_r2": {
+        "path": "/tmp/before-e2e/genein-e4-e2e.BOhGEA/pipeline/data/cleaned/e4canonR_R2.clean.fastq.gz",
+        "sha256": "0a288f3dee207b264b63ce100dbe4c4cad3a91b961f3364ceab6af1e37e3fe55",
+        "size": 8006
+      },
+      "queries": {
+        "path": "/tmp/before-e2e/genein-e4-e2e.BOhGEA/pipeline/results/short_fragments/e4canonR_candidate_queries.fa",
+        "sha256": "aa972196260fe07fa6c8e81e484008ae7ce3e7f12d58636fe41ab061019a1eec",
+        "size": 4999
+      },
+      "search_profile_manifest": {
+        "path": "/tmp/before-e2e/genein-e4-e2e.BOhGEA/pipeline/results/blast/e4canonR_search_profile.json",
+        "sha256": "1bd732326c7c9c80f53e38339f098283ac6840a48047606245b5951e84d2f437",
+        "size": 2997
+      },
+      "template_lineage": {
+        "path": "template_lineage.tsv",
+        "sha256": "7ffb05ee481ddc1b34e9854414a8b90901013caa4b2693f1cb7ceb1cd19a3879",
+        "size": 272
+      }
+    },
+    "config_path": "/tmp/genein-0694ec6/config/evidence_profiles.json",
+    "config_sha256": "1d9c10c77f0665cab20c53ef36142a0c962c761c57bbd474113aebb956fecdfc",
+    "parameters": {
+      "activation_policy_context": "public",
+      "activation_record_id": "OPEN-ANALYSIS",
+      "activation_record_sha256": "4fba0cba0cd107d1fe402500d2c5eee0029908462dfd2c287a7df572411b91bb",
+      "blast_database_sequence_count": "unknown",
+      "blast_evalue": "unknown",
+      "blast_gapextend": "unknown",
+      "blast_gapopen": "unknown",
+      "blast_max_target_seqs": "unknown",
+      "blast_parameter_source": "external_input_unverified",
+      "blast_search_complete": "false",
+      "blast_tasks": "blastn=/tmp/before-e2e/genein-e4-e2e.BOhGEA/pipeline/results/blast/e4canonR_spades_vs_db.tsv,blastn-short=/tmp/before-e2e/genein-e4-e2e.BOhGEA/pipeline/results/blast/e4canonR_candidate_short.tsv,blastn=/tmp/before-e2e/genein-e4-e2e.BOhGEA/pipeline/results/blast/e4canonR_candidate_conventional.tsv",
+      "blastn-short_penalty": "unknown",
+      "blastn-short_reward": "unknown",
+      "blastn-short_word_size": "unknown",
+      "blastn_penalty": "unknown",
+      "blastn_reward": "unknown",
+      "blastn_word_size": "unknown",
+      "bowtie2_mode": "--very-sensitive-local",
+      "candidate_recovery_policy": "fragment_recovery_20_100_v1",
+      "dedup_without_umi": "disabled",
+      "dust": "yes",
+      "evidence_ceiling": "UNRESTRICTED",
+      "expected_target": "",
+      "host_accession": "",
+      "host_filter_bowtie2_mode": "not_applicable",
+      "host_filter_enabled": "false",
+      "host_filter_read_policy": "not_applicable",
+      "host_filter_samtools_flags": "not_applicable",
+      "host_filter_status": "disabled_no_host_declared",
+      "host_index_kind": "not_applicable",
+      "host_index_prefix": "",
+      "host_min_alignment_rate": "50",
+      "host_name": "",
+      "locus_gap_bp": "100",
+      "minimum_base_quality": "20",
+      "minimum_mapq": "10",
+      "profile_id": "open-analysis",
+      "profile_sha256": "2f69e4c2463ab779355fd709718786001fbe31866560240ad1c9d7334d41ec00",
+      "profile_version": "3.0",
+      "qc_adapter_r1": "automatic_detection",
+      "qc_adapter_r2": "automatic_detection",
+      "qc_min_length": "20",
+      "qc_minimum_overlap_bp": "30",
+      "qc_overlap_correction": "true",
+      "qc_paired_adapter_detection": "true",
+      "qc_qualified_quality_phred": "20",
+      "qc_status": "completed",
+      "require_proper_pair_shotgun": "true",
+      "role": "sample",
+      "run_id": "e4canonR1run",
+      "sample_id": "e4canonR",
+      "samtools_depth_filter": "-aa -q 20 -Q 10",
+      "samtools_view_filter": "-F 2304 -q 10",
+      "shadow_mode": "false",
+      "soft_masking": "true",
+      "umi_random_seed": "1"
+    },
+    "pipeline_version": "2.0.0-alpha.2",
+    "platform": "Linux-6.12.113+-x86_64-with-glibc2.39",
+    "schema_version": "2.0",
+    "software_version": "2.0.2",
+    "source_commit": "0694ec644aa41e54a1afe0c070880839d3b39984",
+    "tools": {
+      "blastn": {
+        "executable": "/usr/bin/blastn",
+        "sha256": "f27531a670048a49cfee0e9832094fa029f20f4148a2a68cc5f82b34086e8dd2",
+        "version": "blastn: 2.12.0+"
+      },
+      "bowtie2": {
+        "executable": "/usr/bin/bowtie2",
+        "sha256": "6cc7dd36fed65558ff9ade021072b16f990650900247c89f2937bfc779968440",
+        "version": "/usr/bin/bowtie2-align-s version 2.5.2"
+      },
+      "bowtie2-inspect": {
+        "executable": "/usr/bin/bowtie2-inspect",
+        "sha256": "8f2e33facb7d99803ccd37eda8e4742154c5dd7b4f568974aee307ef9c27145d",
+        "version": "/usr/bin/bowtie2-inspect-s version 2.5.2"
+      },
+      "fastp": {
+        "executable": "/usr/bin/fastp",
+        "sha256": "5997fd44730065673fbd383f6910f1e712e8db9a930d81d7ea1ea3c5bde84272",
+        "version": "fastp 0.23.4"
+      },
+      "iqtree": {
+        "executable": "UNAVAILABLE",
+        "sha256": "UNAVAILABLE",
+        "version": "UNAVAILABLE"
+      },
+      "iqtree2": {
+        "executable": "UNAVAILABLE",
+        "sha256": "UNAVAILABLE",
+        "version": "UNAVAILABLE"
+      },
+      "mafft": {
+        "executable": "UNAVAILABLE",
+        "sha256": "UNAVAILABLE",
+        "version": "UNAVAILABLE"
+      },
+      "makeblastdb": {
+        "executable": "/usr/bin/makeblastdb",
+        "sha256": "28d07fe241f131c44401b91dd76321be7f73e2bfb11bbb66b9592fa29c24e68e",
+        "version": "makeblastdb: 2.12.0+"
+      },
+      "metaspades.py": {
+        "executable": "/usr/bin/spades",
+        "sha256": "2c96c6fbc913305aa0a5b19ef4ab2a95c6304b656f5073b3993b1d835bb393d1",
+        "version": "SPAdes genome assembler v3.15.5 [metaSPAdes mode]"
+      },
+      "python3": {
+        "executable": "/usr/bin/python3.12",
+        "sha256": "e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f",
+        "version": "Python 3.12.3"
+      },
+      "samtools": {
+        "executable": "/usr/bin/samtools",
+        "sha256": "e795122c091f1795179a57904087dbacc3106c90e8b2f65ec86c6714586b6861",
+        "version": "samtools 1.19.2"
+      },
+      "spades.py": {
+        "executable": "/usr/bin/spades",
+        "sha256": "2c96c6fbc913305aa0a5b19ef4ab2a95c6304b656f5073b3993b1d835bb393d1",
+        "version": "SPAdes genome assembler v3.15.5"
+      },
+      "umi_tools": {
+        "executable": "UNAVAILABLE",
+        "sha256": "UNAVAILABLE",
+        "version": "UNAVAILABLE"
+      }
+    }
+  },
+  "reference_coverage": {
+    "biological_origin_confirmed": false,
+    "by_reference": [
+      {
+        "aligned_reference_bp": 4965,
+        "reference_id": "e4_target",
+        "reference_intervals": "9-4973",
+        "reference_length": 5000,
+        "segment": "unsegmented",
+        "status": "AVAILABLE"
+      }
+    ],
+    "unit": "UNION_REFERENCE_POSITIONS_PER_REFERENCE_SEGMENT"
+  },
+  "reported_conclusion": "EVIDENCE_RECOVERED",
+  "run_id": "e4canonR1run",
+  "sample_id": "e4canonR",
+  "schema_version": "2.0",
+  "scientific_revision": "scientific_review_20261005_v1",
+  "shadow_mode": false,
+  "specificity": {
+    "status": "NOT_EVALUATED"
+  },
+  "specificity_status": "NOT_EVALUATED"
+}

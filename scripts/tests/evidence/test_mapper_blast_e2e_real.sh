@@ -39,6 +39,7 @@ FINAL1="$WORK/evidence/runs/b4-eg002-run1"
 FINAL2="$WORK/evidence/runs/b4-eg002-run2"
 python3 - "$FINAL1" "$FINAL2" <<'PY'
 import csv
+import gzip
 import json
 import sys
 from pathlib import Path
@@ -47,11 +48,12 @@ r1, r2 = Path(sys.argv[1]), Path(sys.argv[2])
 for root in (r1, r2):
     success = json.loads((root / "SUCCESS.json").read_text(encoding="utf-8"))
     assert success.get("mapper_source_version") == "0.2.2", success
-    with (root / "hsp_evidence.tsv").open(encoding="utf-8", newline="") as handle:
+    hsp_path = root / "hsp_evidence.tsv.gz"
+    with gzip.open(hsp_path, "rt", encoding="utf-8", newline="") as handle:
         hsp = list(csv.DictReader(handle, delimiter="\t"))
     with (root / "locus_evidence.tsv").open(encoding="utf-8", newline="") as handle:
         loci = list(csv.DictReader(handle, delimiter="\t"))
-    with (root / "fragment_evidence.tsv").open(encoding="utf-8", newline="") as handle:
+    with gzip.open(root / "fragment_evidence.tsv.gz", "rt", encoding="utf-8", newline="") as handle:
         frags = list(csv.DictReader(handle, delimiter="\t"))
     with (root / "template_lineage.tsv").open(encoding="utf-8", newline="") as handle:
         lineage = list(csv.DictReader(handle, delimiter="\t"))
@@ -95,6 +97,7 @@ mkdir -p "$GRAPH_OUT"
 python3 -m genein graph build --run-dir "$FINAL1" --output-root "$GRAPH_OUT" | tee "$WORK/mapper_summary.json"
 python3 - "$GRAPH_OUT" "$FINAL1" <<'PY'
 import hashlib
+import gzip
 import json
 import sys
 from pathlib import Path
@@ -107,7 +110,14 @@ graph_dir = successes[0].parent
 success = json.loads(successes[0].read_text(encoding="utf-8"))
 assert success.get("mapper_version") == "0.2.2" or success.get("status")
 for name in ("hsp_evidence.tsv", "template_lineage.tsv"):
-    src = (run_dir / name).read_bytes()
+    source = run_dir / name
+    if not source.is_file() and (run_dir / f"{name}.gz").is_file():
+        source = run_dir / f"{name}.gz"
+    if source.suffix == ".gz":
+        with gzip.open(source, "rb") as handle:
+            src = handle.read()
+    else:
+        src = source.read_bytes()
     dst = (graph_dir / name).read_bytes()
     assert hashlib.sha256(src).digest() == hashlib.sha256(dst).digest(), name
 print(f"PASS: mapper package at {graph_dir}")

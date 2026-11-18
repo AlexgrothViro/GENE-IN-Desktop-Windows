@@ -44,7 +44,7 @@ class DashboardGuidedContractTests(unittest.TestCase):
             "/api/config/environment/rebuild",
         ):
             self.assertIn(endpoint, self.advanced)
-        for label in ("Salvar configuração", "Validar índice", "Reconstruir ambiente"):
+        for label in ("Salvar configuração", "Conferir índice", "Reconstruir ambiente"):
             self.assertIn(label, self.advanced)
 
     def test_history_results_and_tracking_keep_operational_actions(self):

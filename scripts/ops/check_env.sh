@@ -7,6 +7,11 @@
 # quanto para as análises filogenéticas avançadas (MAFFT/FastTree/IQ-TREE).
 # =============================================================================
 set -euo pipefail
+if [[ -n "${DB:-}" ]]; then
+  DB_WAS_SET=1
+else
+  DB_WAS_SET=0
+fi
 DB="${DB:-ptv}"
 
 INCOMING_DB="${DB:-}"
@@ -221,7 +226,15 @@ echo "======================================================="
 echo "   DIAGNÓSTICO E VALIDAÇÃO DE AMBIENTE — GENE-IN"
 echo "======================================================="
 echo "   Horário da checagem: $(date +'%Y-%m-%d %H:%M:%S %Z')"
-echo "   Configuração ativa:  ASSEMBLER=$ASSEMBLER • DB=$DB"
+EFFECTIVE_BLAST_PREFIX="${BLAST_DB:-blastdb/${DB}}"
+if [[ "$DB_WAS_SET" -eq 0 ]]; then
+  DB_CONFIG_NOTE=" (nome padrão do diagnóstico; não é, por si, o banco pesquisado)"
+else
+  DB_CONFIG_NOTE=""
+fi
+echo "   Configuração ativa:  ASSEMBLER=$ASSEMBLER"
+echo "   Banco configurado (variável DB): ${DB}${DB_CONFIG_NOTE}"
+echo "   Banco efetivo desta checagem (prefixo BLAST): ${EFFECTIVE_BLAST_PREFIX}"
 if [[ -n "$GENEIN_ENV_BIN" ]]; then
   echo "   Ambiente Gene-In:    $GENEIN_ENV_DIR"
 fi
@@ -552,6 +565,59 @@ else
     fi
   fi
 fi
+python3 - "$DB" "$DB_WAS_SET" "$DIAG_BLAST_DB" "${BLAST_DB:-}" <<'PY'
+import json, sys
+from pathlib import Path
+configured, was_set, effective, explicit = sys.argv[1:]
+print("  Banco configurado e banco efetivo são campos distintos.")
+print(f"  - Nome configurado (DB): {configured}")
+if was_set == "0":
+    print("    Origem do nome: padrão do diagnóstico quando DB não foi informado. Não afirma busca nesse nome.")
+else:
+    print("    Origem do nome: variável DB informada na chamada.")
+print(f"  - Prefixo efetivo inspecionado: {effective}")
+if explicit:
+    print(f"    BLAST_DB informado: {explicit}")
+else:
+    print("    BLAST_DB não foi informado; o prefixo efetivo é o caminho derivado blastdb/<DB>.")
+manifest = Path(f"{effective}.db-manifest.json")
+if not manifest.is_file():
+    print("  - Versão/geração: não verificado (manifesto ausente)")
+    print("  - SHA-256: não verificado (manifesto ausente)")
+    print("  - Taxonomia: não registrada no manifesto (não inferida)")
+    print("  - accession.version: não verificado (manifesto ausente)")
+else:
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = None
+    digest = __import__("hashlib").sha256(manifest.read_bytes()).hexdigest()
+    print(f"  - SHA-256 do manifesto: {digest}")
+    if not isinstance(data, dict):
+        print("  - Versão/geração: não verificado (manifesto ilegível)")
+        print("  - Taxonomia: não registrada no manifesto (não inferida)")
+        print("  - accession.version: não verificado")
+    else:
+        generation = str(data.get("generation_id") or "").strip()
+        source = data.get("source_fasta") if isinstance(data.get("source_fasta"), dict) else {}
+        source_hash = str(source.get("sha256") or "").strip()
+        taxonomy = ""
+        for key in ("taxonomy", "taxon", "organism"):
+            text = str(data.get(key) or source.get(key) or "").strip()
+            if text:
+                taxonomy = text
+                break
+        accession = ""
+        for key in ("accession_version", "accession.version", "accession"):
+            text = str(data.get(key) or source.get(key) or "").strip()
+            if text:
+                accession = text
+                break
+        print(f"  - Versão/geração: {generation or 'não verificado'}")
+        print(f"  - SHA-256 do FASTA fonte: {source_hash or 'não verificado'}")
+        print(f"  - Taxonomia: {taxonomy or 'não registrada no manifesto (não inferida)'}")
+        print(f"  - accession.version: {accession or 'não verificado'}")
+PY
 echo
 
 # ─────────────────────────────────────────────────

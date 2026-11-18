@@ -1,0 +1,3 @@
+batch_id	sample_id	target	expected_target	rpm_post_qc	rpm_nonhost	sequence_hashes	evidence_level	analysis_outcome	positive_control_qualification
+batch-a	sample-a	UNSPECIFIED		NA	NA		NO_SIGNAL	NO_EVIDENCE_RECOVERED	QUALIFIED
+batch-a	sample-b	UNSPECIFIED		NA	NA		NO_SIGNAL	NO_EVIDENCE_RECOVERED	QUALIFIED

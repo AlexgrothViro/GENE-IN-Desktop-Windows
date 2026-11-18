@@ -5,7 +5,7 @@
     "taxid": null,
     "query_default": "\"Teschovirus\"[Organism]",
     "type": "picornaviridae",
-    "notes": "Compatível com o fluxo histórico focado em PTV"
+    "notes": "Perfil histórico de consulta. Não define o domínio atual de validação."
   },
   {
     "key": "enterovirus_g",
@@ -13,7 +13,7 @@
     "taxid": null,
     "query_default": "\"Enterovirus G\"[Organism]",
     "type": "picornaviridae",
-    "notes": "Alvo comum em suínos"
+    "notes": "Nota histórica de uso. Não é requisito nem domínio decidido."
   },
   {
     "key": "sapelovirus_a",
@@ -21,7 +21,7 @@
     "taxid": null,
     "query_default": "\"Sapelovirus A\"[Organism]",
     "type": "picornaviridae",
-    "notes": "Picornavírus suínos"
+    "notes": "Nota histórica de uso. Não é requisito nem domínio decidido."
   },
   {
     "key": "astrovirus_suino",
@@ -29,6 +29,6 @@
     "taxid": null,
     "query_default": "\"Porcine astrovirus\"[Organism]",
     "type": "small_virus",
-    "notes": "Exemplo de vírus pequeno fora de Picornaviridae"
+    "notes": "Exemplo histórico fora de Picornaviridae. Não define o domínio atual de validação."
   }
 ]

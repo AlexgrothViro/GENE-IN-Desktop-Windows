@@ -1,0 +1,43 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+
+const ROOT=path.resolve(__dirname,'../..');
+const read=(relative)=>fs.readFileSync(path.join(ROOT,relative),'utf8');
+
+test('product copy presents metagenomic analysis as the product and short fragments as complementary',()=>{
+  const setup=read('desktop/ui/setup.html');
+  const dashboard=read('dashboard/js/operational.js');
+  const readme=read('README.md');
+  const guide=read('docs/desktop/LEIA-ME.md');
+
+  assert.match(setup,/Análise metagenômica viral/);
+  assert.match(setup,/Evidência graduada/);
+  assert.match(setup,/Recuperação de fragmentos curtos é complementar/);
+  assert.match(setup,/não são diagnóstico clínico/);
+  assert.match(setup,/precisa de internet/);
+  assert.match(setup,/espaço livre para o ambiente e arquivos temporários/);
+  assert.match(setup,/Corrija a pendência indicada e clique novamente/);
+
+  assert.match(dashboard,/Análise metagenômica viral com evidência graduada/);
+  assert.match(dashboard,/A recuperação de fragmentos curtos é complementar/);
+  assert.match(dashboard,/não têm finalidade clínica/);
+  assert.match(dashboard,/Banco viral/);
+  assert.match(dashboard,/Preparar banco selecionado/);
+  assert.match(dashboard,/Bancos não acompanham o pacote/);
+  assert.match(dashboard,/não importa arquivos FASTA locais/);
+  assert.doesNotMatch(dashboard,/Recuperação de sequências candidatas para revisão/);
+
+  assert.match(readme,/^# Gene-In — análise metagenômica viral$/m);
+  assert.match(readme,/recuperação de fragmentos de \*\*20–100 pb\*\* é complementar/);
+  assert.match(readme,/não confirma origem, espécie ou diagnóstico clínico/);
+
+  assert.match(guide,/detecção e identificação viral por metagenômica/);
+  assert.match(guide,/recuperação de fragmentos curtos é complementar/);
+  assert.match(guide,/não constituem diagnóstico clínico/);
+  assert.match(guide,/Nova análise → Banco viral/);
+  assert.match(guide,/Preparar banco selecionado/);
+  assert.match(guide,/não importa um arquivo FASTA local/);
+  assert.match(guide,/candidata de engenharia 0\.1\.8/);
+});

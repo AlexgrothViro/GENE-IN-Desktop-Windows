@@ -59,7 +59,7 @@ class BlastDatabasePromotionTests(unittest.TestCase):
     def test_two_rebuilds_replace_the_complete_generation_without_mixing_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            reference = root / "reference.fa"
+            reference = root / "ptv.fa"
             reference.write_text(">ref\nACGT\n", encoding="utf-8")
             destination = root / "ptv"
             manifest = root / "ptv.db-manifest.json"
@@ -75,10 +75,12 @@ class BlastDatabasePromotionTests(unittest.TestCase):
                     "blastdbcmd", "blastdb_aliastool", manifest,
                 )
             generations = list((root / ".ptv.generations").iterdir())
-            self.assertEqual(len(generations), 1)
-            self.assertNotEqual(generations[0], first_generation)
-            self.assertFalse((root / "ptv.old-extension").exists())
             data = json.loads(manifest.read_text(encoding="utf-8"))
+            self.assertEqual(len(generations), 2)
+            self.assertNotEqual(data["generation_id"], first_generation.name)
+            self.assertEqual((first_generation / "ptv.nsq").read_text(), "one-nsq\n")
+            self.assertEqual(reference.read_text(), ">ref\nACGT\n")
+            self.assertEqual((root / "ptv.old-extension").read_text(), "legacy\n")
             self.assertEqual(len(data["produced_files"]), 8)
             self.assertEqual(len(data["source_fasta"]["sha256"]), 64)
             for details in data["produced_files"].values():

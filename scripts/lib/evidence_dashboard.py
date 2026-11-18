@@ -46,6 +46,14 @@ ARTIFACTS = {
     "control_status": "control_status.tsv",
     "batch_report": "batch_report.md",
 }
+
+
+def _artifact_path(run_dir: Path, filename: str) -> Path:
+    path = run_dir / filename
+    if path.is_file() or not filename.endswith(".tsv"):
+        return path
+    compressed = run_dir / f"{filename}.gz"
+    return compressed if compressed.is_file() else path
 STATUS_EXPLANATIONS = {
     "UNCONTROLLED": "A análise não possui controles associados.",
     "CONTROL_NOT_DETECTED": "O sinal avaliado não foi observado nos controles associados.",
@@ -314,11 +322,29 @@ class EvidenceDashboardService:
             rows = list(csv.DictReader(handle, delimiter="\t"))
         return {"manifest_id": manifest_id, "rows": rows, "metadata": json.loads(metadata_path.read_text(encoding="utf-8"))}
 
-    def manifest_export(self, manifest_id: str) -> Path:
+    def manifest_export(self, manifest_id: str, *, run_id: str | None = None) -> Path:
         manifest_id = self._safe_id(manifest_id, "manifest_id")
         path = self.manifest_dir / f"{manifest_id}.tsv"
         if not path.is_file():
             raise FileNotFoundError("manifesto não encontrado")
+        if run_id is not None:
+            # Dashboard paths are project-relative; the CLI resolves paths against
+            # the manifest directory. Preserve the imported file and materialize
+            # an execution-specific copy with checked absolute input paths.
+            run_id = validate_run_id(run_id)
+            rows = self.manifest(manifest_id)["rows"]
+            checked = self.validate_manifest(rows, validate_files=True)
+            if not checked["valid"]:
+                raise ValueError(f"Manifesto deixou de ser válido: {checked['errors']}")
+            for row in checked["rows"]:
+                for key in ("r1", "r2"):
+                    row[key] = str(self._inside_root_file(row[key]))
+            content = self._manifest_tsv(checked["rows"])
+            path = self.evidence_root / "input_manifests" / f"{run_id}.tsv"
+            if path.exists() and path.read_text(encoding="utf-8") != content:
+                raise FileExistsError("manifesto de execução já existe com conteúdo diferente")
+            if not path.exists():
+                atomic_text(path, content)
         return path
 
     def _raw_state(self, run_id: str) -> dict:
@@ -474,7 +500,7 @@ class EvidenceDashboardService:
                 "evidence_v2": evidence, "explanations": STATUS_EXPLANATIONS,
                 "artifacts": [
                     name for name, filename in ARTIFACTS.items()
-                    if (run_dir / filename).is_file()
+                    if _artifact_path(run_dir, filename).is_file()
                 ],
             }
         evidence = promote_for_public_output(json.loads((run_dir / "sample_evidence.json").read_text(encoding="utf-8", errors="strict")))
@@ -491,7 +517,7 @@ class EvidenceDashboardService:
             "explanations": STATUS_EXPLANATIONS,
             "artifacts": [
                 name for name, filename in ARTIFACTS.items()
-                if (run_dir / filename).is_file()
+                if _artifact_path(run_dir, filename).is_file()
             ],
         }
 
@@ -503,7 +529,7 @@ class EvidenceDashboardService:
         inspection = self.inspect_run(run_id)
         if not inspection["valid_alpha2"]:
             raise ValueError(inspection["message"])
-        path = (run_dir / ARTIFACTS[artifact_type]).resolve()
+        path = _artifact_path(run_dir, ARTIFACTS[artifact_type]).resolve()
         path.relative_to(run_dir.resolve())
         if not path.is_file():
             raise FileNotFoundError("artefato não encontrado")

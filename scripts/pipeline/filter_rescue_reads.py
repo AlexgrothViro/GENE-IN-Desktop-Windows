@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import sys
 import csv
+import gzip
 import argparse
 import hashlib
 import json
@@ -63,7 +64,13 @@ def main():
 
     best_hits = {} # qseqid -> best hit dict
     decision_fields = ["qseqid", "sseqid", "pident", "length", "evalue", "bitscore", "qlen", "disposition", "decision_rule"]
-    decisions_path = out_path.with_suffix(out_path.suffix + ".decisions.tsv")
+    compressed_input = raw_path.suffix == ".gz"
+    decisions_path = out_path.with_suffix(out_path.suffix + (".decisions.tsv.gz" if compressed_input else ".decisions.tsv"))
+
+    def open_raw_text():
+        if compressed_input:
+            return gzip.open(raw_path, "rt", encoding="utf-8", errors="strict", newline="")
+        return raw_path.open("r", encoding="utf-8", errors="strict", newline="")
 
     def iter_rows():
         """Yield (decision, hit_or_None) per raw BLAST row, streaming.
@@ -73,7 +80,7 @@ def main():
         pass 1 selects the best hit per read, pass 2 writes the decision ledger.
         Rules and outputs are unchanged.
         """
-        with raw_path.open("r", encoding="utf-8", errors="strict") as fh:
+        with open_raw_text() as fh:
             reader = csv.reader(fh, delimiter="\t")
             for row in reader:
                 if len(row) < 14:
@@ -153,7 +160,11 @@ def main():
     try:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         temporary_decisions = decisions_path.with_name(f".{decisions_path.name}.tmp.{os.getpid()}")
-        with temporary_decisions.open("w", encoding="utf-8", newline="") as handle:
+        if compressed_input:
+            decisions_handle = gzip.open(temporary_decisions, "wt", encoding="utf-8", newline="", compresslevel=1)
+        else:
+            decisions_handle = temporary_decisions.open("w", encoding="utf-8", newline="")
+        with decisions_handle as handle:
             writer = csv.DictWriter(handle, fieldnames=decision_fields, delimiter="\t", lineterminator="\n", extrasaction="ignore")
             writer.writeheader()
             if should_read:

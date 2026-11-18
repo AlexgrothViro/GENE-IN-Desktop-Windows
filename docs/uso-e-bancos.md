@@ -1,6 +1,10 @@
 # Uso e bancos de referência
 
-O Gene-In não está preso a um hospedeiro nem a uma família viral. Quem analisa escolhe o índice do hospedeiro e o FASTA ou o perfil do banco. Os perfis de picornavírus e o exemplo de Sus scrofa documentam o caso-modelo de validação; outro organismo e outro banco usam os mesmos comandos, com os arquivos correspondentes.
+Quem analisa escolhe o índice do hospedeiro e o FASTA ou o perfil do banco. Perfis de picornavírus e o exemplo opcional Sus scrofa são registro histórico de estudos já feitos. Não são o domínio atual e não foram invalidados. Outro organismo e outro banco usam os mesmos comandos, com os arquivos correspondentes. O domínio de validação está pendente; veja [validação](validacao.md) e o [contrato de saídas](CONTRATO_SAIDAS.md).
+
+| Campo do domínio | Estado |
+|---|---|
+| Tarefa/uso, resolução taxonômica, catálogo e versão, plataforma/biblioteca, matrizes, significado de poucas reads, interferentes, custo dos erros | PENDENTE DE DECISÃO DO AUTOR |
 
 Instale o [ambiente científico](installation-reproducibility.md) e abra `ABRIR_GENEIN.bat` no Windows ou `bash run_linux.sh` no Linux. Os exemplos abaixo usam a CLI da 2.0.2, caminhos Linux e arquivos que devem ser substituídos pelos da sua análise.
 
@@ -20,7 +24,7 @@ estão reunidas em **Ferramentas**; veja o [guia do painel](painel-e-opcoes.md).
 | Comparar a união dos montadores | `--analysis-profile assembly-consensus` | MULTI preserva sequências exclusivas; não é consenso de bases |
 | Montador individual | `--analysis-profile default --assembler spades` | Também aceita `velvet` ou `metaspades` quando a entrada é compatível |
 
-A recuperação curta usa `fragment_recovery_20_100_v1`. As buscas convencionais de contigs longos preservam sua política anterior. Não combine `--assembler` com `assembly-consensus`. MULTI usa Velvet, SPAdes e metaSPAdes; o perfil exige pelo menos dois montadores bem-sucedidos e registra as falhas dos demais.
+O identificador `fragment_recovery_20_100_v1` é política declarada. Não significa que o modo curto, o BLAST curto ou o resgate tenham executado. As buscas convencionais de contigs longos preservam sua política anterior. A rota de 20–100 pb com poucas leituras não foi demonstrada de ponta a ponta no fluxo público. Não combine `--assembler` com `assembly-consensus`. MULTI usa Velvet, SPAdes e metaSPAdes; o perfil exige pelo menos dois montadores bem-sucedidos e registra as falhas dos demais.
 
 ## Bancos: preparar antes de analisar
 
@@ -149,7 +153,9 @@ Use papéis explícitos: `sample`, `positive`, `negative_extraction`, `negative_
 
 O manifesto de lote é um TSV com colunas `batch_id`, `sample_id`, `role`, `library_mode`, `umi_mode`, `r1`, `r2` e `expected_target`. Deve ter um único `batch_id`, identificadores de amostra únicos, pelo menos uma linha `sample` e pares FASTQ válidos sem reutilizar os mesmos arquivos em outra amostra. Caminhos relativos são resolvidos a partir da pasta do TSV.
 
-`library_mode` aceita `shotgun`, `amplicon`, `targeted` ou `unknown`; `umi_mode` aceita `none`, `read_name` ou `tag`. Use somente o modo que corresponda aos dados; UMI exige biblioteca conhecida. `expected_target` é obrigatório no positivo e pode ficar vazio nos demais papéis.
+`library_mode` aceita `shotgun`, `amplicon`, `targeted` ou `unknown`. `umi_mode` aceita `none`, `read_name` ou `tag`. Use o modo que corresponda aos dados. UMI exige biblioteca conhecida.
+
+`expected_target` é obrigatório no positivo e pode ficar vazio nos demais papéis. Informe o identificador exato da referência, incluindo a versão da accession quando houver, ou o rótulo taxonômico exato do painel. O RPM do controle usa o maior suporte medido entre os loci desse alvo. Um alvo sem medição permanece `NA`. Para qualificar um controle positivo é necessário medir suporte acima de zero para o alvo esperado, além dos gates aplicáveis.
 
 ```bash
 bash bundle/run.sh genein run \
@@ -184,11 +190,11 @@ Na 2.0.2, a tabela completa é gravada em fluxo e o resumo acumula somente o mel
 | Comprimento do HSP | Trecho alinhado a uma referência; pode ser menor que o candidato |
 | `CANDIDATOS_PARA_REVISAO` | Rótulo exibido quando há sequências candidatas. No JSON, os códigos contratuais equivalentes continuam `EVIDENCE_RECOVERED` e `DETECTED` |
 | `SEM_CANDIDATOS_PARA_REVISAO` | Rótulo exibido quando a execução terminou sem candidato. No JSON, os códigos equivalentes continuam `NO_EVIDENCE_RECOVERED` e `NO_SIGNAL` |
-| `DETECTED` / `EVIDENCE_RECOVERED` | Códigos contratuais antigos, ainda gravados nos JSON. A leitura pública correspondente é `CANDIDATOS_PARA_REVISAO` |
+| `DETECTED` / `EVIDENCE_RECOVERED` | Códigos internos de compatibilidade no JSON. A interface e os relatórios mostram candidato para revisão humana. O código cru não é alegação biológica |
 | `NOT_EVALUATED` | Qualificação científica não realizada; disponibilidade não preenche contagens de qualificação |
 | `PANEL_TAXON_PREFERRED` | Preferência entre hits rotulados reportados no painel |
 | `AMBIGUOUS` | Empate ou separação insuficiente |
 
 `WEAK_RECOVERABLE` aparece como `REVIEW` na exportação clássica. Contagens de sequências repetidas não demonstram moléculas independentes. `total_nonredundant_reference_bp` usa a união de posições por referência/segmento entre loci, orientações e perfis; mede bases alinhadas, sem confirmar origem. Consulte `reference_coverage.by_reference` e não some referências distintas como cobertura de um único genoma.
 
-Preserve entradas e hashes, configuração resolvida, manifestos dos bancos, logs, relatórios e exportações. Ausência de candidatos não comprova ausência de vírus. Veja os [limites de validação](validacao.md) e [como citar a execução](citacao.md).
+Preserve entradas e hashes, configuração resolvida, manifestos dos bancos, logs, relatórios e exportações. Nenhum candidato acima do limiar nas condições da análise não exclui a presença do alvo na amostra. Veja os [limites de validação](validacao.md) e [como citar a execução](citacao.md).

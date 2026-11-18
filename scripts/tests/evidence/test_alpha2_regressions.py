@@ -62,7 +62,7 @@ class Alpha2RegressionTests(unittest.TestCase):
         value = classify("sample", [locus("L1")], [competitive()], wrong_locus, [],
                          "CONTROL_BELOW_SAMPLE", "shotgun")
         self.assertEqual(value["candidates"][0]["support"]["status"], "NOT_EVALUATED")
-        self.assertEqual(value["metrics"]["unique_templates"], 0)
+        self.assertIsNone(value["metrics"]["unique_templates"])
 
     def test_reference_only_variation_is_not_candidate_information(self):
         query = "----AAAA"
@@ -84,7 +84,8 @@ class Alpha2RegressionTests(unittest.TestCase):
         self.assertEqual(value["analysis_outcome"], "NO_EVIDENCE_RECOVERED")
         self.assertEqual(value["evidence_level"], "NO_SIGNAL")
         self.assertEqual(value["candidates"], [])
-        self.assertTrue(any("não demonstra ausência" in item for item in value["caveats"]))
+        self.assertTrue(any("Nenhum candidato acima do limiar nas condições desta análise" in item for item in value["caveats"]))
+        self.assertTrue(any("não exclui a presença do alvo na amostra" in item for item in value["caveats"]))
 
     def test_failed_scientific_stage_is_not_evaluable(self):
         value = not_evaluable_document("sample", "run-failed", "artefato científico inválido")

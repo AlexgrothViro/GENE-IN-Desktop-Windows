@@ -1,4 +1,5 @@
 import sys
+import gzip
 import tempfile
 import unittest
 from pathlib import Path
@@ -26,6 +27,13 @@ class ValidateRunArtifactsHeaderTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "hsp_evidence.tsv"
             path.write_text("\t".join(HSP_FIELDS) + "\n", encoding="utf-8")
+            validate_tsv(path)
+
+    def test_exact_hsp_evidence_header_passes_gzip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "hsp_evidence.tsv.gz"
+            with gzip.open(path, "wt", encoding="utf-8", newline="") as handle:
+                handle.write("\t".join(HSP_FIELDS) + "\n")
             validate_tsv(path)
 
 

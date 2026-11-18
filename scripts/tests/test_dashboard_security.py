@@ -270,7 +270,7 @@ class DashboardSecurityTests(unittest.TestCase):
             dashboard.EVIDENCE_SERVICE,
             "manifest_export",
             return_value=ROOT / "manifest.tsv",
-        ), patch.object(
+        ) as export_manifest, patch.object(
             dashboard,
             "validate_host_index",
             return_value={"valid": True, "message": "fixture"},
@@ -287,6 +287,7 @@ class DashboardSecurityTests(unittest.TestCase):
                     "host_index_prefix": "ref/host/bos_taurus_bt2",
                 },
             )
+        export_manifest.assert_called_once_with("batch-safe", run_id=None)
         self.assertIn("scripts/evidence/run_batch.sh", command)
         self.assertEqual(environment["DB"], "ptv")
         self.assertEqual(environment["HOST_FILTER_ENABLED"], "true")

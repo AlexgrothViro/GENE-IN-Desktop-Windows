@@ -69,6 +69,28 @@ def _nonnegative_metric(value: object, context: str) -> float:
     return number
 
 
+def legacy_unmeasured_zero(document: dict) -> bool:
+    """Leitura de documentos anteriores a unavailable_metric_encoding=null.
+
+    O schema Evidence continua 2.0. A migração declarada é o campo
+    metrics.unavailable_metric_encoding. Ausente: o zero numérico em métrica
+    não medida é o placeholder de 0694ec6 e é aceito na leitura. Presente e
+    igual a null: o zero nesse lugar é recusado.
+    """
+    metrics = document.get("metrics")
+    if not isinstance(metrics, dict):
+        return True
+    return metrics.get("unavailable_metric_encoding") != "null"
+
+
+def _accept_unmeasured(metric: object, message: str, *, legacy_zero: bool) -> None:
+    if metric is None:
+        return
+    if legacy_zero and not isinstance(metric, bool) and metric == 0:
+        return
+    raise ValueError(message)
+
+
 def _validate_public_state(execution_status: object, analysis_outcome: object,
                            evidence_level: object, *, context: str = "") -> None:
     prefix = f"{context} " if context else ""
@@ -168,6 +190,7 @@ def validate_document(
             raise ValueError(f"{name}.status is required")
     if "by_candidate" not in value["coverage"] or not isinstance(value["coverage"]["by_candidate"], list):
         raise ValueError("coverage.by_candidate must be a list")
+    legacy_zero = legacy_unmeasured_zero(value)
     for candidate in value["candidates"]:
         if not isinstance(candidate, dict):
             raise ValueError("candidate must be an object")
@@ -197,10 +220,14 @@ def validate_document(
         support = candidate.get("support")
         if isinstance(support, dict):
             for name in ("unique_templates", "distinct_starts", "proper_pair_templates"):
-                metric = _nonnegative_metric(support.get(name), f"candidate.support.{name}")
-                if support.get("status") != "SUPPORT_AVAILABLE" and metric != 0:
-                    raise ValueError(
-                        f"candidate.support.{name} must be zero when support is not measured"
+                metric = support.get(name)
+                if support.get("status") == "SUPPORT_AVAILABLE":
+                    _nonnegative_metric(metric, f"candidate.support.{name}")
+                else:
+                    _accept_unmeasured(
+                        metric,
+                        f"candidate.support.{name} must be null when support is not measured",
+                        legacy_zero=legacy_zero,
                     )
         coverage = candidate.get("coverage")
         if isinstance(coverage, dict):
@@ -208,10 +235,14 @@ def validate_document(
                 "breadth_1x", "breadth_3x", "median_depth_covered",
                 "max_window_depth_fraction",
             ):
-                metric = _nonnegative_metric(coverage.get(name), f"candidate.coverage.{name}")
-                if coverage.get("status") != "AVAILABLE" and metric != 0:
-                    raise ValueError(
-                        f"candidate.coverage.{name} must be zero when coverage is not measured"
+                metric = coverage.get(name)
+                if coverage.get("status") == "AVAILABLE":
+                    _nonnegative_metric(metric, f"candidate.coverage.{name}")
+                else:
+                    _accept_unmeasured(
+                        metric,
+                        f"candidate.coverage.{name} must be null when coverage is not measured",
+                        legacy_zero=legacy_zero,
                     )
     if value["analysis_outcome"] == "NO_EVIDENCE_RECOVERED" and value["candidates"]:
         raise ValueError("NO_EVIDENCE_RECOVERED requires an empty candidate list")
@@ -232,23 +263,51 @@ def validate_document(
             raise ValueError(
                 "primary metrics missing fields: " + ", ".join(sorted(missing_metrics))
             )
-        for name in required_metrics:
-            _nonnegative_metric(metrics[name], f"metrics.{name}")
+        _nonnegative_metric(metrics["candidate_count"], "metrics.candidate_count")
+        for name in required_metrics - {"candidate_count"}:
+            if metrics[name] is not None:
+                _nonnegative_metric(metrics[name], f"metrics.{name}")
         if metrics["candidate_count"] != len(value["candidates"]):
             raise ValueError("metrics.candidate_count does not match candidates")
+        support_measured = any(
+            isinstance(candidate.get("support"), dict) and candidate["support"].get("status") == "SUPPORT_AVAILABLE"
+            for candidate in value["candidates"]
+        )
+        for name in ("unique_templates", "distinct_starts", "proper_pair_templates"):
+            if not support_measured:
+                _accept_unmeasured(
+                    metrics[name],
+                    f"metrics.{name} must be null when support is not measured",
+                    legacy_zero=legacy_zero,
+                )
+            else:
+                _nonnegative_metric(metrics[name], f"metrics.{name}")
+        coverage_measured = value.get("coverage", {}).get("status") in {
+            "COVERAGE_AVAILABLE", "INSUFFICIENT_COVERAGE",
+        }
+        for name in ("breadth_1x", "breadth_3x", "median_depth_covered", "max_window_depth_fraction"):
+            if not coverage_measured:
+                _accept_unmeasured(
+                    metrics[name],
+                    f"metrics.{name} must be null when coverage is not measured",
+                    legacy_zero=legacy_zero,
+                )
+            else:
+                _nonnegative_metric(metrics[name], f"metrics.{name}")
     if "scientific_revision" in value:
         if value["scientific_revision"] != "scientific_review_20261005_v1":
             raise ValueError("unsupported scientific revision")
         if value.get("evidence_label") != evidence_label(value):
             raise ValueError("evidence_label does not match recovery outcome")
         if value["analysis_outcome"] != "NOT_EVALUABLE":
-            if (
-                metrics.get("available_candidate_count") != len(value["candidates"])
-                or metrics["promotion_eligible_candidate_count"] != 0
-                or metrics["qualifying_loci"] != 0
-                or metrics.get("qualification_status") != "NOT_EVALUATED"
-            ):
+            if metrics.get("available_candidate_count") != len(value["candidates"]) or metrics.get("qualification_status") != "NOT_EVALUATED":
                 raise ValueError("availability must not be reported as scientific qualification")
+            for qual_name in ("promotion_eligible_candidate_count", "qualifying_loci"):
+                _accept_unmeasured(
+                    metrics[qual_name],
+                    "availability must not be reported as scientific qualification",
+                    legacy_zero=legacy_zero,
+                )
             for candidate in value["candidates"]:
                 if candidate.get("availability_status") != "AVAILABLE_FOR_REVIEW" or candidate.get("qualification_status") != "NOT_EVALUATED":
                     raise ValueError("invalid candidate availability/qualification")
@@ -277,11 +336,27 @@ def validate_document(
                 if any(start < 1 or end < start or (row.get("reference_length") and end > row["reference_length"]) for start, end in positions):
                     raise ValueError("invalid reference coverage coordinates")
                 actual[key] = interval_size(positions)
-                if row["aligned_reference_bp"] != actual[key]:
+                if row.get("status") == "NOT_EVALUATED":
+                    _accept_unmeasured(
+                        row["aligned_reference_bp"],
+                        "unmeasured reference coverage must be null",
+                        legacy_zero=legacy_zero,
+                    )
+                    if actual[key] != 0:
+                        raise ValueError("NOT_EVALUATED reference coverage must not contain intervals")
+                elif row["aligned_reference_bp"] != actual[key]:
                     raise ValueError("reference coverage count does not match intervals")
                 if interval_size([*positions, *expected_intervals.get(key, [])]) != actual[key]:
                     raise ValueError("reference coverage union does not match candidates")
-            if actual != expected_bases or sum(actual.values()) != metrics["total_nonredundant_reference_bp"]:
+            if actual != expected_bases:
+                raise ValueError("nonredundant reference bases do not match candidate union")
+            if metrics.get("reference_coverage_status") == "NOT_EVALUATED":
+                _accept_unmeasured(
+                    metrics["total_nonredundant_reference_bp"],
+                    "unmeasured nonredundant reference bases must be null",
+                    legacy_zero=legacy_zero,
+                )
+            elif sum(actual.values()) != metrics["total_nonredundant_reference_bp"]:
                 raise ValueError("nonredundant reference bases do not match candidate union")
     return value
 

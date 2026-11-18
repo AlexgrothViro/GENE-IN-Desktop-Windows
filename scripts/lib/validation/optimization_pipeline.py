@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import gzip
 import json
 import subprocess
 import sys
@@ -47,6 +48,14 @@ def missing_tools() -> list[str]:
     return which_missing(required_tools())
 
 
+def _artifact_file(directory: Path, filename: str) -> Path:
+    path = directory / filename
+    if path.is_file() or not filename.endswith(".tsv"):
+        return path
+    compressed = directory / f"{filename}.gz"
+    return compressed if compressed.is_file() else path
+
+
 def _blast_stage_key(sample_id: str, parameters: dict[str, Any]) -> str:
     return cache_key(sample_id, "blast", *(str(parameters.get(key)) for key in BLAST_PARAM_KEYS))
 
@@ -55,7 +64,7 @@ def cached_blast_run(out_dir: Path, sample_id: str, parameters: dict[str, Any]) 
     """Return cached BLAST run dir when blast-affecting parameters match."""
     blast_key = _blast_stage_key(sample_id, parameters)
     cached = cache_dir(out_dir, sample_id, "initial_blast", blast_key) / "run"
-    has_blast = (cached / "blastn.tsv").is_file() or (cached / "blastn-short.tsv").is_file()
+    has_blast = _artifact_file(cached, "blastn.tsv").is_file() or _artifact_file(cached, "blastn-short.tsv").is_file()
     if cached.is_dir() and has_blast:
         return cached
     return None
@@ -68,9 +77,10 @@ def _store_blast_cache(out_dir: Path, sample_id: str, parameters: dict[str, Any]
     cached_run.mkdir(parents=True, exist_ok=True)
     stored = []
     for name in ("blastn-short.tsv", "blastn.tsv", "fragment_evidence.tsv", "blast_routing.json"):
-        if (run_path / name).is_file():
-            reuse_or_copy(run_path / name, cached_run / name)
-            stored.append(name)
+        source = _artifact_file(run_path, name)
+        if source.is_file():
+            reuse_or_copy(source, cached_run / source.name)
+            stored.append(source.name)
     save_manifest(
         blast_cache / "manifest.json",
         {
@@ -166,8 +176,15 @@ def _run_from_cached_blast(
         "evidence_classification",
     ]
     run_dir.mkdir(parents=True, exist_ok=True)
-    for name in ("blastn-short.tsv", "blastn.tsv", "fragment_evidence.tsv", "blast_routing.json"):
-        reuse_or_copy(cached_run / name, run_dir / name)
+    short_source = _artifact_file(cached_run, "blastn-short.tsv")
+    conventional_source = _artifact_file(cached_run, "blastn.tsv")
+    fragments_source = _artifact_file(cached_run, "fragment_evidence.tsv")
+    if not short_source.is_file() or not conventional_source.is_file() or not fragments_source.is_file():
+        raise FileNotFoundError("cached BLAST/evidence artifacts are incomplete")
+    for source in (short_source, conventional_source, fragments_source, cached_run / "blast_routing.json"):
+        if source.is_file():
+            reuse_or_copy(source, run_dir / source.name)
+    fragment_path = run_dir / fragments_source.name
     gap_bp = str(parameters.get("locus.gap_bp") or baseline_thresholds(repo_root)["locus"]["gap_bp"])
     min_delta = str(parameters.get("specificity.minimum_delta_bitscore") or baseline_thresholds(repo_root)["specificity"]["minimum_delta_bitscore"])
     max_qcov = str(parameters.get("specificity.maximum_qcov_difference_pp") or baseline_thresholds(repo_root)["specificity"]["maximum_qcov_difference_pp"])
@@ -176,7 +193,7 @@ def _run_from_cached_blast(
             sys.executable,
             str(EVIDENCE_DIR / "build_loci.py"),
             "--fragments",
-            str(run_dir / "fragment_evidence.tsv"),
+            str(fragment_path),
             "--gap-bp",
             gap_bp,
             "--out",
@@ -189,9 +206,9 @@ def _run_from_cached_blast(
             sys.executable,
             str(EVIDENCE_DIR / "build_hsp_evidence.py"),
             "--blast",
-            f"blastn-short={run_dir / 'blastn-short.tsv'}",
+            f"blastn-short={run_dir / short_source.name}",
             "--blast",
-            f"blastn={run_dir / 'blastn.tsv'}",
+            f"blastn={run_dir / conventional_source.name}",
             "--loci",
             str(run_dir / "locus_evidence.tsv"),
             "--out",
@@ -204,7 +221,7 @@ def _run_from_cached_blast(
             sys.executable,
             str(EVIDENCE_DIR / "competitive_hits.py"),
             "--fragments",
-            str(run_dir / "fragment_evidence.tsv"),
+            str(fragment_path),
             "--minimum-delta-bitscore",
             min_delta,
             "--maximum-qcov-difference-pp",
@@ -300,13 +317,14 @@ def _extract_metrics(run_path: Path, entry: dict[str, Any]) -> dict[str, Any]:
         metrics["adjusted_identity"] = candidate.get("adj_identity")
         metrics["identity_pct"] = candidate.get("pident")
         metrics["recovered_length_bp"] = candidate.get("candidate_bp")
-    frag = run_path / "fragment_evidence.tsv"
+    frag = _artifact_file(run_path, "fragment_evidence.tsv")
     if frag.is_file():
-        with frag.open(encoding="utf-8", newline="") as handle:
-            rows = list(csv.DictReader(handle, delimiter="\t"))
-        if rows:
-            metrics["bitscore"] = float(rows[0].get("best_bitscore") or 0) or None
-            metrics["hsp_count"] = int(rows[0].get("hsp_count") or 0)
+        opener = gzip.open if frag.suffix == ".gz" else Path.open
+        with opener(frag, "rt", encoding="utf-8", newline="") as handle:
+            row = next(csv.DictReader(handle, delimiter="\t"), None)
+        if row:
+            metrics["bitscore"] = float(row.get("best_bitscore") or 0) or None
+            metrics["hsp_count"] = int(row.get("hsp_count") or 0)
     comp = run_path / "competitive_hits.tsv"
     if comp.is_file():
         with comp.open(encoding="utf-8", newline="") as handle:
@@ -422,9 +440,9 @@ def execute_pipeline_sample(
                 )
             )
             for name in ("blastn-short.tsv", "blastn.tsv", "fragment_evidence.tsv", "blast_routing.json"):
-                source = cached_run / name
+                source = _artifact_file(cached_run, name)
                 if source.is_file():
-                    artifacts_reused.append({"artifact": name, "source": str(source)})
+                    artifacts_reused.append({"artifact": source.name, "source": str(source)})
         else:
             run_path = _run_evidence_full(
                 repo_root=repo_root,

@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { comparisonMetricValue } from "../js/adapters.js";
+import { comparisonMetricValue, runIdentity } from "../js/adapters.js";
 import { ValidationPendingError, waitForValidation } from "../js/api.js";
+
+test("completed batch status does not inherit the unused individual legacy stage", () => {
+  const run = runIdentity({ action: "evidence_batch", execution_status: "done", job_status: "not_started", official_v1_status: "not_started" });
+  assert.equal(run.jobStatus, "done");
+  assert.equal(run.status, "done");
+});
 
 test("comparison preserves measured zero and does not alter source metrics", () => {
   const run = { metrics: { breadth_1x: 0, candidate_count: 0 }, datasets: { coverage: { status: "empty" } } };
@@ -17,7 +23,7 @@ test("comparison distinguishes absent, unmeasured, inapplicable and invalid cove
     assert.equal(comparisonMetricValue(run, "breadth_1x"), expected);
     assert.equal(run.metrics.breadth_1x, 0);
   }
-  assert.equal(comparisonMetricValue({ metrics: {} }, "breadth_1x"), "Não medido");
+  assert.equal(comparisonMetricValue({ metrics: {} }, "breadth_1x"), "não avaliado");
   assert.equal(comparisonMetricValue({ metrics: { qualification_status: "NOT_EVALUATED" } }, "qualification_status"), "Não avaliado");
 });
 

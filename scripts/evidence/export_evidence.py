@@ -39,12 +39,173 @@ def _load_policy(args: argparse.Namespace) -> dict | None:
     return None
 
 
+def _param(data: dict, key: str) -> str:
+    provenance = data.get("provenance")
+    parameters = provenance.get("parameters") if isinstance(provenance, dict) else None
+    if not isinstance(parameters, dict) or key not in parameters or parameters[key] in ("", None):
+        return "não verificado"
+    return str(parameters[key])
+
+
+def _short_arm_block(data: dict) -> str:
+    return "\n".join([
+        f"- Busca complementar de fragmentos 20–100 pb executada: {_param(data, 'supplement_short_search_executed')}",
+        f"- Estado da busca complementar: {_param(data, 'supplement_short_search_state')}",
+        f"- Queries curtas consultadas: {_param(data, 'supplement_short_search_query_count')}",
+        f"- Alinhamentos brutos (não equivalem a identificação viral): {_param(data, 'supplement_short_search_raw_hit_rows')}",
+        f"- Origem da observação: {_param(data, 'supplement_short_search_origin')}",
+        "- Os campos seguintes descrevem separadamente a extração de contigs curtos do perfil C e o resgate de reads.",
+        f"- Modo de fragmento curto solicitado: {_param(data, 'short_fragment_mode_requested')}",
+        f"- Modo de fragmento curto executado: {_param(data, 'short_fragment_mode_executed')}",
+        f"- Estado do modo: {_param(data, 'short_fragment_mode_state')}",
+        f"- Motivo do modo: {_param(data, 'short_fragment_mode_reason')}",
+        f"- BLAST curto solicitado: {_param(data, 'short_fragment_blast_requested')}",
+        f"- BLAST curto executado: {_param(data, 'short_fragment_blast_executed')}",
+        f"- Estado do BLAST curto: {_param(data, 'short_fragment_blast_state')}",
+        f"- Motivo do BLAST curto: {_param(data, 'short_fragment_blast_reason')}",
+        f"- Resgate solicitado: {_param(data, 'read_rescue_requested')}",
+        f"- Resgate executado: {_param(data, 'read_rescue_executed')}",
+        f"- Estado do resgate: {_param(data, 'read_rescue_state')}",
+        f"- Motivo do resgate: {_param(data, 'read_rescue_reason')}",
+    ])
+
+def _flatten(value: dict, prefix: str = "") -> list[tuple[str, object]]:
+    rows: list[tuple[str, object]] = []
+    for name, item in sorted(value.items()):
+        key = f"{prefix}.{name}" if prefix else name
+        if isinstance(item, dict):
+            rows.extend(_flatten(item, key))
+        else:
+            rows.append((key, item))
+    return rows
+
+
+def _cell(value: object) -> str:
+    if isinstance(value, (dict, list)):
+        value = json.dumps(value, ensure_ascii=False, sort_keys=True)
+    return str(value).replace("|", "\\|").replace("`", "\\`").replace("\n", " ")
+
+
+def _origin_label(value: object) -> str:
+    return {
+        "user_cli": "alterado pelo usuário (interface/linha de comando)",
+        "user_environment": "alterado pelo usuário (ambiente)",
+        "user_config": "alterado pelo usuário (configuração)",
+        "default": "padrão",
+        "derived_from_analysis_profile": "derivado do perfil de análise",
+        "derived_from_search_profile": "derivado do perfil de busca",
+        "derived_from_database_and_short_fragment_settings": "derivado da configuração do banco e de fragmentos",
+        "public_policy": "política pública padrão",
+        "experimental_policy": "política experimental selecionada",
+        "blast_routing_provenance": "proveniência do roteamento BLAST",
+        "execution_context": "contexto desta execução",
+        "derived_or_tool_reported": "derivado ou informado pela ferramenta",
+        "not_applicable": "não aplicável",
+        "not_recorded": "não registrada",
+    }.get(value, str(value))
+
+
+def render_provenance(provenance: dict) -> str:
+    """Render build, database, and effective-parameter identity for a reader."""
+    if not isinstance(provenance, dict) or not provenance:
+        return "## Proveniência da execução\n\n- Não registrada.\n"
+
+    lines = ["## Proveniência da execução", ""]
+    identity = provenance.get("build_identity", {})
+    if isinstance(identity, dict) and identity:
+        lines.extend([
+            "### Identidade do programa", "",
+            "| Componente | Versão | Commit |",
+            "|---|---|---|",
+        ])
+        for key, label in (("desktop", "Desktop"), ("engine", "Motor")):
+            item = identity.get(key, {})
+            lines.append(
+                f"| {label} | {_cell(item.get('version', 'não avaliado'))} | "
+                f"{_cell(item.get('commit', 'não avaliado'))} |"
+            )
+        base_commit = identity.get("engine", {}).get("upstream_base_commit")
+        if base_commit:
+            lines.extend(["", f"- Commit-base upstream do motor: `{_cell(base_commit)}`"])
+    else:
+        lines.extend(["### Identidade do programa", "", "- Não registrada."])
+    lines.extend([
+        "",
+        f"- SHA-256 da configuração do pipeline: `{_cell(provenance.get('pipeline_config_sha256') or 'não avaliado')}`",
+        f"- SHA-256 da configuração Evidence: `{_cell(provenance.get('config_sha256') or 'não avaliado')}`",
+    ])
+
+    databases = provenance.get("database_identities")
+    if not isinstance(databases, dict) or not databases:
+        database = provenance.get("database_identity", {})
+        databases = {"primary": database} if isinstance(database, dict) else {}
+    lines.extend(["", "### Banco efetivamente utilizado", ""])
+    if not databases or all(
+        not isinstance(item, dict) or item.get("status") == "not_recorded"
+        for item in databases.values()
+    ):
+        lines.append("- Identidade e hashes do banco: não registrados nesta execução.")
+    else:
+        origins = provenance.get("parameter_origins", {})
+        pipeline_origins = origins.get("pipeline", {}) if isinstance(origins, dict) else {}
+        for database_key, database in sorted(databases.items()):
+            if not isinstance(database, dict) or database.get("status") == "not_recorded":
+                continue
+            origin_key = "database" if database_key == "primary" else "composite_database"
+            origin = pipeline_origins.get(origin_key, "não registrada") if isinstance(pipeline_origins, dict) else "não registrada"
+            label = "Banco principal" if database_key == "primary" else "Banco competitivo"
+            lines.extend([
+                "", f"#### {label}", "",
+                f"- Prefixo BLAST: `{_cell(database.get('blast_db', 'não avaliado'))}`",
+                f"- Origem da seleção: `{_cell(_origin_label(origin))}`",
+                f"- Geração: `{_cell(database.get('generation_id', 'não avaliado'))}`",
+                f"- SHA-256 do manifesto: `{_cell(database.get('manifest_sha256', 'não avaliado'))}`",
+                f"- SHA-256 do conjunto de índices: `{_cell(database.get('index_set_sha256', 'não avaliado'))}`",
+            ])
+            files = database.get("index_files", {})
+            if isinstance(files, dict) and files:
+                lines.extend([
+                    "", "| Arquivo do índice | Tamanho | SHA-256 |",
+                    "|---|---:|---|",
+                ])
+                for name, record in sorted(files.items()):
+                    if not isinstance(record, dict):
+                        continue
+                    lines.append(
+                        f"| `{_cell(name)}` | {_cell(record.get('size', 'não avaliado'))} | "
+                        f"`{_cell(record.get('sha256', 'não avaliado'))}` |"
+                    )
+
+    parameters = provenance.get("effective_parameters")
+    if not isinstance(parameters, dict) or not parameters:
+        parameters = provenance.get("parameters", {})
+    origins = provenance.get("parameter_origins", {})
+    flat_origins = dict(_flatten(origins)) if isinstance(origins, dict) else {}
+    if isinstance(parameters, dict) and parameters:
+        lines.extend([
+            "", "### Parâmetros efetivos", "",
+            "| Parâmetro | Valor | Origem |",
+            "|---|---|---|",
+        ])
+        for name, value in _flatten(parameters):
+            source = flat_origins.get(
+                name, flat_origins.get(name.rsplit(".", 1)[0], "não registrada"),
+            )
+            lines.append(f"| `{_cell(name)}` | {_cell(value)} | {_cell(_origin_label(source))} |")
+    else:
+        lines.extend(["", "### Parâmetros efetivos", "", "- Não registrados."])
+    return "\n".join(lines) + "\n"
+
+
 def render(
     data: dict,
     *,
     validated: bool = False,
     compatibility_mode: str | None = None,
     run_dir=None,
+    confirmations=None,
+    negative_support=None,
+    control_metrics=None,
 ) -> str:
     if not validated:
         data = promote_for_public_output(data, compatibility_mode=compatibility_mode)
@@ -66,17 +227,19 @@ def render(
     ) or "- Nenhum candidato recuperado nas condições avaliadas."
     mode_notice = "**ANÁLISE:** resultados calculados com os parâmetros configurados."
     details = ""
+    panel_summary = ""
     detailed_artifacts = False
     if run_dir is not None:
         run_path = Path(run_dir)
         detailed_artifacts = any(
             (run_path / name).is_file()
-            for name in ("fragment_evidence.tsv", "locus_evidence.tsv", "hsp_evidence.tsv")
+            for name in ("fragment_evidence.tsv", "fragment_evidence.tsv.gz", "locus_evidence.tsv", "hsp_evidence.tsv", "hsp_evidence.tsv.gz")
         )
         try:
-            from .report_details import render_details
+            from .report_details import render_details, render_panel_summary
         except ImportError:
-            from report_details import render_details
+            from report_details import render_details, render_panel_summary
+        panel_summary = render_panel_summary(run_path)
         if detailed_artifacts:
             details = render_details(run_path, data)
     candidate_section = (
@@ -84,7 +247,41 @@ def render(
         if not detailed_artifacts
         else "## Candidatos\n\nOs candidatos recuperados e suas métricas aparecem na tabela por locus abaixo."
     )
+    domain = data.get("validation_domain") or "PENDENTE DE DECISÃO DO AUTOR"
+    domain_gap = data.get("validation_domain_not_evaluated") or (
+        "Tarefa/uso, resolução taxonômica, catálogo e versão, plataforma/biblioteca, "
+        "matrizes, significado de poucas reads, interferentes e custo dos erros não estão decididos."
+    )
+    empty_note = ""
+    if not candidates:
+        empty_note = (
+            "\nNenhum candidato acima do limiar nas condições desta análise. "
+            "A falta de candidato nesta análise não exclui a presença do alvo na amostra.\n"
+        )
+    try:
+        from .graded_evidence import render_grades
+    except ImportError:
+        from graded_evidence import render_grades
+    if confirmations is None and run_dir is not None:
+        confirmation_path = Path(run_dir) / 'external_confirmation.json'
+        if confirmation_path.is_file():
+            confirmations = json.loads(confirmation_path.read_text(encoding='utf-8'))
+            if not isinstance(confirmations, list):
+                raise ValueError('Registro externo precisa ser uma lista.')
+    graded = render_grades(data, confirmations or [], negative_support=negative_support,
+                           control_metrics=control_metrics)
+    if details:
+        details = '<details>\n<summary>Tabelas técnicas de evidência</summary>\n\n' + details + '\n</details>'
     return f"""# Gene-In 2.0 — relatório de evidência — {data['sample_id']}
+
+## Domínio de validação
+
+domínio de validação: {domain}
+
+{domain_gap}
+
+Leitura em camadas: candidato, atribuição no catálogo informado, suporte observado, confirmação externa por ensaio ortogonal. Este programa não emite a confirmação externa.
+{empty_note}
 
 > {mode_notice}
 
@@ -101,13 +298,34 @@ def render(
 | Cobertura | `{coverage}` |
 | Controles | `{controls}` |
 
+{panel_summary}
+
+### Como interpretar as verificações
+
+- **Painel competitivo (decoy):** referências de comparação fornecidas pelo usuário para avaliar se o sinal favorece o alvo.
+- **Remapeamento:** o Bowtie2 alinha novamente as leituras à referência informada para medir suporte e cobertura.
+- **TARGET_SPECIFIC:** o alvo supera a melhor referência competidora segundo os critérios do painel.
+- **AMBIGUOUS:** a comparação deixa a atribuição em aberto. Confira a referência competidora, os alinhamentos e a composição do painel.
+- **PANEL_TAXON_PREFERRED:** o táxon é favorecido entre as alternativas taxonômicas avaliadas no painel.
+- **UNCONTROLLED:** a análise carece de um controle negativo comparável para esta interpretação.
+- **NOT_EVALUATED:** a avaliação ficou sem evidência suficiente ou a etapa ficou desativada.
+- **COVERAGE_UNAVAILABLE:** a execução ficou sem medida de cobertura por remapeamento.
+
 {candidate_section}
+
+{graded}
+
+## Braço curto e resgate
+
+{_short_arm_block(data)}
 
 ## Observações técnicas
 
 {caveat_lines}
 
 {details}
+
+{render_provenance(data.get('provenance', {}))}
 
 """
 

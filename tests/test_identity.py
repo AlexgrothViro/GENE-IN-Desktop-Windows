@@ -84,6 +84,8 @@ def test_provenance_writer_records_distribution_identity():
     from write_provenance import distribution_identity
 
     identity = distribution_identity()
-    assert identity == {"software_version": "2.0.2", "source_commit": source_commit(ROOT)}
+    assert identity['software_version'] == '2.0.2'
+    assert identity['source_commit'] == source_commit(ROOT)
+    assert identity['build_identity']['desktop']['commit'] == source_commit(ROOT)
     writer = (ROOT / "scripts" / "evidence" / "write_provenance.py").read_text(encoding="utf-8")
     assert '"pipeline_version": "2.0.0-alpha.2"' in writer

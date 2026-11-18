@@ -880,7 +880,9 @@ def build_command(action, params):
     elif action == "evidence_batch":
         manifest_id = validate_sample_id(params["manifest_id"])
         run_id = validate_run_id(params.get("run_id") or "dashboard-run-00000000")
-        manifest_path = get_evidence_service().manifest_export(manifest_id)
+        manifest_path = get_evidence_service().manifest_export(
+            manifest_id, run_id=run_id if params.get("run_id") else None,
+        )
         config = str(params.get("config") or "config/evidence_profiles.json").strip()
         token = params.get("reservation_token", "")
         cmd = [

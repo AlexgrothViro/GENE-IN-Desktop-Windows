@@ -12,11 +12,17 @@ from collections import defaultdict
 
 try:
     from .common import as_float, as_int, format_intervals, interval_size, merge_intervals, parse_intervals, iter_tsv, write_tsv_atomic
-    from .disk_space import EvidenceDiskError, guard_floor, require_step_space
+    from .disk_space import (
+        EvidenceDiskError, guard_floor, require_step_space,
+        scaled_variable_bytes, storage_allocation_ratio,
+    )
     from .line_sort import LineSorter, iter_merged
 except ImportError:
     from common import as_float, as_int, format_intervals, interval_size, merge_intervals, parse_intervals, iter_tsv, write_tsv_atomic
-    from disk_space import EvidenceDiskError, guard_floor, require_step_space
+    from disk_space import (
+        EvidenceDiskError, guard_floor, require_step_space,
+        scaled_variable_bytes, storage_allocation_ratio,
+    )
     from line_sort import LineSorter, iter_merged
 
 
@@ -111,15 +117,15 @@ _PAYLOAD_FIELDS = (
 _GIB = 1024 ** 3
 
 
-def loci_space_estimate(fragment_bytes: int) -> tuple[int, int]:
+def loci_space_estimate(fragment_bytes: int, *, compression_ratio: float = 1.0) -> tuple[int, int]:
     """Return (temporary bytes, output bytes).
 
     Interval runs are at most about the size of the fragment table. The locus
     table on the AMOSTRA01 retest was smaller than that table; half of it plus
     1 GiB is the output reserve.
     """
-    temporary = fragment_bytes + _GIB
-    output = max(_GIB, fragment_bytes // 2)
+    temporary = scaled_variable_bytes(fragment_bytes, compression_ratio) + _GIB
+    output = max(_GIB, scaled_variable_bytes(fragment_bytes // 2, compression_ratio))
     return temporary, output
 
 
@@ -192,7 +198,12 @@ def build_loci_disk(path: str | Path, gap_bp: int = 100, categories: set[str] | 
     source = Path(path)
     workspace = Path(work_dir) if work_dir is not None else (Path(output_dir) if output_dir is not None else source.parent)
     destination = Path(output_dir) if output_dir is not None else workspace
-    temporary, output = loci_space_estimate(source.stat().st_size)
+    workspace.mkdir(parents=True, exist_ok=True)
+    destination.mkdir(parents=True, exist_ok=True)
+    compression_ratio = storage_allocation_ratio([source], workspace)
+    temporary, output = loci_space_estimate(
+        source.stat().st_size, compression_ratio=compression_ratio,
+    )
     require_step_space(workspace, destination, temporary, output, "construir os loci")
     with tempfile.TemporaryDirectory(prefix="genein-loci-", dir=workspace) as tmp:
         directory = Path(tmp)
@@ -200,7 +211,12 @@ def build_loci_disk(path: str | Path, gap_bp: int = 100, categories: set[str] | 
         def guard() -> None:
             guard_floor(directory, "construir os loci")
 
-        sorter = LineSorter(directory, "intervals", _locus_line_key, guard)
+        # Locus intervals can greatly outnumber fragment rows. Keep each
+        # external-sort generation compressed while retaining the exact TSV
+        # records and ordering semantics.
+        sorter = LineSorter(
+            directory, "intervals", _locus_line_key, guard, compress_runs=True,
+        )
         for row_id, row in enumerate(iter_tsv(source), 1):
             if row.get("category", "UNLABELED") not in categories:
                 continue

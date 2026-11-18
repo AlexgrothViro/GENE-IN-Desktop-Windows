@@ -182,3 +182,4 @@ echo "  Acesse o dashboard em: http://localhost:8000"
 echo "  Sua pasta de dados locais esta em: $USER_DATA_DIR"
 echo "====================================================================="
 echo ""
+

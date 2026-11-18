@@ -1,0 +1,98 @@
+[
+  {
+    "source": "/mnt/c/Users/Gene-in/Documents/Codex/2026-11-09/objetivo-deixar-o-gene-in-desktop-2/outputs/evidence/operational-before/blast-mapper-e2e-1794277586-2703/b4-eg002-run1/sample_evidence.json",
+    "input_sha256": "408900b7e35353b45931efa9505c1e625d8d30f5a396930417ab063a7cb3bc51",
+    "sample": "b4synthetic",
+    "run": "b4-eg002-run1",
+    "before": "DETECTED",
+    "after": [
+      {
+        "reference": "target_ref",
+        "level": "SINAL_POR_SIMILARIDADE",
+        "tie": false,
+        "revision": "desktop_graded_evidence_v1",
+        "reasons": [
+          "Alinhamento recuperado; atribuição limitada ao banco consultado."
+        ],
+        "external_confirmation": null
+      },
+      {
+        "reference": "target_ref",
+        "level": "SINAL_POR_SIMILARIDADE",
+        "tie": false,
+        "revision": "desktop_graded_evidence_v1",
+        "reasons": [
+          "Alinhamento recuperado; atribuição limitada ao banco consultado."
+        ],
+        "external_confirmation": null
+      }
+    ],
+    "candidate_count_before": 2,
+    "candidate_count_after": 2,
+    "raw_metrics_changed": false
+  },
+  {
+    "source": "/mnt/c/Users/Gene-in/Documents/Codex/2026-11-09/objetivo-deixar-o-gene-in-desktop-2/outputs/evidence/operational-before/blast-mapper-e2e-1794277586-2703/b4-eg002-run2/sample_evidence.json",
+    "input_sha256": "045d30715058910420d2791c53230049dc9db5de6409d1e368c63da1d38960ff",
+    "sample": "b4synthetic",
+    "run": "b4-eg002-run2",
+    "before": "DETECTED",
+    "after": [
+      {
+        "reference": "target_ref",
+        "level": "SINAL_POR_SIMILARIDADE",
+        "tie": false,
+        "revision": "desktop_graded_evidence_v1",
+        "reasons": [
+          "Alinhamento recuperado; atribuição limitada ao banco consultado."
+        ],
+        "external_confirmation": null
+      },
+      {
+        "reference": "target_ref",
+        "level": "SINAL_POR_SIMILARIDADE",
+        "tie": false,
+        "revision": "desktop_graded_evidence_v1",
+        "reasons": [
+          "Alinhamento recuperado; atribuição limitada ao banco consultado."
+        ],
+        "external_confirmation": null
+      }
+    ],
+    "candidate_count_before": 2,
+    "candidate_count_after": 2,
+    "raw_metrics_changed": false
+  },
+  {
+    "source": "/mnt/c/Users/Gene-in/Documents/Codex/2026-11-09/objetivo-deixar-o-gene-in-desktop-2/outputs/evidence/operational-before/genein-b4-e2e.YsLpjo/evidence/runs/b4-test-run-0001/sample_evidence.json",
+    "input_sha256": "8d3ee2d93a443da744f5585e9796f7ab6addae5aac53e6074d4030fcb502cfe6",
+    "sample": "b4synthetic",
+    "run": "b4-test-run-0001",
+    "before": "DETECTED",
+    "after": [
+      {
+        "reference": "target_ref",
+        "level": "SINAL_POR_SIMILARIDADE",
+        "tie": false,
+        "revision": "desktop_graded_evidence_v1",
+        "reasons": [
+          "Alinhamento recuperado; atribuição limitada ao banco consultado."
+        ],
+        "external_confirmation": null
+      },
+      {
+        "reference": "target_ref",
+        "level": "SINAL_POR_SIMILARIDADE",
+        "tie": false,
+        "revision": "desktop_graded_evidence_v1",
+        "reasons": [
+          "Alinhamento recuperado; atribuição limitada ao banco consultado."
+        ],
+        "external_confirmation": null
+      }
+    ],
+    "candidate_count_before": 2,
+    "candidate_count_after": 2,
+    "raw_metrics_changed": false
+  }
+]

@@ -12,3 +12,4 @@ O Gene-In Builder permanece um trabalho separado e não integra esta atualizaç�
 A [licença](LICENSE) permite avaliação acadêmica, ensino e pesquisa não comercial; redistribuição, modificação e outros usos restritos exigem autorização prévia por escrito do titular. Consulte também os [avisos de terceiros](THIRD_PARTY_NOTICES.md).
 
 O [índice da documentação](docs/README.md) reúne instalação, solução de problemas, testes e registros históricos. A versão de software é `2.0.2` (`pyproject.toml` e `RELEASE.json`). O arquivo `VERSION` continua `2.0.0-alpha.2`: é o contrato Evidence, não uma versão alfa do programa. A fonte 2.0.0 fechada pelo autor permanece no histórico. Em um checkout Git, `genein --version` lê `git rev-parse HEAD`. No ZIP de release, sem pasta `.git`, o mesmo SHA está na primeira linha de `SOURCE_COMMIT` (gravado por `scripts/ops/build_release.py`).
+

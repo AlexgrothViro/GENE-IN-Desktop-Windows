@@ -2,7 +2,7 @@
 """
 06_export_hit_contigs.py
 ------------------------
-Exporta contigs da montagem que tiveram hit viral classificado pelo pipeline
+Exporta contigs da montagem classificados para revisão humana.
 Gene-In para um arquivo FASTA, usando o labeled_hits.tsv como fonte de
 evidência e o contigs.fa como fonte de sequências.
 
@@ -67,6 +67,14 @@ _VALID_CLASSES = set(_CLASS_PRIORITY.keys())
 def class_priority(label: str) -> int:
     """Retorna o valor de prioridade da classe (menor = melhor)."""
     return _CLASS_PRIORITY.get(label, 99)
+
+
+def reading_label_for(tier: str) -> str:
+    """Leitura pública. O código confidence_tier permanece só como coluna de máquina."""
+    return {
+        "ACTIONABLE": "candidato para revisão humana",
+        "REVIEW": "candidato para auditoria humana",
+    }.get(tier, "código interno de compatibilidade")
 
 
 def confidence_tier_for(evidence_class: str) -> str:
@@ -321,7 +329,7 @@ def emit_stats(
 def main() -> None:
     ap = argparse.ArgumentParser(
         description=(
-            "Exporta contigs com hit viral classificado para FASTA.\n"
+            "Exporta contigs candidatos para revisão humana em FASTA.\n"
             "Deduplicação automática: um único registro FASTA por contig,\n"
             "escolhendo o melhor hit por:\n"
             "  evidence_class (STRONG > STRONG_DIVERGENT > MODERATE > WEAK_RECOVERABLE > REVIEW > DISCORDANT)\n"
@@ -489,7 +497,7 @@ def main() -> None:
         summary_header = [
             "sample", "qseqid", "seq_len", "best_ref",
             "pident", "aln_len", "aln_cov", "adj_identity",
-            "evidence_class", "confidence_tier",
+            "evidence_class", "confidence_tier", "reading_label",
         ]
         if risk_note_present:
             summary_header.append("risk_note")
@@ -516,7 +524,7 @@ def main() -> None:
     summary_header = [
         "sample", "qseqid", "seq_len", "best_ref",
         "pident", "aln_len", "aln_cov", "adj_identity",
-        "evidence_class", "confidence_tier",
+        "evidence_class", "confidence_tier", "reading_label",
     ]
     if risk_note_present:
         summary_header.append("risk_note")
@@ -578,6 +586,7 @@ def main() -> None:
                 f"{hit['adj_identity']:.3f}",
                 hit["evidence_class"],
                 confidence_tier_for(hit["evidence_class"]),
+                reading_label_for(confidence_tier_for(hit["evidence_class"])),
             ]
             if risk_note_present:
                 row_data.append(hit["risk_note"])

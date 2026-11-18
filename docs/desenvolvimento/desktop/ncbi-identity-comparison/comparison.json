@@ -1,0 +1,147 @@
+{
+  "sample": "VM_PHIX_POS",
+  "inputs": {
+    "/home/genein/work/data/raw/VM_PHIX_POS_R1.fastq.gz": "484c31f51c31ba1875c106812678d480e7a03f330d12e394e48ef4e170e19897",
+    "/home/genein/work/data/raw/VM_PHIX_POS_R2.fastq.gz": "6501de2e6e97b3f46e0f29f1723474a505f939d99aa34626d72a3546ca4acfe3"
+  },
+  "reference_fasta_sha256": "614e2f4e4433d6feea507a7e86168dd705de3945b98c175765d7974b3f0b3f06",
+  "before": {
+    "outcome": "failed",
+    "reason": "locus references unknown sequence ref|NC_001422.1|",
+    "raw_blast_sha256": "61e851b8f48948139cb393d6aa8e2d26329d21b1ed5ba3158f4d3dda6d6d8397"
+  },
+  "after": {
+    "outcome": "EVIDENCE_RECOVERED",
+    "raw_blast_sha256": "61e851b8f48948139cb393d6aa8e2d26329d21b1ed5ba3158f4d3dda6d6d8397",
+    "grades": [
+      {
+        "reference_id": "NC_001422.1",
+        "specificity": "AMBIGUOUS",
+        "taxonomy": "AMBIGUOUS",
+        "support": {
+          "distinct_starts": 572,
+          "proper_pair_templates": 300,
+          "status": "SUPPORT_AVAILABLE",
+          "unique_templates": 286
+        },
+        "level": "SINAL_POR_SIMILARIDADE",
+        "tie": true,
+        "revision": "desktop_graded_evidence_v1",
+        "reasons": [
+          "Alinhamento recuperado; atribuição limitada ao banco consultado."
+        ],
+        "external_confirmation": null
+      },
+      {
+        "reference_id": "NC_001422.1",
+        "specificity": "AMBIGUOUS",
+        "taxonomy": "AMBIGUOUS",
+        "support": {
+          "distinct_starts": 23,
+          "proper_pair_templates": 23,
+          "status": "SUPPORT_AVAILABLE",
+          "unique_templates": 23
+        },
+        "level": "SINAL_POR_SIMILARIDADE",
+        "tie": true,
+        "revision": "desktop_graded_evidence_v1",
+        "reasons": [
+          "Alinhamento recuperado; atribuição limitada ao banco consultado."
+        ],
+        "external_confirmation": null
+      },
+      {
+        "reference_id": "NC_001422.1",
+        "specificity": "AMBIGUOUS",
+        "taxonomy": "AMBIGUOUS",
+        "support": {
+          "distinct_starts": 12,
+          "proper_pair_templates": 11,
+          "status": "SUPPORT_AVAILABLE",
+          "unique_templates": 11
+        },
+        "level": "SINAL_POR_SIMILARIDADE",
+        "tie": true,
+        "revision": "desktop_graded_evidence_v1",
+        "reasons": [
+          "Alinhamento recuperado; atribuição limitada ao banco consultado."
+        ],
+        "external_confirmation": null
+      },
+      {
+        "reference_id": "NC_001422.1",
+        "specificity": "AMBIGUOUS",
+        "taxonomy": "AMBIGUOUS",
+        "support": {
+          "distinct_starts": 18,
+          "proper_pair_templates": 18,
+          "status": "SUPPORT_AVAILABLE",
+          "unique_templates": 17
+        },
+        "level": "SINAL_POR_SIMILARIDADE",
+        "tie": true,
+        "revision": "desktop_graded_evidence_v1",
+        "reasons": [
+          "Alinhamento recuperado; atribuição limitada ao banco consultado."
+        ],
+        "external_confirmation": null
+      },
+      {
+        "reference_id": "NC_001422.1",
+        "specificity": "AMBIGUOUS",
+        "taxonomy": "AMBIGUOUS",
+        "support": {
+          "distinct_starts": 22,
+          "proper_pair_templates": 22,
+          "status": "SUPPORT_AVAILABLE",
+          "unique_templates": 21
+        },
+        "level": "SINAL_POR_SIMILARIDADE",
+        "tie": true,
+        "revision": "desktop_graded_evidence_v1",
+        "reasons": [
+          "Alinhamento recuperado; atribuição limitada ao banco consultado."
+        ],
+        "external_confirmation": null
+      },
+      {
+        "reference_id": "NC_001422.1",
+        "specificity": "AMBIGUOUS",
+        "taxonomy": "AMBIGUOUS",
+        "support": {
+          "distinct_starts": 16,
+          "proper_pair_templates": 15,
+          "status": "SUPPORT_AVAILABLE",
+          "unique_templates": 14
+        },
+        "level": "SINAL_POR_SIMILARIDADE",
+        "tie": true,
+        "revision": "desktop_graded_evidence_v1",
+        "reasons": [
+          "Alinhamento recuperado; atribuição limitada ao banco consultado."
+        ],
+        "external_confirmation": null
+      },
+      {
+        "reference_id": "NC_001422.1",
+        "specificity": "AMBIGUOUS",
+        "taxonomy": "AMBIGUOUS",
+        "support": {
+          "distinct_starts": 18,
+          "proper_pair_templates": 16,
+          "status": "SUPPORT_AVAILABLE",
+          "unique_templates": 16
+        },
+        "level": "SINAL_POR_SIMILARIDADE",
+        "tie": true,
+        "revision": "desktop_graded_evidence_v1",
+        "reasons": [
+          "Alinhamento recuperado; atribuição limitada ao banco consultado."
+        ],
+        "external_confirmation": null
+      }
+    ]
+  },
+  "raw_blast_identical": true,
+  "changes": "recognized NCBI wrapper to accession.version only; original raw_fields retained; no score, threshold, search, alignment or read change"
+}

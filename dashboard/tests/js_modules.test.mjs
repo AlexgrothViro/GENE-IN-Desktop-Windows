@@ -10,6 +10,7 @@ import { analysisDimensions, outcomePanel } from "../js/components.js";
 import { parseRoute, routeHref, startRouter } from "../js/router.js";
 import { ACTIVE_JOB_STORAGE_KEY, createStore, loadActiveJob, persistActiveJob } from "../js/state.js";
 import { postForm } from "../js/api.js";
+import { provenanceRows, renderAnalytics } from "../js/analytics.js";
 
 test("upload preserves form bytes, reports progress and retains HTTP errors", async () => {
   const previous = globalThis.XMLHttpRequest;
@@ -58,8 +59,8 @@ function fakeDocument() {
 }
 
 test("recovery labels never turn a candidate into confirmed viral detection", () => {
-  assert.equal(evidenceLabel("DETECTED"), "Candidatos para revisão");
-  assert.equal(evidenceLabel("EVIDENCE_RECOVERED"), "Candidatos para revisão");
+  assert.equal(evidenceLabel("DETECTED"), "Candidatos para revisão humana");
+  assert.equal(evidenceLabel("EVIDENCE_RECOVERED"), "Candidatos para revisão humana");
   assert.equal(evidenceLabel("NO_SIGNAL"), "Sem candidatos para revisão");
   assert.equal(evidenceLabel("NOT_EVALUABLE"), "Não avaliável");
 });
@@ -86,6 +87,24 @@ test("router defaults safely and preserves repeated comparison runs", () => {
   assert.equal(parsed.route, "compare");
   assert.deepEqual(parsed.params.getAll("run"), ["a", "b"]);
   assert.equal(routeHref("analytics", { run: "run 1" }), "#/analytics?run=run+1");
+});
+
+test("the analytics return link preserves the selected result even if the explorer cannot load", async () => {
+  const { document: previousDocument, fetch: previousFetch } = globalThis;
+  globalThis.document = fakeDocument();
+  globalThis.fetch = async () => new Response("Unavailable", { status: 503 });
+  try {
+    const runId = "run & 1";
+    const page = await renderAnalytics(runId);
+    const link = page.children[0].children.at(-1).children[0];
+    assert.equal(link.textContent, "Voltar aos resultados");
+    const { route, params } = parseRoute(link.getAttribute("href"));
+    assert.equal(route, "results");
+    assert.equal(params.get("run"), runId);
+  } finally {
+    globalThis.document = previousDocument;
+    globalThis.fetch = previousFetch;
+  }
 });
 
 test("router registers and removes one hash listener", () => {
@@ -178,8 +197,8 @@ test("home uses the Gene-In masthead and route list instead of generic marketing
   assert.match(operational, /gi-masthead/);
   assert.match(operational, /hero-bg\.png/);
   assert.match(operational, /gi-routes/);
-  assert.match(operational, /Recuperação de sequências candidatas para revisão/);
-  assert.match(operational, /caso-modelo de validação/);
+  assert.match(operational, /Análise metagenômica viral com evidência graduada/);
+  assert.match(operational, /A recuperação de fragmentos curtos é complementar/);
   assert.doesNotMatch(operational, /Da amostra ao resultado/);
   assert.doesNotMatch(operational, /Próxima ação/);
   assert.match(html, /gi-appbar__brand[\s\S]*gene-in-logo\.png/);
@@ -229,6 +248,32 @@ test("analysis communication preserves dimensions and integrity status", () => {
   assert.doesNotMatch(operational, /action: "pipeline"/);
   assert.doesNotMatch(`${components}\n${analytics}\n${operational}`, /é um resultado negativo/);
   assert.doesNotMatch(`${components}\n${analytics}`, /ausência viral"/);
+});
+
+test("provenance presents build, database hashes and parameter origins as readable rows", () => {
+  const rows = provenanceRows({
+    build_identity: {
+      desktop: { version: "0.1.7", commit: "desktop-sha" },
+      engine: { version: "2.0.2", commit: "engine-sha" },
+    },
+    database_identity: { index_set_sha256: "index-sha" },
+    effective_parameters: { blast_word_size: 11 },
+    parameter_origins: { blast_word_size: "default" },
+    tools: { blastn: { version: "2.0", sha256: "tool-sha" } },
+  });
+  assert.deepEqual(rows.slice(0, 6), [
+    { key: "build_identity.desktop.version", value: "0.1.7" },
+    { key: "build_identity.desktop.commit", value: "desktop-sha" },
+    { key: "build_identity.engine.version", value: "2.0.2" },
+    { key: "build_identity.engine.commit", value: "engine-sha" },
+    { key: "database_identity.index_set_sha256", value: "index-sha" },
+    { key: "effective_parameters.blast_word_size", value: 11 },
+  ]);
+  assert.equal(rows[6].key, "parameter_origins.blast_word_size");
+  assert.equal(rows[6].value, "padrão");
+  assert.deepEqual(rows[7], {
+    key: "tools", value: JSON.stringify({ blastn: { version: "2.0", sha256: "tool-sha" } }),
+  });
 });
 
 test("visual system exposes one token root and required semantic states", () => {

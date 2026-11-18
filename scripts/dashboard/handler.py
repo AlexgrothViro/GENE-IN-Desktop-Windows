@@ -598,7 +598,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
             result = EVIDENCE_SERVICE.save_manifest(payload.get("rows"), payload.get("manifest_id"))
             return json_response(self, HTTPStatus.OK if result["valid"] else HTTPStatus.BAD_REQUEST, result)
         if parsed.path == "/api/evidence/manifests/import":
-            return json_response(self, HTTPStatus.OK, EVIDENCE_SERVICE.import_manifest(payload.get("content", "")))
+            result = EVIDENCE_SERVICE.import_manifest(payload.get("content", ""))
+            if not result.get("valid"):
+                result["error"] = "; ".join(
+                    f"Linha {item['row']}: {', '.join(item['errors'])}" for item in result.get("errors", [])
+                ) or "Manifesto inválido. Confira as amostras e os caminhos."
+            return json_response(self, HTTPStatus.OK if result.get("valid") else HTTPStatus.BAD_REQUEST, result)
         if parsed.path == "/api/evidence/run":
             mode = str(payload.get("mode") or "individual").lower()
             params = payload.get("params") or {}

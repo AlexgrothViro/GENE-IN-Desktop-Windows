@@ -13,3 +13,4 @@ if [[ $# -eq 0 ]]; then
 fi
 
 exec bash "$ROOT/bundle/run.sh" "$@"
+

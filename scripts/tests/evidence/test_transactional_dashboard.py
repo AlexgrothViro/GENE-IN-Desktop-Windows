@@ -59,6 +59,18 @@ class ManifestServiceTests(unittest.TestCase):
         self.assertFalse(result["valid"])
         self.assertTrue(any("duplicado" in error for item in result["errors"] for error in item["errors"]))
 
+    def test_dashboard_manifest_paths_are_accepted_by_real_cli_validator(self):
+        self.service.save_manifest([self.row], "manifest-a")
+        original = self.service.manifest_export("manifest-a")
+        before = original.read_bytes()
+        execution = self.service.manifest_export("manifest-a", run_id="run-path-test")
+        normalized = self.root / "normalized.tsv"
+        subprocess.run([sys.executable, str(ROOT / "scripts/evidence/validate_manifest.py"),
+                        "--manifest", str(execution), "--out", str(normalized)], check=True)
+        self.assertIn(str(self.root / "data/raw/a_R1.fastq"), normalized.read_text())
+        self.assertEqual(original.read_bytes(), before)
+        self.assertEqual(self.service.manifest_export("manifest-a", run_id="run-path-test"), execution)
+
     def test_incomplete_run_cannot_export_artifact(self):
         state = self.root / "results/evidence/state/run-safe.json"
         write_json_atomic(state, initial_state("run-safe", "evidence_single", ["sample-a"], None))

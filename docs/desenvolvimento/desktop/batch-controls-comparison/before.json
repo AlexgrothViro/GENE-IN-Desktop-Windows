@@ -1,0 +1,4 @@
+{
+  "error": "metric rpm_post_qc is not measured for sample sample-a",
+  "batch_completion": false
+}

@@ -24,7 +24,8 @@ _ACCESSION = re.compile(r"^[A-Za-z0-9_.|:.-]+$")
 
 
 def export(queries: Path, manifest_path: Path, fragments: Path, output: Path,
-           reference_fasta: Path | None = None, blast_db: Path | None = None):
+           reference_fasta: Path | None = None, blast_db: Path | None = None,
+           compress_tsv: bool = False):
     sequences = read_fasta(queries) if queries.stat().st_size else {}
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     reference_lengths = {}
@@ -62,7 +63,8 @@ def export(queries: Path, manifest_path: Path, fragments: Path, output: Path,
             _accumulate_summary(grouped, candidate)
             yield candidate
 
-    write_tsv_atomic(output / "candidate_sequences.tsv", rows(), fields)
+    candidate_tsv = "candidate_sequences.tsv.gz" if compress_tsv else "candidate_sequences.tsv"
+    write_tsv_atomic(output / candidate_tsv, rows(), fields)
     catalog = load_reference_catalog(reference_fasta, blast_db, sorted(subjects))
     summary_fields = fields + ["reference_description", "min_evalue", "hit_row_count"]
     write_tsv_atomic(output / "candidate_summary.tsv", _summary_rows(grouped, catalog), summary_fields)
@@ -273,8 +275,11 @@ def main():
     parser.add_argument("--out-dir", type=Path, required=True)
     parser.add_argument("--reference-fasta", type=Path)
     parser.add_argument("--blast-db", type=Path)
+    parser.add_argument("--compress-tsv", action="store_true",
+                        help="Write the large candidate alignment table as lossless gzip TSV")
     args = parser.parse_args()
-    export(args.queries, args.manifest, args.fragments, args.out_dir, args.reference_fasta, args.blast_db)
+    export(args.queries, args.manifest, args.fragments, args.out_dir, args.reference_fasta, args.blast_db,
+           compress_tsv=args.compress_tsv)
 
 
 if __name__ == "__main__":

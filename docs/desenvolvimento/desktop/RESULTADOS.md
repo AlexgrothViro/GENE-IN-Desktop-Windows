@@ -2,6 +2,12 @@
 
 A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
 
+## Integração do PR #3 com a candidata 0.1.8
+
+A integração preserva a versão e as proteções de caminhos da 0.1.8, o diário de trabalhos e os workflows de engenharia e ShellCheck. As verificações automáticas do Desktop incluem o pipeline sintético e a janela do executável empacotado. Os uploads do Desktop são manuais porque a execução anterior atingiu a cota de armazenamento; o instalador gera SHA256SUMS.txt junto aos demais manifestos.
+
+No Windows, passaram 49 testes Node do Desktop e 34 do painel. A instalação em perfil Windows limpo e o provisionamento WSL do zero precisam de aceite separado.
+
 ## 16/11/2026 — candidata 0.1.8: correções da análise de lançamento
 
 Base: 0.1.7 (`175c967`). Esta rodada foi feita em Linux, sem Electron e sem WSL. Cada mudança está classificada pelo que realmente a exercitou; nenhuma delas foi usada em um Windows com WSL.

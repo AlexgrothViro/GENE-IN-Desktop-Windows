@@ -46,7 +46,7 @@ class T4ReportingTests(unittest.TestCase):
             self.assertIn('Sequências distintas | 1',report)
             self.assertIn('Loci | 1',report)
             self.assertIn('Accessions de referência | 1',report)
-            self.assertIn('| 95 | 20 | 20/50 | 0.400 | AMBIGUOUS | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED |',report)
+            self.assertIn('| 95 | 20 | 20/50 | 40.00% | AMBIGUOUS | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED |',report)
             self.assertIn('`LOW_BITSCORE`: 1',report)
 
     def test_classic_report_separates_hsps_contigs_accessions_and_assembler(self):
