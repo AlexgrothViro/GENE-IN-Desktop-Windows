@@ -1,10 +1,37 @@
-# Rodada 0.1.6 — setup empacotado e diagnóstico — 06/11/2026
+# Verificações das candidatas desktop
 
-Consulte [CORRECOES_0.1.6.md](CORRECOES_0.1.6.md) para investigação, manifesto do ASAR e limites. O instalador original contém os assets; a falha externa não foi reproduzida após reinstalação da própria 0.1.5 na VM sem WSL. Não há causa raiz confirmada. A 0.1.6 acrescenta logs desde o início, preflight de assets e teste do executável real, sem entrada de teste no pacote. 24 testes Node e teste do win-unpacked aprovados. Evidências finais acompanham o recibo na pasta da candidata; o teste de abertura não comprova preparação integral do ambiente nem análises. Nenhuma alteração no WSL do host.
+A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
 
-# Verificações da candidata desktop 0.1.5 — 05/11/2026
+## Integração do PR #3 com a candidata 0.1.8
 
-## Rodada atual: correções restantes do parecer da 0.1.4
+A integração preserva a versão e as proteções de caminhos da 0.1.8, o diário de trabalhos e os workflows de engenharia e ShellCheck. As verificações automáticas do Desktop incluem o pipeline sintético e a janela do executável empacotado. Os uploads do Desktop são manuais porque a execução anterior atingiu a cota de armazenamento; o instalador gera SHA256SUMS.txt junto aos demais manifestos.
+
+No Windows, passaram 49 testes Node do Desktop e 34 do painel. A instalação em perfil Windows limpo e o provisionamento WSL do zero precisam de aceite separado.
+
+## 16/11/2026 — candidata 0.1.8: correções da análise de lançamento
+
+Base: 0.1.7 (`175c967`). Esta rodada foi feita em Linux, sem Electron e sem WSL. Cada mudança está classificada pelo que realmente a exercitou; nenhuma delas foi usada em um Windows com WSL.
+
+| Mudança | Testado nesta rodada (Linux) | Coberto pelo CI Windows (janela empacotada, sem WSL) | Não exercitado: precisa de Windows com WSL |
+|---|---|---|---|
+| Encerrar sem confirmação do ambiente | Fechamento do canal privado, inclusive ausente ou quebrado. | Carregamento do processo principal. | Diálogo real e cancelamento dos trabalhos pelo ambiente após 30 s. |
+| Espaço antes de preparar | Recusa abaixo do piso antes de baixar/importar; aviso; medição indisponível não bloqueia. | Mesmos testes em Windows. | Preparação real em disco quase cheio. Os limites de 4 GB e 12 GB são estimativas. |
+| Local dos dados | Padrão inalterado; pasta escolhida recebe o disco virtual; troca recusada depois que o ambiente existe. | Validação com pasta real do Windows. | `wsl --import` em outro disco e uso posterior do ambiente. |
+| Não suspender durante trabalhos | Regra de reter e liberar, inclusive em todas as saídas. | Carregamento do processo principal. | Efeito sobre a suspensão do Windows. |
+| Diário de trabalhos | Falha de escrita registrada uma vez por período, retomada, diário anterior ilegível ou malformado. | — | Disco cheio real dentro do ambiente. |
+| Liberar espaço | Script real em árvore temporária: remove só `env.interrupted.<n>`, ignora links, recusa com lock ocupado; confirmação antes de remover. | Mesmos testes do lado Node. | Execução dentro da distribuição. |
+| Preparação visível e retomada da importação | Sintaxe do script da janela. | Janela empacotada: botões, status, diagnóstico e ausência de erros no renderer. | Preparação longa e janela reaberta durante importação real. |
+| Backup em disco sem hard link | — | Testes de falha do backup, que continuam exigindo erro em EIO. | Destino FAT32/exFAT real; os códigos EISDIR e ENOSYS acrescentados não foram observados. |
+| Pacote sem `docs/desenvolvimento` | Exclusão conferida no arquivo gerado pelo Git; teste de links aprovado. | Construção e conferência do pacote. | — |
+| Contrato com o painel | Teste novo: só GET/POST no painel, funções substituídas alcançadas pelo módulo, assinaturas usadas. | — | — |
+
+Resultados locais: 48 testes Node (38 aprovados e 10 pulados, que só rodam em Windows), 54 testes Python com `-W error::ResourceWarning`, ShellCheck sem avisos em todos os scripts rastreados, três testes de links e `make test` aprovados. Na base 0.1.7, dois testes Node falhavam fora do Windows por dependerem de caminhos Windows; passaram a ser pulados fora dele, como os demais do mesmo arquivo, sem alteração do que verificam em Windows. O resultado do CI Windows fica nos checks do commit no GitHub.
+
+Os cinco arquivos da receita guardados por hash não mudaram; `version` permanece 2 e o prefixo de dependências é reutilizado. Nenhum algoritmo, perfil ou limiar foi alterado. Não há ainda registro de uma preparação real com a receita 2.
+
+Continuam sem aceite: habilitação do WSL em Windows limpo pelo aplicativo, análise real pela interface (PhiX e controle negativo), restauração e rollback, remoção da distribuição, assinatura do instalador, proxy institucional, suspensão física e limite de memória do WSL2.
+
+## Rodada da 0.1.5: correções restantes do parecer da 0.1.4
 
 23 testes Node e 32 Python aprovados, com ShellCheck. Os novos testes Windows usam arquivos reais e transporte WSL simulado para verificar falha de publicação, divergência de checksum, cleanup do parcial, preservação de parcial antigo, destino alheio e parcial substituído. Também há testes de reconhecimento por estágio, recibo de movimentação com falha de fsync, .new-* com conteúdo, guarda de receita e prazo de encerramento.
 
@@ -101,92 +128,41 @@ Backup exportável existe, com bancos opcionais; restauração, rollback de sche
 
 Não foram executadas análises biológicas nem aprovados todos os percursos de análise/lote/filogenia/bancos/exportação ou a equivalência científica. Fonte científica em `src/`, `scripts/`, `config/` e locks continua preservada em relação à base; adaptadores e testes novos ficam em `desktop/`.
 
+## 14/11/2026 — revisão parcial da 0.1.7 para Windows
+
+Base `5418bf9`; correções de Desktop e empacotamento selecionadas da candidata `c5f3d26` (PR #3). A revisão preserva o código do motor da base e os workflows de engenharia e ShellCheck.
+
+| Cenário | Estado desta rodada |
+| --- | --- |
+| Preparação WSL, testes unitários e política de caminhos | Validação local por Node/Python e checks do PR. |
+| Pacote Windows, identidade da fonte e abertura do executável | O recibo CANDIDATO.json identifica o SHA exato. A verificação do pacote e a abertura do executável usam a construção desse SHA. |
+| Reinstalação via NSIS e reinício do Windows | Aprovados para abertura da tela de preparação com o perfil existente. Ver registros de 14 e 15/11 abaixo. |
+| Tabela B0, PhiX e controle negativo pela interface | Sem resultados nesta revisão. As mudanças na regra competitiva, no resgate e no remapeamento ficaram fora do diff. |
+| Restauração, rollback e schema | Fora da entrega 0.1.7. A exportação TAR e o SHA-256 preexistentes continuam disponíveis. |
+
+No GitHub Actions, os checks de PR selecionam o SHA da ponta do PR. O upload do instalador fica no job opcional acionado manualmente, com retenção de três dias.
 
 
----
+### 14/11/2026 — abertura e reabertura do pacote do PR #4
 
-# Gene-In Desktop — correções isoladas da fonte 0.1.7
+Instalador Windows x64 do commit `1814af5eb7988bcca50ee7d58c65aafa0ca8829b`, SHA-256 `8d420a498214efe90a5558cb823ec0e1cbc27bfd8f846ae9a10475c1ed8072c3`. O executável extraído do NSIS abriu duas vezes na GENEIN-TEST, na tela de preparação, em um perfil de dados inicialmente vazio. `app.asar` e `source.tar` coincidiram com os hashes do recibo. Na segunda abertura, a identidade WSL do perfil persistiu. O ambiente de análise do perfil não foi provisionado.
 
-Data: 07/11/2026, America/Sao_Paulo.
+| Cenário | Resultado |
+| --- | --- |
+| Primeira abertura em perfil vazio | Aprovada. |
+| Encerrar e abrir novamente o aplicativo | Aprovado, com a mesma identidade de runtime. |
+| Instalação via NSIS e reboot do Windows | Exercitados na rodada seguinte com o perfil existente. Neste ensaio, o perfil vazio foi exercitado por extração do pacote. |
+| `make test-operational`, PhiX e controle negativo pela interface | Não executados nesta rodada. |
 
-Foram preparadas correções de engenharia em uma cópia separada da candidata 0.1.6, commit de referência `7b18208288a4dff07e2fc92b838bfffc418e8cd2`. Este pacote contém um patch e os arquivos alterados. **Não contém instalador e não atualizou o aplicativo instalado.**
 
-## Alterações
+### 14/11/2026 — reinstalação pelo NSIS na GENEIN-TEST
 
-- GID-001: a preparação passa a instalar os pacotes reais `gcc` e `git` dentro da distribuição administrada pelo aplicativo. A presença do antigo marcador de preparação não impede a detecção de ferramentas ausentes. A checagem original do motor não foi removida.
-- GID-002: uma checagem compartilhada de dependências passa a preceder a publicação do estado pronto, a abertura e a promoção de uma preparação. O painel incorpora essa checagem e recusa novos trabalhos de análise com dependências ausentes. A resposta identifica o escopo como dependências; entradas e banco continuam sujeitos à validação da execução.
-- GID-003, parcial: erros HCS conhecidos apresentam orientação de reinício/reabertura e repetição da preparação. Não foi implementada nem alegada autorretomada após reinício, e a causa histórica não foi reproduzida.
-- GID-018: o cabeçalho passa a identificar 0.1.7, em avaliação, de acordo com os metadados desktop. Os relatórios históricos não foram reescritos.
-- A receita de ambiente passou de 1 para 2, com hashes reconhecidos e inclusão do novo validador. Uma construção futura usará uma identidade de dependências nova; o código preserva os prefixos e resultados anteriores.
-- Sem mudanças em algoritmos, perfis, limiares, locks científicos ou dados de referência.
+O Gene-In existente foi encerrado pelo menu e liberou o lock do backend. O desinstalador e o instalador NSIS de `1814af5eb7988bcca50ee7d58c65aafa0ca8829b` concluíram em modo silencioso para o usuário atual. A pasta de dados e a distribuição WSL existentes foram preservadas. O hash de `runtime.json` ficou igual durante a desinstalação e a instalação. O `build.json` instalado identifica o commit do recibo e o SHA-256 do `app.asar` confere.
 
-## Verificação executada
+A primeira abertura pelo executável instalado chegou à tela de preparação às 19h23 em Brasília, com HTML, CSS e JavaScript servidos pelo protocolo do aplicativo.
 
-- 32 testes Node passaram, incluindo os testes Windows preexistentes de backup, estado persistente, sessão e logs, e 8 testes novos de prontidão/HCS/receita.
-- 8 testes Python portáveis passaram: dependências ausentes, executáveis quebrados, timeout, ferramentas no prefixo correto, contrato do motor e composição do estado do painel. Os executores de ferramentas são simulados nesses testes; eles não provam uma instalação Linux real.
-- Sintaxe de `wsl.cjs`, compilação Python de `server.py` e `preflight.py`, e `git diff --check` passaram.
-- Integridade do handoff: CRC e 63 entradas do manifesto SHA-256 conferidos. SHA-256 do ZIP recebido: `18a28df81be3277ae1c975db9cd2fd85f675f5f3f434a4fee6033e9f62f2220d`.
-- 535 arquivos de origem da cópia inicial coincidiram com os blobs do commit de referência. `SOURCE_COMMIT` e `DESKTOP_BUILD.json` vêm da geração do pacote instalado e foram mantidos como evidência local, fora do patch.
-- A primeira execução dos testes encontrou restrições do diretório temporário do sandbox; a rodada final usou um diretório temporário dedicado no workspace. Não houve mudança de código para esconder essas falhas.
+### 15/11/2026 — abertura após reinício do Windows
 
-Os logs acompanham a entrega. A conferência final da aplicação do patch é registrada em `verification/patch-verification.json`.
+A GENEIN-TEST iniciou às 15h37 (Brasília). Após o logon, o executável instalado abriu a janela **Gene-In — Preparação** às 15h38. O log do processo novo registrou o carregamento de HTML, CSS e JavaScript, seguido de `setup-loaded`, sem erros de inicialização observados nessa abertura. O `build.json` e o SHA-256 do `app.asar` instalado conferiram com o recibo do commit `1814af5eb7988bcca50ee7d58c65aafa0ca8829b`.
 
-## O que continua pendente
-
-GID-001 e GID-002 têm correção na fonte e cobertura automatizada; **não estão encerrados operacionalmente**. É necessário construir um instalador rastreável e demonstrar uma análise válida completa pela UI e pela CLI, sem shim nem reparo externo, em ambiente de teste separado.
-
-Não foram executados: instalação limpa, upgrade controlado, provisionamento WSL, reboot/logon, autorretomada, importações/análises reais pela UI, cancelamento de análises, restauração de backup, suspensão, tray ou equivalência científica completa. Não foram executados os demais testes Python dependentes de Linux/fcntl, nem Bash/ShellCheck. A instalação do usuário e a VM usada pelo Grok ficaram intocadas. Nenhum processo foi encerrado e nenhum comando WSL foi emitido.
-
-GID-006/GID-009 precisam do futuro instalador, recibo e smoke instalado. O repositório já possui geração de recibo, manifesto de assets e smoke de produção; ler esses scripts não comprova que um novo artefato foi construído ou instalado.
-
-GID-008 requer comparação com normalização pré-definida e execução sem shims. GID-004/005/007/010–017 continuam conforme o CSV de acompanhamento. Ausência de teste não foi tratada como defeito confirmado.
-
-## Aplicação posterior em um checkout separado
-
-1. Partir do commit `7b18208288a4dff07e2fc92b838bfffc418e8cd2` do repositório `AlexgrothViro/GENE-IN-Desktop-Windows`, em uma branch nova. A `main` consultada estava numa revisão anterior; não aplicar cegamente sobre ela.
-2. Conferir `SHA256SUMS.txt`, executar `git apply --check genein-desktop-0.1.7.patch` e revisar o diff. Se a fonte tiver avançado, integrar as mudanças respeitando o trabalho concorrente; não sobrescrever arquivos a partir desta pasta.
-3. Aplicar o patch, executar os testes Node e a suíte Python completa em Linux, conferir sintaxe Bash/ShellCheck e registrar o commit. O patch acrescenta as evidências e limites ao documento de resultados do projeto.
-4. Construir pela rotina `npm run dist` de `desktop/`, que exige commit limpo e gera instalador, `CANDIDATO.json`, `ASSETS.json` e identidade da fonte. Não reutilizar recibos 0.1.6.
-5. Testar em uma VM separada e descartável, preservando a VM do Grok e seus resultados. Só depois avaliar a atualização do app em uso.
-
-Não há execução automática ao abrir este ZIP.
-
-## Alinhamento de escopo e contrato de saídas — 2026-11-09
-
-Ramo a partir do commit local `0694ec644aa41e54a1afe0c070880839d3b39984`. Não houve mudança de limiar, perfil, padrão científico, classificação nem lista de candidatos.
-
-`desktop/BASE.json` `desktopVersion` passou de `0.1.6` para `0.1.7`, igual a `desktop/package.json`. O empacotador lê a versão do produto em `package.json` e o commit científico em `BASE.json` `commit`. A identidade de dependências usa `base.commit` e `environment-recipe.json` `version`, que permanecem `d3aab5742683a80a74c31f4f3d7786b400ec945b` e `2`. A data `2026-11-05` permanece a data do pin científico, não a data do rótulo do produto. Nenhum script listado na receita foi alterado; o hash da receita não foi reescrito.
-
-Nesta VM, com fastp 0.23.4, SPAdes 3.15.5, BLAST+ 2.12.0+, Bowtie2 2.5.2 e dos2unix 7.5.1 do apt — não o prefixo travado do projeto — `scripts/tests/test_pipeline_e2e_canonical.sh` terminou com saída 0 antes e depois da mudança. FASTA de contigs, TSV de BLAST, FASTA/TSV de candidatos e os campos de identidade dos candidatos ficaram com o mesmo SHA-256. Diferenças em `sample_evidence.json` são de proveniência, domínio e métricas não medidas (`null` no lugar de 0 com estado não medido). O caso F gravou `failure_type=INPUT_INVALID` e `failed_command` com `subject-labels`.
-
-`desktop/scripts/verify-pipeline.py` chegou a executar o teste canônico e falhou depois em `python -m genein run` com `GENEIN_ENV_DIR=/usr`, porque o interpretador desta VM é `/usr/bin/python3` e o verificador de ambiente exige `bin/python` nesse prefixo. Não foi criado atalho. Isso não é resultado científico.
-
-A suíte `scripts/tests/evidence` (214 testes) passou depois do ajuste de RPM não medido para `NA`. `scripts/tests/test_search_profile_contract.py` ainda falha em `config.env.example` ausente; esse arquivo já não existia em `0694ec6`.
-
-## Revisão da retomada e identidade da fonte — 09/11/2026
-
-Revisão feita na VM `GENEIN-TEST`, em worktree próprio a partir de `7f482ec152e32ce36191caf39c3c1d39465cb6a0`, preservando a árvore e os commits locais da outra conversa. O fetch dessa revisão já havia terminado com sucesso; não era necessário repetir o download. Node, npm local e caches do empacotador também já estavam disponíveis no prefixo de trabalho da VM.
-
-O empacotamento original foi executado e reproduziu uma divergência: `build.json.desktop_commit` identificava `7f482ec152e32ce36191caf39c3c1d39465cb6a0`, mas `SOURCE_COMMIT` dentro de `source.tar` identificava a base upstream `d3aab5742683a80a74c31f4f3d7786b400ec945b`. Portanto, um laudo poderia atribuir a fonte instalada ao commit histórico errado.
-
-Foi reaplicada à branch do GitHub a correção de metadados já existente na branch local: `SOURCE_COMMIT` recebe o commit exato arquivado, e `DESKTOP_BUILD.json` mantém a base científica separada em `upstream_commit`. A validação recusa a substituição do snapshot pela base. Isso não altera algoritmos, limiares, dependências ou identidade do ambiente.
-
-Verificação: a linha de base passou 32/32 testes Node; após a correção, passaram 34/34, sem falhas, cancelamentos ou skips. `git diff --check` passou. A geração final deve partir deste commit limpo, verificando o marcador dentro do tar, o recibo e o SHA-256 do arquivo gerado. Essa revisão não comprova instalação, primeira execução, análise científica nem os nove critérios de prontidão. O aplicativo instalado deve continuar sendo tratado conforme sua versão e suas evidências próprias.
-
-## Resgate SRA — FASTA temporário inválido — 10/11/2026
-
-Branch `fix/rescue-reads-fasta-srr`, a partir de `fix/windows-ready-20261109` em `1badf627edca488cb04298fb5d45d9cd4f263625`. Os commits locais da VM `d031063`, `71d3816` e `8c8a04c` não estavam neste checkout.
-
-Causa reproduzida, sem a SRR35877151 real: o awk do resgate tratava `.1` e `.2` no fim do primeiro token como etiqueta de mate. No defline padrão do fasterq-dump/fastq-dump (`@SRR35877151.1 1 length=151` e `@SRR35877151.1 2 length=151`) esse sufixo é o ordinal do spot, igual nos dois arquivos. Os spots 1 e 2 repetem o qseqid. `validate_fasta` rejeita o temporário e o shell encerrava com `[FATAL] [RESCUE_READS] — FASTA temporario de resgate invalido.` Cabeçalhos `/1` `/2`, Casava e `@SRR.spot.read` já passavam, o que cobre sintéticos e PhiX com esses formatos. CRLF, gzip, só N, IUPAC e arquivo sem leituras não produzem essa falha. FASTA vazio continua sucesso: o braço avisa e não aborta. `read_rescue_executed` segue o contrato e permanece `false` quando o FASTA não tem conteúdo.
-
-Não houve mudança de word size, e-value, limiar, perfil ou de quais leituras entram no resgate. `desktop/environment-recipe.json` não foi alterado: os scripts listados na receita não mudaram e a versão permanece 2.
-
-Verificação neste ambiente: `python3 -m pytest` nos módulos de resgate, validação de entrada, estágio, inventário curto, contrato de saída, filtro de hospedeiro e integridade de BLAST — 99 aprovados, 9 pulados por ausência de Bowtie2, samtools, fastp ou BLAST+ reais. `bash -n scripts/pipeline/sample_steps.sh` aprovado. ShellCheck não está instalado. Não houve execução da SRR35877151, nem BLAST de resgate, nem instalador.
-
-## 13/11/2026 — Importação e verificações adicionais no Windows
-
-No candidato 0.1.7 do commit 9cd35e2, a etapa Amostra exibe Adicionar amostra junto ao seletor. Na GENEIN-TEST, o botão levou ao formulário de importação. A análise de regressão usou VM_RANDOM_NEG, já importada.
-
-Na etapa Configuração, foram usados os quatro seletores nativos com arquivos sintéticos no disco do Windows. O manifesto BLAST e o componente reverso Bowtie2 preencheram seus prefixos. O verificador recusou a tabela inicial que tinha apenas o alvo e aceitou o banco e a tabela com competidor, junto com o par FASTA/índice Bowtie2. Na execução f38ed2dd8f934d0d9b5f1f2af23e2af3, Busca competitiva, Remapeamento das reads, Cálculo de cobertura e Exportação do relatório chegaram a done. O recibo final registrou done_with_warning e 25 artefatos.
-
-Os 69 testes JavaScript de dashboard e Desktop passaram. O empacotamento verificou fonte, manifesto e integridade do executável. A execução com amostra negativa é um teste de integração e não mede desempenho biológico. Os controles e limiares do motor permaneceram os mesmos.
+O aceite cobre a reinstalação pelo NSIS e a abertura após reboot com os dados existentes. O provisionamento WSL do zero e a execução de análises ficaram fora deste ensaio.

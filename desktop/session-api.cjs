@@ -34,4 +34,12 @@ async function stop(session,{exitTimeoutMs=60000}={}){
   try{await Promise.all([request(session,'api/desktop/shutdown',{}),closed]);}
   finally{clearTimeout(timer);child.removeListener('close',onClose);}
 }
-module.exports={request,acknowledge,closeFailedSession,stop};
+// Last resort when the backend cannot confirm shutdown: closing the private
+// liveness pipe lets the environment cancel its own jobs once heartbeats stop.
+function abandon(session,log=()=>{}){
+  if(!session)return false;
+  try{session.child.stdin.end();}
+  catch(error){log('Canal da sessão não pôde ser fechado: '+error.message+'\n');return false;}
+  return true;
+}
+module.exports={request,acknowledge,closeFailedSession,stop,abandon};

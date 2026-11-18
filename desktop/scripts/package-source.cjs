@@ -16,7 +16,8 @@ const base=JSON.parse(git('show','HEAD:desktop/BASE.json'));
 const entries=['scripts','src','config','dashboard','bundle','docs','Makefile','pyproject.toml',
   'environment.yml','environment.lock.yml','environment.linux-64.explicit.txt','requirements.lock.txt',
   'LICENSE','THIRD_PARTY_NOTICES.md','VERSION','RELEASE.json','README.md','desktop/BASE.json','desktop/environment-recipe.json','desktop/linux'];
-let archive=git('archive','--format=tar','HEAD','--',...entries);
+// Development records stay in Git, as in the upstream release (scripts/ops/build_release.py).
+let archive=git('archive','--format=tar','HEAD','--',...entries,':(exclude)docs/desenvolvimento');
 const locks={};
 for(const name of ['environment.linux-64.explicit.txt','requirements.lock.txt','pyproject.toml'])locks[name]=git('show','HEAD:'+name);
 const recipe=JSON.parse(git('show','HEAD:desktop/environment-recipe.json'));

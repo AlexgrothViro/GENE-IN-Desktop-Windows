@@ -48,3 +48,24 @@ Prazo curto nos controles de sessão, falhas de recuperação/ack convertidas em
 ## Correções restantes da revisão da 0.1.4 — candidata 0.1.5
 
 Autor pediu tratar também as melhorias menores: reconhecimento por estágio com recibos preservados, mensuração real no verificador de recuperação, revisão de .new-* com conteúdo, guarda de hashes da receita, testes de falha do backup Windows, remoção do destino próprio com checksum divergente e prazo finito de encerramento. Detalhes em REVISAO_0_1_5.md. A receita científica não mudou; version permanece 1. Aceites operacionais e científicos continuam separados das correções.
+
+## Candidata 0.1.7
+
+Revisão parcial integrada a partir do PR #4: registro persistente do processo principal, verificação de dependências antes de liberar análises, diagnóstico de virtualização indisponível, seleção de arquivos opcionais pelo painel e receita de ambiente na versão 2. Reinstalação pelo NSIS e abertura após reinício foram registradas em RESULTADOS.md. Não há registro de uma 0.1.6. As mudanças de regra competitiva, resgate e remapeamento do PR #3 ficaram fora.
+
+## Análise de lançamento e candidata 0.1.8 — 16/11/2026
+
+O autor pediu uma análise do repositório voltada ao lançamento e, em seguida, a correção dos achados e o envio para a main. A 0.1.8 parte da 0.1.7 e acrescenta:
+
+- saída explícita quando o ambiente não confirma o encerramento, sem encerrar processos à força;
+- checagem de espaço antes de baixar ou importar, com limites estimados;
+- escolha do local do disco virtual antes de o ambiente existir, mantendo o padrão anterior;
+- pedido para o Windows não suspender durante trabalhos, preparação e backup;
+- diário de trabalhos que continua após falha de escrita e a registra uma vez por período;
+- acompanhamento visível da preparação e retomada do acompanhamento de uma importação;
+- remoção, sob confirmação, apenas de instalações de dependências interrompidas, e da imagem temporária após a importação;
+- pacote sem docs/desenvolvimento, ferramentas de verificação declaradas, CI acionado também pelas pastas do motor que entram no instalador e teste de contrato com o painel.
+
+A receita de dependências não mudou: os cinco arquivos guardados por hash ficaram intactos e version permanece 2. Nenhum algoritmo, perfil ou limiar foi alterado.
+
+Continuam fora desta candidata: restauração do backup, retorno à versão anterior, remoção da distribuição, assinatura do instalador, atualização automática e os PRs #1 a #3. O recibo CANDIDATO.json desta pasta é o histórico da 0.1.0; o recibo de cada instalador é gerado junto dele. Evidências e limites em RESULTADOS.md.

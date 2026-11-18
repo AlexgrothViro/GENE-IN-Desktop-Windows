@@ -17,6 +17,7 @@ async function fixture(t,callback){
   runtime.state={ready:true,source,bundle,sourceHash:createHash('sha256').update('synthetic test archive').digest('hex'),distro:'GeneIn-Desktop-12345678'};
   runtime.probe=async()=>({wsl:true,names:[runtime.state.distro]});
   runtime.owned=async()=>{};
+  runtime.freeBytes=async()=>100*1024**3;
   return callback(runtime,dir);
 }
 test('preflight uses current packaged contract against selected prefix without root',async t=>fixture(t,async runtime=>{
@@ -49,7 +50,7 @@ test('status is ready only after current preflight; transport failures stay not 
   runtime.exec=async()=>{throw new Error('preflight timeout');};
   const result=await runtime.status();assert.equal(result.ready,false);assert.match(result.message,/timeout/);
 }));
-test('failed prepare preflight preserves previous source/prefix and clears busy',async t=>fixture(t,async(runtime,dir)=>{
+test('failed prepare preflight preserves previous source/prefix and clears busy',{skip:process.platform!=='win32'},async t=>fixture(t,async(runtime,dir)=>{
   await fs.writeFile(path.join(dir,'build.json'),JSON.stringify({environment_id:'c'.repeat(64),data_schema:1,session_protocol:2}));
   runtime.save=async()=>{};runtime.exec=async()=>'';
   runtime.preflight=async()=>({...good,ready:false,errors:['git'],message:'git ausente'});
@@ -70,7 +71,7 @@ test('HCS errors explain restart/retry without claiming automatic recovery',()=>
   }
   assert.deepEqual(wslDiagnostic(new Error('network failed')),{phase:'runtime-error',message:'network failed'});
 });
-test('preparation HCS failure is actionable, preserves data identity and clears busy',async t=>fixture(t,async(runtime,dir)=>{
+test('preparation HCS failure is actionable, preserves data identity and clears busy',{skip:process.platform!=='win32'},async t=>fixture(t,async(runtime,dir)=>{
   await fs.writeFile(path.join(dir,'build.json'),JSON.stringify({environment_id:'c'.repeat(64),data_schema:1,session_protocol:2}));
   runtime.save=async()=>{};runtime.exec=async()=>{throw new Error('HCS_E_SERVICE_NOT_AVAILABLE');};
   await assert.rejects(runtime.prepare(),/reinicie o Windows/);

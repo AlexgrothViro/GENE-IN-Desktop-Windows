@@ -1,6 +1,6 @@
 # Gene-In Desktop — Windows e WSL2
 
-Aplicação desktop em avaliação 0.1.7 sobre Gene-In 2.0.2, base d3aab5742683a80a74c31f4f3d7786b400ec945b. Gene-In apoia detecção e identificação viral por metagenômica com relatório de evidência graduada; a recuperação de fragmentos curtos é complementar. Os resultados apoiam revisão especializada e não constituem diagnóstico clínico. Interface Electron 45.2.3 e motor original Linux. REA/Bancada/Geneious e Builder separado não integram este produto.
+Aplicação desktop em desenvolvimento 0.1.8 sobre Gene-In 2.0.2, base d3aab5742683a80a74c31f4f3d7786b400ec945b. Gene-In apoia detecção e identificação viral por metagenômica com relatório de evidência graduada; a recuperação de fragmentos curtos é complementar. Os resultados apoiam revisão especializada e não constituem diagnóstico clínico. Interface Electron 45.2.3 e motor original Linux. REA/Bancada/Geneious e Builder separado não integram este produto.
 
 Alvo técnico desta candidata: Windows 11 x64, build 22000 ou posterior. Windows 10 e ARM não foram validados e ficam fora da promessa de suporte atual. Essa restrição é uma decisão técnica registrada, não uma afirmação de incompatibilidade universal do WSL com Windows 10.
 
@@ -11,6 +11,8 @@ Alvo técnico desta candidata: Windows 11 x64, build 22000 ou posterior. Windows
 3. Clique em **Preparar Gene-In**. O programa baixa Ubuntu Base com checksum fixado, cria sua própria distribuição WSL2 e instala as versões científicas registradas na base. Esta etapa requer internet e espaço para o ambiente, dados e temporários.
 4. Clique em **Abrir Gene-In**. O painel abre dentro do programa, com suas opções existentes de análise, bancos, lotes, montagem, comparação e filogenia condicionada aos requisitos.
 5. Use **Gene-In → Ambiente e importação** para importar FASTQ grandes por seleção de arquivos, construir Evidence Graph de uma execução já promovida ou abrir a pasta de dados.
+
+O ambiente é criado pelo próprio aplicativo: não é preciso instalar uma distribuição Linux nem criar conta ou senha no WSL. Antes da primeira preparação, **Local dos dados…** permite escolher a pasta de um disco local que receberá o disco virtual do ambiente, com ferramentas, amostras, bancos e resultados. Sem escolha, o local é a pasta de dados do aplicativo em %LOCALAPPDATA%. Pastas de rede não são aceitas, e o local não é alterado pelo aplicativo depois que o ambiente existe.
 
 Bancos não acompanham o instalador. No painel, abra **Nova análise → Banco viral**, escolha um perfil disponível ou **Outro vírus — query NCBI**, e clique em **Preparar banco selecionado**. Essa ação baixa referências do NCBI e cria índices locais; exige internet, espaço e tempo. Escolher um banco não o prepara automaticamente: aguarde a conclusão e confira o manifesto local antes de continuar. Esta tela não importa um arquivo FASTA local. Falha de requisito continua sendo falha, nunca resultado negativo.
 
@@ -30,20 +32,32 @@ O reconhecimento trata cada diretório separadamente e inclui .new-* com conteú
 
 Se faltar permissão ou espaço para recuperar/mover temporários, o painel abre com aviso e os arquivos afetados são preservados. O diagnóstico informa o caminho; corrija a causa antes de reutilizar aquela amostra. Pedidos de reconhecimento/encerramento têm limite de cinco segundos; reconhecer um aviso sem resposta não bloqueia a abertura.
 
+Antes de baixar ou importar qualquer coisa, a preparação mede o espaço livre do disco do ambiente. Ela é recusada abaixo de 4 GB na primeira instalação das dependências (1 GB quando só o código muda) e registra um aviso abaixo de 12 GB. Esses limites são estimativas, não medições do ambiente completo; as análises exigem espaço adicional. Se a medição falhar, a preparação continua e o diagnóstico registra o motivo.
+
+Enquanto houver trabalho ativo, preparação ou backup, o aplicativo pede ao Windows para não suspender o computador. Fechar a tampa, hibernação forçada e falta de energia não são evitados.
+
+Se o ambiente não confirmar o encerramento, o aviso oferece **Voltar** ou **Encerrar mesmo assim**. A segunda opção fecha o aplicativo sem a confirmação: o próprio ambiente deve cancelar os trabalhos em andamento cerca de 30 segundos depois de perder o contato, e os arquivos já gravados são preservados. O aplicativo continua sem encerrar processos à força; confira o diagnóstico na abertura seguinte.
+
+Uma janela de preparação reaberta durante uma importação volta a acompanhar e a permitir o cancelamento dessa importação.
+
 ## Atualização, reparo e remoção
 
 Instalar uma nova versão do aplicativo preserva seus dados de usuário e a distribuição. A preparação confere o novo pacote antes de adotar a versão e mantém a versão anterior disponível se falhar ou se a rede estiver indisponível. **Rollback automático de schemas ainda não está implementado**. Uma futura mudança de schema exige backup verificado; atualizações comuns do aplicativo sem migração não exigem copiar todos os bancos.
 
 Para repetir a preparação, clique em Encerrar painel e em Preparar / reparar Gene-In. A janela oferece cancelamento da preparação e exportação do diagnóstico. Exportar backup permite escolher projetos/resultados/configuração/logs ou incluir bancos também. Referências próprias sem outra cópia devem ser incluídas. O destino é validado antes de encerrar o painel. Arquivos referenciados por links são copiados para o TAR; links quebrados ou inacessíveis impedem a exportação. A desinstalação Windows remove o aplicativo, preservando ambiente/dados; não executa unregister da distribuição.
 
+**Liberar espaço** remove somente instalações de dependências que não chegaram ao fim (runtimes/<id>/env.interrupted.*), depois de mostrar o tamanho e pedir confirmação, com o painel encerrado. O tamanho mostrado é um teto: parte dele pode continuar ocupada pelo cache de pacotes, que é mantido. Versões anteriores de código e dependências, amostras, bancos e resultados não são removidos. O arquivo de disco virtual no Windows não diminui automaticamente depois da remoção.
+
 ## Desenvolvimento e pacote
 
-Em desktop/: npm ci, npm test, npm run dist. O instalador NSIS é gerado em desktop/dist/. npm start usa o arquivo preparado por npm run prepare:source.
+Em desktop/: npm ci, npm test, npm run dist. O instalador NSIS é gerado em desktop/dist/ com o recibo CANDIDATO.json, o manifesto ASSETS.json e o arquivo SHA256SUMS.txt para conferência independente do instalador. npm start usa o arquivo preparado por npm run prepare:source.
 
-O arquivo fonte do motor inclui apenas diretórios e arquivos explicitamente enumerados. Não inclui .git, amostras, resultados ou ambientes. Licença original e avisos de terceiros permanecem na árvore. O pacote baixa as ferramentas de suas fontes configuradas; não inclui bancos biológicos.
+O arquivo fonte do motor inclui apenas diretórios e arquivos explicitamente enumerados. Não inclui .git, amostras, resultados, ambientes ou os registros de desenvolvimento de docs/desenvolvimento. Licença original e avisos de terceiros permanecem na árvore. O pacote baixa as ferramentas de suas fontes configuradas; não inclui bancos biológicos.
 
 ## Alcance da candidata
 
-Esta é a versão desktop 0.1.7 em avaliação. O instalador final desta revisão ainda não foi gerado nem validado; os artefatos existentes são intermediários. Isso não comprova instalação limpa, compatibilidade universal, todos os percursos científicos, equivalência biológica, recuperação de falhas de sistema ou verificação completa de segurança. Consulte [os resultados](../desenvolvimento/desktop/RESULTADOS.md). Qualificação científica e testes de instalação são dimensões distintas; os limites originais do Gene-In continuam vigentes.
+Esta é uma candidata de engenharia 0.1.8. A existência do instalador não comprova instalação em Windows sem WSL, compatibilidade universal, todos os percursos científicos, equivalência biológica, recuperação de falhas de sistema ou verificação completa de segurança. Consulte [os resultados](../desenvolvimento/desktop/RESULTADOS.md). Qualificação científica e testes de instalação são dimensões distintas; os limites originais do Gene-In continuam vigentes.
 
 Pendências: instalação em Windows realmente limpo/reboot, política completa de rollback e backup e ensaio integral de cada percurso acessório. A rota desktop de arquivos estáticos/resultados transmite em blocos; endpoints JSON de relatórios ainda precisam de ensaio de volume. Downloads Ubuntu retomam quando o servidor aceita Range, e a integridade é verificada antes da importação.
+
+Na 0.1.8, o local escolhido para os dados, a checagem de espaço em uma preparação real, a liberação de espaço, o encerramento sem confirmação e o bloqueio de suspensão têm testes unitários e passam pela janela empacotada no CI, mas não foram exercitados em Windows com WSL. Também seguem sem ensaio: rede com proxy institucional, backup para discos FAT32/exFAT e o limite de memória que o Windows atribui ao WSL2, que pode restringir montagens grandes.

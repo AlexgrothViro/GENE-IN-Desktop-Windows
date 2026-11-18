@@ -1,0 +1,15 @@
+{
+  "desktop_version": "0.1.0",
+  "upstream_commit": "d3aab5742683a80a74c31f4f3d7786b400ec945b",
+  "installer": "Gene-In-Desktop-0.1.0-Windows-x64.exe",
+  "installer_sha256": "0CDC6FD44695A074BB98EB152282F69137A778B019140ACE8B96CE8C9B968FD2",
+  "installer_bytes": 122513021,
+  "source_archive_sha256": "D275842935AB054DAC8B3A323E99234837F67B280A3C379E691B262A378A919D",
+  "node_policy_tests": 4,
+  "python_security_tests": 4,
+  "dedicated_wsl_preparation": "PASS",
+  "authenticated_backend_smoke": "PASS",
+  "clean_windows_without_wsl": "NOT_TESTED",
+  "scientific_equivalence": "NOT_TESTED",
+  "state": "ENGINEERING_CANDIDATE"
+}

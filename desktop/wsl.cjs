@@ -11,6 +11,7 @@ const {constants}=require('node:fs');
 const {pipeline} = require('node:stream/promises');
 const {Readable} = require('node:stream');
 const {linuxPath,sessionToken,validBackend} = require('./policy.cjs');
+const {assessPrepareSpace,freeBytes,validateDataRoot,GIB} = require('./space.cjs');
 const rootfs = require('./rootfs.json');
 
 function decode(buffer){return buffer.includes(0)?buffer.toString('utf16le').replaceAll('\0',''):buffer.toString('utf8');}
@@ -87,6 +88,58 @@ class WslRuntime {
   }
   exec(args,options={}) {return run('wsl.exe',['--distribution',this.state.distro,'--user',options.root?'root':'genein','--exec',...args],{onLog:this.log,...options});}
   probe(){return probeWsl();}
+  // The packaged archive never changes while the application runs.
+  async sourceIdentity(){return this.archiveIdentity??=await hash(this.archive);}
+  freeBytes(directory){return freeBytes(directory);}
+  dataLocation(){return this.state.installLocation||this.state.dataRoot||this.dir;}
+  async ownedImage(){
+    const image=path.join(this.dir,'ubuntu-base.tar.gz');
+    await download(rootfs.url,image,rootfs.sha256,this.log);
+    const owned=path.join(this.dir,'owned-rootfs.tar');
+    await fs.writeFile(owned,append(gunzipSync(await fs.readFile(image)),[['etc/genein-desktop-owner',this.state.owner]]));
+    return owned;
+  }
+  importDistro(location,image){return run('wsl.exe',['--import',this.state.distro,location,image,'--version','2'],{onLog:this.log});}
+  // Only before the environment exists: afterwards the virtual disk is already in place.
+  async chooseDataRoot(selected){
+    if(this.busy)throw new Error('Aguarde a preparação em andamento.');
+    const probe=await this.probe();
+    const listed=Boolean(probe.wsl)&&!probe.listingUnknown;
+    if(this.state.ready||listed&&probe.names.includes(this.state.distro)||this.state.installLocation&&!listed)
+      throw new Error('O ambiente já foi criado, ou sua existência não pôde ser conferida. O local dos dados não pode ser alterado por aqui; nada foi modificado.');
+    const root=selected===null?null:await validateDataRoot(selected);
+    if(root)this.state.dataRoot=root;else delete this.state.dataRoot;
+    // A location recorded by an import that never completed no longer applies.
+    delete this.state.installLocation;
+    await this.save();
+    return this.dataLocation();
+  }
+  async checkPrepareSpace(exists,build){
+    const location=exists&&this.state.installLocation||this.state.dataRoot||this.dir;
+    const needsEnvironment=!(exists&&this.state.ready&&this.state.bundle==='/home/genein/runtimes/'+build.environment_id);
+    let free;
+    try{free=await this.freeBytes(location);}
+    catch(error){this.log('Espaço livre não medido ('+error.message+'); a preparação continuará.\n');return;}
+    const result=assessPrepareSpace(free,{needsEnvironment});
+    if(result.level==='block')throw new Error(result.message);
+    this.log(result.message+'\n');
+  }
+  // Removes only incomplete dependency prefixes, after the caller confirms the measured size.
+  async cleanup(confirm){
+    if(this.busy)throw new Error('Aguarde a preparação em andamento.');
+    this.busy=true;
+    try{
+      await this.owned();
+      const script=await fs.readFile(path.join(this.scripts,'cleanup.sh'),'utf8');
+      const [bytes,count]=(await this.exec(['bash','-s','--','measure','/home/genein'],{input:script,onLog:()=>{}})).split(/\s+/).map(Number);
+      if(!Number.isSafeInteger(bytes)||!Number.isSafeInteger(count))throw new Error('Resposta inválida da medição de instalações interrompidas.');
+      if(!count)return {message:'Não há instalações interrompidas para remover.',removed:0,bytes:0};
+      if(!await confirm({bytes,count}))return {cancelled:true};
+      const removed=Number(await this.exec(['bash','-s','--','remove','/home/genein'],{input:script}));
+      if(!Number.isSafeInteger(removed))throw new Error('Resposta inválida da remoção de instalações interrompidas.');
+      return {removed,bytes,message:`${removed} instalação(ões) interrompida(s) removida(s): até cerca de ${(bytes/GIB).toFixed(1).replace('.',',')} GB dentro do ambiente; parte pode continuar ocupada pelo cache de pacotes, que é mantido. O arquivo de disco no Windows não diminui automaticamente.`};
+    }finally{this.busy=false;}
+  }
   async owned() {const value=await this.exec(['cat','/etc/genein-desktop-owner'],{root:true,onLog:()=>{}});if(value!==this.state.owner)throw new Error('Esta distribuição não pertence a esta instalação. Nenhuma alteração foi feita.');}
   async preflight(source=this.state.source,bundle=this.state.bundle){
     if(!/^\/home\/genein\/apps\/[a-f0-9]{64}$/.test(source||'')||!/^\/home\/genein\/runtimes\/[a-f0-9]{64}$/.test(bundle||''))throw new Error('Caminhos do ambiente inválidos. Prepare/Repare o ambiente.');
@@ -102,9 +155,9 @@ class WslRuntime {
     try {
       const probe=await this.probe();if(!probe.wsl||probe.error)return {ready:false,...probe};
       const installed=probe.listingUnknown?await this.exec(['test','-f','/etc/genein-desktop-owner'],{root:true,onLog:()=>{}}).then(()=>true,()=>false):probe.names.includes(this.state.distro);
-      if(!installed)return {ready:false,wsl:true,message:'Prepare o ambiente para começar. Os demais ambientes WSL serão preservados.'};
+      if(!installed)return {ready:false,wsl:true,installed:false,message:'Prepare o ambiente para começar. Os demais ambientes WSL serão preservados.'};
       await this.owned();
-      const identity=await hash(this.archive);
+      const identity=await this.sourceIdentity();
       if(!this.state.ready)return {ready:false,wsl:true,message:'O ambiente precisa ser preparado.'};
       await this.exec(['test','-x',this.state.bundle+'/env/bin/python']);
       const preflight=await this.preflight();
@@ -119,18 +172,22 @@ class WslRuntime {
       const probe=await this.probe();if(!probe.wsl||probe.error)throw new Error(probe.message);
       const names=probe.names;
       if(probe.listingUnknown){try{await this.owned();names.push(this.state.distro);}catch{}}
-      if(!names.includes(this.state.distro)) {
-        const image=path.join(this.dir,'ubuntu-base.tar.gz');
-        await download(rootfs.url,image,rootfs.sha256,this.log);
-        const ownedImage=path.join(this.dir,'owned-rootfs.tar');
-        await fs.writeFile(ownedImage,append(gunzipSync(await fs.readFile(image)),[['etc/genein-desktop-owner',this.state.owner]]));
-        this.state.phase='importing';this.state.installLocation=path.join(this.dir,'linux-'+randomUUID().slice(0,8));await this.save();
-        await run('wsl.exe',['--import',this.state.distro,this.state.installLocation,ownedImage,'--version','2'],{onLog:this.log});
-      }
-      await this.owned();
-      const identity=await hash(this.archive);
       const build=JSON.parse(await fs.readFile(path.join(path.dirname(this.archive),'build.json'),'utf8'));
       if(!/^[a-f0-9]{64}$/.test(build.environment_id))throw new Error('Identidade de dependências ausente no pacote.');
+      const exists=names.includes(this.state.distro);
+      // Refuse before downloading or importing anything when the disk clearly cannot hold it.
+      await this.checkPrepareSpace(exists,build);
+      if(!exists) {
+        const ownedImage=await this.ownedImage();
+        const base=this.state.dataRoot||this.dir;
+        await fs.mkdir(base,{recursive:true});
+        this.state.phase='importing';this.state.installLocation=path.join(base,'linux-'+randomUUID().slice(0,8));await this.save();
+        await this.importDistro(this.state.installLocation,ownedImage);
+        // The distribution now holds its own copy; the compressed download stays for a repeat.
+        await fs.unlink(ownedImage).catch(error=>this.log('Imagem temporária não removida: '+error.message+'\n'));
+      }
+      await this.owned();
+      const identity=await this.sourceIdentity();
       if(this.state.ready&&(this.state.dataSchema||1)!==build.data_schema){
         const hasData=await this.exec(['bash','-c','find /home/genein/work/data /home/genein/work/results /home/genein/work/blastdb /home/genein/work/db -type f -print -quit'],{onLog:()=>{}});
         if(hasData){
@@ -185,7 +242,7 @@ class WslRuntime {
       partialIdentity=await fs.stat(destination+'.partial',{bigint:true});
       const stagedHash=await hash(destination+'.partial');
       try{await fs.link(destination+'.partial',destination);}
-      catch(error){if(!['ENOTSUP','EOPNOTSUPP','EPERM'].includes(error.code))throw error;await fs.copyFile(destination+'.partial',destination,constants.COPYFILE_EXCL);}
+      catch(error){if(!['ENOTSUP','EOPNOTSUPP','EPERM','EISDIR','ENOSYS'].includes(error.code))throw error;await fs.copyFile(destination+'.partial',destination,constants.COPYFILE_EXCL);}
       publishedIdentity=await fs.lstat(destination,{bigint:true});
       const checksum=await hash(destination);
       if(checksum!==stagedHash)throw new Error('O backup não passou na verificação de integridade.');
@@ -246,7 +303,7 @@ class WslRuntime {
       } catch {}
       await new Promise(r=>setTimeout(r,500));
     }
-    child.kill();throw new Error('O painel não respondeu. Tente abrir novamente.');
+    child.kill();throw new Error('O painel não respondeu. Tente abrir novamente. Se persistir, confira no diagnóstico se o ambiente iniciou e se o WSL encaminha localhost ao Windows (localhostForwarding em .wslconfig).');
   }
 }
 module.exports={WslRuntime,run,hash,download,decode,probeWsl,validateState,authenticateBackend,wslDiagnostic};

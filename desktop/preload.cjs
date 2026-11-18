@@ -13,5 +13,7 @@ contextBridge.exposeInMainWorld('genein',{
   cancel:id=>ipcRenderer.invoke('cancel',id),
   openData:()=>ipcRenderer.invoke('open-data'),
   saveLog:()=>ipcRenderer.invoke('save-log'),
+  chooseLocation:()=>ipcRenderer.invoke('choose-location'),
+  cleanup:()=>ipcRenderer.invoke('cleanup'),
   onLog:callback=>{ipcRenderer.on('setup-log',(_event,text)=>callback(text));}
 });

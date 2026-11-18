@@ -1,9 +1,34 @@
 name: Desktop Windows
 on:
   push:
-    paths: ['desktop/**', 'scripts/**', 'src/**', 'config/**', 'bundle/**', '.github/workflows/desktop.yml']
+    # The installer packages the engine too, not only desktop/.
+    paths:
+      - 'desktop/**'
+      - 'bundle/**'
+      - 'scripts/**'
+      - 'src/**'
+      - 'dashboard/**'
+      - 'config/**'
+      - 'docs/**'
+      - 'environment*'
+      - 'requirements.lock.txt'
+      - 'pyproject.toml'
+      - 'Makefile'
+      - '.github/workflows/desktop.yml'
   pull_request:
-    paths: ['desktop/**', 'scripts/**', 'src/**', 'config/**', 'bundle/**', '.github/workflows/desktop.yml']
+    paths:
+      - 'desktop/**'
+      - 'bundle/**'
+      - 'scripts/**'
+      - 'src/**'
+      - 'dashboard/**'
+      - 'config/**'
+      - 'docs/**'
+      - 'environment*'
+      - 'requirements.lock.txt'
+      - 'pyproject.toml'
+      - 'Makefile'
+      - '.github/workflows/desktop.yml'
   workflow_dispatch:
 jobs:
   pipeline:
@@ -11,6 +36,8 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Install recorded scientific dependencies in a dedicated prefix
         env:
           GENEIN_BUNDLE_DIR: ${{ runner.temp }}/genein-desktop-test-bundle
@@ -23,24 +50,31 @@ jobs:
           export GENEIN_ENV_DIR="$GENEIN_BUNDLE_DIR/env"
           python desktop/scripts/verify-pipeline.py "$RUNNER_TEMP/genein-desktop-e2e"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && github.event_name == 'workflow_dispatch'
+        continue-on-error: true
         with:
           name: Gene-In-Desktop-pipeline-evidence
+          retention-days: 3
           path: ${{ runner.temp }}/genein-desktop-e2e
   security:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - run: pip install jsonschema
       - run: python -m unittest discover -s desktop/tests -p 'test_*.py' -v
-      - run: bash -n desktop/linux/prepare.sh desktop/linux/launch.sh desktop/linux/mount-data.sh
+      - name: Syntax of every desktop shell script
+        run: for script in desktop/linux/*.sh; do bash -n "$script"; done
   windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -62,17 +96,34 @@ jobs:
       - name: Open actual production executable and verify setup assets
         run: node scripts/verify-production-setup.cjs
         working-directory: desktop
+  artifacts:
+    if: github.event_name == 'workflow_dispatch'
+    needs: windows
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+        working-directory: desktop
+      - run: npm run dist
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - uses: actions/upload-artifact@v4
         with:
           name: Gene-In-Desktop-Windows-candidate
+          retention-days: 3
           path: |
             desktop/dist/*.exe
             desktop/dist/CANDIDATO.json
-            desktop/dist/ASSETS.json
             desktop/generated/build.json
-            desktop/generated/source.tar
-            desktop/generated/electron-smoke-latest.json
-            desktop/generated/production-setup-latest.json
-            desktop/generated/production-setup-*/result.json
-            desktop/generated/production-setup-*/setup.png
-            desktop/generated/production-setup-*/*-main.log
+            desktop/dist/ASSETS.json
+            desktop/dist/SHA256SUMS.txt
+            desktop/dist/*.blockmap

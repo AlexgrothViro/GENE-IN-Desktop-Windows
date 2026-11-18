@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const http=require('node:http');
 const {EventEmitter}=require('node:events');
-const {request,acknowledge,closeFailedSession,stop}=require('../session-api.cjs');
+const {request,acknowledge,closeFailedSession,stop,abandon}=require('../session-api.cjs');
 
 test('legacy acknowledgement is optional and other failures become a visible warning',async()=>{
   let broken=false;const calls=[];
@@ -54,4 +54,12 @@ test('stopping a child has a finite deadline and releases listeners without forc
     setTimeout(()=>{child.exitCode=0;child.emit('close',0);},20);
     await stopped;assert.equal(child.listenerCount('close'),0);
   }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+});
+
+test('abandoning a session only closes its private pipe and tolerates a missing or broken one',()=>{
+  let ended=0;const warnings=[];
+  assert.equal(abandon({child:{stdin:{end(){ended++;}}}}),true);assert.equal(ended,1);
+  assert.equal(abandon(null),false);
+  assert.equal(abandon({child:{stdin:{end(){throw new Error('pipe closed');}}}},text=>warnings.push(text)),false);
+  assert.match(warnings[0],/pipe closed/);
 });
