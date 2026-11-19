@@ -1,0 +1,130 @@
+{
+  "commit": "3468742cb26cb1e63338d7c9b541b75325abf20c",
+  "instalador": {
+    "sha256": "ba9cec01fdcb6de4c77a46a4045b5d6dd40732d37f20176162e3dec5612af0bf",
+    "retornoNsis": 0,
+    "atalhoCriado": "Gene-In Desktop.lnk",
+    "perfilNovo": true
+  },
+  "ambiente": {
+    "windows": "Microsoft Windows 11 Pro",
+    "build": "26300",
+    "hiperv": true,
+    "wslInicialmenteAusente": true,
+    "estadoInicial": {
+      "plataformaMaquinaVirtual": "Disabled",
+      "subsistemaWindowsParaLinux": "Disabled",
+      "pacotesWsl": 0,
+      "distribuicoes": 0
+    },
+    "distribuicoesAntesDoPreparo": 0
+  },
+  "habilitacao": {
+    "erroNosComandosMicrosoft": "HTTP 403",
+    "limiteApiGitHubRestante": "0",
+    "wslInstaladoViaMsiVerificado": [
+      {
+        "nome": "Windows Subsystem for Linux",
+        "versao": "3.0.5.0",
+        "origemMsiConfirmada": true
+      }
+    ],
+    "reinicioExigidoPelaInterface": true,
+    "aviso": "Reinicie o Windows para concluir a preparação do WSL. O Gene-In está programado para reabrir no próximo logon.",
+    "runOnceRegistrado": true
+  },
+  "retomada": {
+    "reinicioReal": true,
+    "bootAnterior": "2026-11-19T19:39:03.5412820Z",
+    "bootNovo": "2026-11-19T19:42:48.0019760Z",
+    "reaberturaAutomatica": true,
+    "runOnceConsumido": true,
+    "fase": "windows-resumed",
+    "mensagemNaSegundaEtapa": "O WSL está disponível. Clique em “Preparar / reparar Gene-In” para instalar as ferramentas."
+  },
+  "preparo": {
+    "instalacaoPelaInterface": true,
+    "ubuntu": "Ubuntu 24.04.5 LTS",
+    "versaoWsl": 2,
+    "conda": 167,
+    "binariosExecutados": {
+      "blastn": {
+        "code": 0,
+        "version": "blastn: 2.17.0+"
+      },
+      "makeblastdb": {
+        "code": 0,
+        "version": "makeblastdb: 2.17.0+"
+      },
+      "blastdbcmd": {
+        "code": 0,
+        "version": "blastdbcmd: 2.17.0+"
+      },
+      "velveth": {
+        "code": 0,
+        "version": "Version 1.2.10"
+      },
+      "velvetg": {
+        "code": 1,
+        "version": "Version 1.2.10",
+        "invocacao": "Sem argumentos, para ler a versão impressa na ajuda."
+      },
+      "spades.py": {
+        "code": 0,
+        "version": "SPAdes genome assembler v4.2.0"
+      },
+      "metaspades.py": {
+        "code": 0,
+        "version": "SPAdes genome assembler v4.2.0 [metaSPAdes mode]"
+      },
+      "bowtie2": {
+        "code": 0,
+        "version": "bowtie2-align-s version 2.5.5"
+      },
+      "bowtie2-build": {
+        "code": 0,
+        "version": "bowtie2-build-s version 2.5.5"
+      },
+      "samtools": {
+        "code": 0,
+        "version": "samtools 1.24"
+      },
+      "fastp": {
+        "code": 0,
+        "version": "fastp 1.3.6"
+      },
+      "mafft": {
+        "code": 0,
+        "version": "v7.525 (2024/Mar/13)"
+      },
+      "python": {
+        "code": 0,
+        "version": "Python 3.11.15"
+      },
+      "iqtree": {
+        "tool": "iqtree",
+        "code": 0,
+        "version": "IQ-TREE version 3.1.1 for Linux x86 64-bit built Apr  8 2026"
+      }
+    },
+    "painelAberto": true
+  },
+  "protecoesVerificadas": [
+    {
+      "scenario": "hash-mismatch",
+      "blockedElevation": true,
+      "temporaryArtifactRemoved": true
+    },
+    {
+      "scenario": "signature-rejected",
+      "blockedElevation": true,
+      "temporaryArtifactRemoved": true
+    }
+  ],
+  "condicoes": [
+    "NSIS executado em modo silencioso",
+    "Sessão interativa pré-elevada na habilitação do WSL",
+    "Preparo do Ubuntu e painel executados em sessão normal",
+    "Conversão do BitLocker pausada somente no disco da VM de teste"
+  ]
+}

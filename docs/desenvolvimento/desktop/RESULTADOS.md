@@ -10,7 +10,7 @@ Os comandos oficiais de instalação do WSL retornaram HTTP 403 quando a cota da
 
 O botão **Preparar / reparar Gene-In** criou a distribuição própria, verificou 167 pacotes Conda e liberou o painel. O ensaio abriu o painel e executou 14 binários do ambiente, incluindo BLAST+ 2.17.0, Velvet 1.2.10, SPAdes, metaSPAdes, Bowtie2, SAMtools, fastp, MAFFT e IQ-TREE. Também passaram os 50 testes Node do Desktop, os 34 do painel e os ensaios de recusa de MSI com SHA-256 incorreto ou assinatura inválida.
 
-O NSIS foi exercitado em modo silencioso. A habilitação do WSL partiu da interface em uma sessão de teste pré-elevada. A instalação das ferramentas e a abertura do painel ocorreram em sessão normal. A conversão do BitLocker foi pausada somente no disco da VM de teste para permitir o ensaio com o espaço físico disponível.
+O NSIS foi exercitado em modo silencioso. A habilitação do WSL partiu da interface em uma sessão de teste pré-elevada. A instalação das ferramentas e a abertura do painel ocorreram em sessão normal. A conversão do BitLocker foi pausada somente no disco da VM de teste para permitir o ensaio com o espaço físico disponível. [Registro do ensaio no Hyper-V](evidencias-0.1.8/instalacao-windows-hyper-v-20261119.json)
 
 ## Integração do PR #3 com a candidata 0.1.8
 
