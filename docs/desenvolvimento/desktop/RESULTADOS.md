@@ -2,6 +2,16 @@
 
 A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
 
+## 19/11/2026 — instalação e retomada em Windows sem WSL
+
+O instalador local do commit `3468742` foi executado em uma VM Hyper‑V com Windows 11 Pro build 26300, sem pacote WSL, com os dois recursos opcionais desabilitados e sem distribuições registradas. O NSIS concluiu com código 0 e criou o atalho. O SHA-256 do instalador foi `ba9cec01fdcb6de4c77a46a4045b5d6dd40732d37f20176162e3dec5612af0bf`.
+
+Os comandos oficiais de instalação do WSL retornaram HTTP 403 quando a cota da API do GitHub se esgotou. O botão **Preparar o Windows** usou o MSI 3.0.5 da Microsoft, verificou seu SHA-256 e sua assinatura e habilitou a Plataforma de Máquina Virtual. A interface pediu o reinício e manteve a preparação das ferramentas bloqueada. Depois do reinício real da VM, o Windows consumiu o `RunOnce`, reabriu o Gene-In e apresentou a próxima etapa. O cenário de recusa do Registro foi exercitado separadamente e manteve a instrução de reinício com reabertura manual. [Instalação do WSL por MSI](https://learn.microsoft.com/windows/wsl/install#offline-install)
+
+O botão **Preparar / reparar Gene-In** criou a distribuição própria, verificou 167 pacotes Conda e liberou o painel. O ensaio abriu o painel e executou 14 binários do ambiente, incluindo BLAST+ 2.17.0, Velvet 1.2.10, SPAdes, metaSPAdes, Bowtie2, SAMtools, fastp, MAFFT e IQ-TREE. Também passaram os 50 testes Node do Desktop, os 34 do painel e os ensaios de recusa de MSI com SHA-256 incorreto ou assinatura inválida.
+
+O NSIS foi exercitado em modo silencioso. A habilitação do WSL partiu da interface em uma sessão de teste pré-elevada. A instalação das ferramentas e a abertura do painel ocorreram em sessão normal. A conversão do BitLocker foi pausada somente no disco da VM de teste para permitir o ensaio com o espaço físico disponível.
+
 ## Integração do PR #3 com a candidata 0.1.8
 
 A integração preserva a versão e as proteções de caminhos da 0.1.8, o diário de trabalhos e os workflows de engenharia e ShellCheck. As verificações automáticas do Desktop incluem o pipeline sintético e a janela do executável empacotado. Os uploads do Desktop são manuais porque a execução anterior atingiu a cota de armazenamento; o instalador gera SHA256SUMS.txt junto aos demais manifestos.
