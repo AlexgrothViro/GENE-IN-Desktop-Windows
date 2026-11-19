@@ -1,9 +1,10 @@
 const $ = id => document.getElementById(id);
 const ACTIVE = ['queued', 'starting', 'running', 'cancelling'];
-let busy = false, currentImport = null, preparing = false, stateReady = false, canChooseLocation = false;
+let busy = false, currentImport = null, preparing = false, stateReady = false, canChooseLocation = false, canPrepare = false;
 
 function buttons() {
   document.querySelectorAll('button').forEach(button => { button.disabled = busy; });
+  $('prepare').disabled = busy || !canPrepare;
   $('open').disabled = busy || !stateReady;
   $('import').disabled = busy || Boolean(currentImport);
   $('cancel-import').disabled = !currentImport;
@@ -14,9 +15,10 @@ function buttons() {
 async function refresh(showMessage = true) {
   const state = await window.genein.status();
   stateReady = state.ready;
+  canPrepare = Boolean(state.wsl && !state.restartPending);
   canChooseLocation = Boolean(state.canChooseLocation);
   if (showMessage) $('status').textContent = state.message;
-  $('enable').hidden = Boolean(state.wsl);
+  $('enable').hidden = Boolean(state.wsl || state.restartPending || state.phase === 'unsupported-windows');
   $('version').textContent = `Gene-In Desktop ${state.version} · processamento local em WSL2`;
   $('location-status').textContent = state.dataLocation ? 'Local do ambiente e dados: ' + state.dataLocation : '';
   $('log').textContent = state.log;
@@ -62,6 +64,7 @@ async function followImport(id) {
 }
 
 $('enable').onclick = () => action(async () => {
+  $('status').textContent = 'Preparando o Windows… aguarde a instalação do WSL e confirme os pedidos do Windows.';
   const result = await window.genein.installWsl();
   await refresh();
   return result;

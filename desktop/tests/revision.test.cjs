@@ -14,6 +14,37 @@ test('WSL list failure allows guarded import rather than assuming an exit code',
   const result=await probeWsl(async(_file,args)=>{if(args[0]==='--list')throw new Error('damaged');return '2';});
   assert.equal(result.wsl,true);assert.equal(result.listingUnknown,true);assert.deepEqual(result.names,[]);
 });
+test('a failed logon registration still requires a reboot and allows manual resumption',
+  {skip:process.platform!=='win32'},async t=>{
+    t.mock.method(os,'release',()=> '10.0.26300');
+    const dir=await fs.mkdtemp(path.join(os.tmpdir(),'genein-windows-setup-'));
+    t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+    const script=path.join(dir,'fixture.ps1');
+    await fs.writeFile(script,`Write-Output '{"exitCode":3010,"resumeRegistered":false,"resumeError":"Registry denied"}'\n`);
+    const diagnostics=[];
+    const priorBoot=Date.UTC(2026,10,19,13);
+    const runtime=new WslRuntime(dir,'archive','scripts',line=>diagnostics.push(line));
+    runtime.windowsBootTime=async()=>priorBoot;
+    await runtime.load();
+    const result=await runtime.prepareWindows(script);
+    assert.match(result.message,/Reinicie o Windows.*menu Iniciar/);
+    assert.match(diagnostics.join(''),/Registry denied/);
+
+    const reopened=new WslRuntime(dir,'archive','scripts');
+    reopened.windowsBootTime=async()=>priorBoot;
+    reopened.probe=async()=>({wsl:true,names:[]});
+    await reopened.load();
+    assert.equal(reopened.state.phase,'windows-prepared');
+    assert.equal((await reopened.status()).restartPending,true);
+    await assert.rejects(reopened.prepare(),/Reinicie o Windows/);
+
+    reopened.windowsBootTime=async()=>priorBoot+60000;
+    const resumed=await reopened.status();
+    assert.equal(resumed.wsl,true);
+    assert.equal(resumed.installed,false);
+    assert.match(resumed.message,/Preparar \/ reparar Gene-In/);
+    assert.equal(reopened.state.phase,'windows-resumed');
+  });
 test('dependency identity is independent of documentation and changes with a lock',()=>{
   const {environmentIdentity}=require('../build-identity.cjs');
   const a=environmentIdentity({'requirements.lock.txt':'pinned','environment.linux-64.explicit.txt':'tools'},'base');
