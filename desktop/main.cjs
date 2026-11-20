@@ -162,7 +162,7 @@ else {
     const archive=app.isPackaged?path.join(process.resourcesPath,'source.tar'):path.join(__dirname,'generated/source.tar');
     runtime=new WslRuntime(runtimeDir(),archive,path.join(__dirname,'linux'),log);
     await runtime.load();
-    if(process.argv.includes('--resume-setup')&&runtime.state.phase==='windows-prepared'){
+    if(!runtime.state.windowsSetup&&process.argv.includes('--resume-setup')&&runtime.state.phase==='windows-prepared'){
       runtime.state.phase='windows-resumed';await runtime.save();
       log('Preparação do Windows retomada após o logon. Continue em Preparar Gene-In.\n');
     }
@@ -216,9 +216,7 @@ else {
       open:async()=>{await openPanel();return {ok:true};},
       'install-wsl':async()=>{
         // Elevate only the official Windows WSL feature installation.
-        const output=await run('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',windowsScript(process.resourcesPath,__dirname,app.isPackaged),...(app.isPackaged?['-ResumeExe',process.execPath]:[])],{onLog:log});
-        runtime.state.phase='windows-prepared';await runtime.save();
-        return {message:output||'Preparação solicitada. Reinicie o Windows e abra o Gene-In para continuar.'};
+        return whileAwake(()=>runtime.prepareWindows(windowsScript(process.resourcesPath,__dirname,app.isPackaged),app.isPackaged?process.execPath:undefined));
       },
       import:async(_event,sample,single=false)=>{
         if(typeof sample!=='string'||!/^[-A-Za-z0-9_]{1,80}$/.test(sample))throw new Error('Use um identificador com letras, números, _ ou hífen.');

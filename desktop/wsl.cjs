@@ -13,6 +13,7 @@ const {Readable} = require('node:stream');
 const {linuxPath,sessionToken,validBackend} = require('./policy.cjs');
 const {assessPrepareSpace,freeBytes,validateDataRoot,GIB} = require('./space.cjs');
 const rootfs = require('./rootfs.json');
+const windowsReadyMessage='O WSL está disponível. Clique em “Preparar / reparar Gene-In” para instalar as ferramentas.';
 
 function decode(buffer){return buffer.includes(0)?buffer.toString('utf16le').replaceAll('\0',''):buffer.toString('utf8');}
 function run(file,args,{input,onLog=()=>{},timeout=0,env,allowedCodes=[0],signal}={}) {
@@ -149,13 +150,54 @@ class WslRuntime {
     if(result.schema!==1||result.scope!=='desktop-dependencies'||typeof result.ready!=='boolean'||!Array.isArray(result.errors)||typeof result.message!=='string'||result.ready&&result.errors.length)throw new Error('Resposta inválida da verificação de dependências.');
     return result;
   }
+  windowsBootTime() {
+    return this.bootTimePromise??=run('powershell.exe',['-NoProfile','-NonInteractive','-Command',
+      '(Get-CimInstance Win32_OperatingSystem -Property LastBootUpTime -ErrorAction Stop).LastBootUpTime.ToUniversalTime().ToString("o")'],{timeout:10000})
+      .then(value=>{
+        const bootTime=Date.parse(value);
+        if(!Number.isFinite(bootTime))throw new Error('Hora de inicialização do Windows ausente.');
+        return bootTime;
+      }).catch(()=>Date.now()-os.uptime()*1000);
+  }
+  async windowsRestartStatus() {
+    const pending=this.state.windowsSetup;
+    if(!pending?.restartRequired||Math.abs(await this.windowsBootTime()-pending.bootTime)>5000)return null;
+    const reopening=pending.resumeRegistered?'O Gene-In está programado para reabrir no próximo logon.':'Depois do logon, abra o Gene-In pelo menu Iniciar.';
+    return {ready:false,wsl:false,restartPending:true,phase:'windows-restart-required',message:'Reinicie o Windows para concluir a preparação do WSL. '+reopening};
+  }
+  async prepareWindows(script,resumeExe) {
+    if(this.busy)throw new Error('Já existe uma preparação em andamento.');
+    this.busy=true;
+    try {
+      const pending=await this.windowsRestartStatus();
+      if(pending)throw new Error(pending.message);
+      const bootTime=await this.windowsBootTime();
+      const output=await run('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',script,
+        ...(resumeExe?['-ResumeExe',resumeExe]:[])]);
+      const {exitCode,resumeRegistered,resumeError}=JSON.parse(output);
+      if(![0,3010].includes(exitCode)||typeof resumeRegistered!=='boolean')throw new Error('Resposta inválida da preparação do Windows.');
+      const restartRequired=exitCode===3010||!(await this.probe()).wsl;
+      this.state.phase='windows-prepared';
+      this.state.windowsSetup={bootTime,restartRequired,resumeRegistered};
+      await this.save();
+      if(resumeError)this.log('Reabertura automática: '+resumeError+'\n');
+      return {message:(await this.windowsRestartStatus())?.message??windowsReadyMessage};
+    } finally {this.busy=false;}
+  }
   async status() {
     if(process.platform!=='win32'||process.arch!=='x64')return {ready:false,message:'Esta versão requer Windows x64 e WSL2.'};
     if(Number(os.release().split('.')[2])<22000)return {ready:false,wsl:false,phase:'unsupported-windows',message:'Esta candidata requer Windows 11 x64 (build 22000 ou posterior).'};
     try {
-      const probe=await this.probe();if(!probe.wsl||probe.error)return {ready:false,...probe};
+      const pending=await this.windowsRestartStatus();
+      if(pending)return pending;
+      const probe=await this.probe();
+      if(!probe.wsl||probe.error)return {ready:false,...probe};
+      if(this.state.windowsSetup&&this.state.phase==='windows-prepared'){
+        this.state.phase='windows-resumed';await this.save();
+        this.log(windowsReadyMessage+'\n');
+      }
       const installed=probe.listingUnknown?await this.exec(['test','-f','/etc/genein-desktop-owner'],{root:true,onLog:()=>{}}).then(()=>true,()=>false):probe.names.includes(this.state.distro);
-      if(!installed)return {ready:false,wsl:true,installed:false,message:'Prepare o ambiente para começar. Os demais ambientes WSL serão preservados.'};
+      if(!installed)return {ready:false,wsl:true,installed:false,message:this.state.windowsSetup?windowsReadyMessage:'Prepare o ambiente para começar. Os demais ambientes WSL serão preservados.'};
       await this.owned();
       const identity=await this.sourceIdentity();
       if(!this.state.ready)return {ready:false,wsl:true,message:'O ambiente precisa ser preparado.'};
@@ -169,6 +211,8 @@ class WslRuntime {
   async prepare() {
     if(this.busy)throw new Error('Já existe uma preparação em andamento.');this.busy=true;
     try {
+      const pending=await this.windowsRestartStatus();
+      if(pending)throw new Error(pending.message);
       const probe=await this.probe();if(!probe.wsl||probe.error)throw new Error(probe.message);
       const names=probe.names;
       if(probe.listingUnknown){try{await this.owned();names.push(this.state.distro);}catch{}}
@@ -211,6 +255,7 @@ class WslRuntime {
       this.state.sessionProtocol=build.session_protocol;this.state.dataSchema=build.data_schema;
       this.state.ready=true;this.state.phase='ready';await this.save();
       const status=await this.status();if(!status.ready)throw new Error(status.message);
+      if(this.state.windowsSetup){delete this.state.windowsSetup;await this.save();}
       this.log('Preparação concluída.\n');return status;
     } catch(error){
       const diagnostic=wslDiagnostic(error);
