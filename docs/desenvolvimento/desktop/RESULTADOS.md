@@ -2,6 +2,19 @@
 
 A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
 
+## 20/11/2026 — vínculo do laudo e da consulta customizada
+
+As correções do motor (`186f6a6` e `0114677`) foram aplicadas ao Desktop (`240f212` e `589eb50`). A regressão do laudo cobre a abertura da execução acompanhada quando há uma mais recente e a mensagem para um identificador ausente. As 15 regressões do banco customizado cobrem consulta e coleção divergentes, escolha do mesmo prefixo para preparar e analisar, recibos antigos, troca de geração na fila e proteção da geração em uso.
+
+| Verificação | Motor 2.0.0 | Desktop |
+|---|---:|---:|
+| Mesma seleção de testes Python do painel e do servidor | 68 passaram | 69 passaram |
+| Suíte JavaScript do painel, incluindo a regressão do laudo | 32 passaram | 35 passaram |
+| Contrato do adaptador Desktop | — | 4 passaram |
+| Sintaxe Bash de `scripts/ops/db_manager.sh` e `scripts/pipeline/sample_steps.sh` | Válida | Válida |
+
+Os testes Python e Bash rodaram no Ubuntu 24.04 via WSL. Os testes JavaScript rodaram no Node do Windows. A rodada exercitou o código-fonte do painel e o contrato do adaptador com metadados e índices fictícios.
+
 ## 19/11/2026 — instalação e retomada em Windows sem WSL
 
 O instalador local do commit `3468742` foi executado em uma VM Hyper‑V com Windows 11 Pro build 26300, sem pacote WSL, com os dois recursos opcionais desabilitados e sem distribuições registradas. O NSIS concluiu com código 0 e criou o atalho. O SHA-256 do instalador foi `ba9cec01fdcb6de4c77a46a4045b5d6dd40732d37f20176162e3dec5612af0bf`.
