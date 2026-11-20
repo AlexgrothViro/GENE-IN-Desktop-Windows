@@ -8,7 +8,7 @@ As correções do motor (`186f6a6` e `0114677`) foram aplicadas ao Desktop (`240
 
 | Verificação | Motor 2.0.0 | Desktop |
 |---|---:|---:|
-| Mesma seleção de testes Python do painel e do servidor | 68 passaram | 69 passaram |
+| Mesma seleção de testes Python do painel, do servidor e do contrato de índices | 72 passaram | 73 passaram |
 | Suíte JavaScript do painel, incluindo a regressão do laudo | 32 passaram | 35 passaram |
 | Contrato do adaptador Desktop | — | 4 passaram |
 | Sintaxe Bash de `scripts/ops/db_manager.sh` e `scripts/pipeline/sample_steps.sh` | Válida | Válida |
