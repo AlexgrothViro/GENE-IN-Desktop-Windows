@@ -59,7 +59,7 @@ async function main(){
       const value=await evaluate(`(()=>{const b=document.getElementById('enable');return {url:location.href,title:document.title,ready:document.readyState,button:b?.textContent,preload:typeof window.genein?.status,version:document.getElementById('version')?.textContent,styles:document.styleSheets.length,handler:typeof b?.onclick,background:getComputedStyle(document.documentElement).backgroundColor};})()`);
       return value.ready==='complete'&&value.version&&value;
     });
-    assert.equal(ui.url,'genein-ui://setup/setup.html');assert.match(ui.button,/Preparar o Windows/);
+    assert.equal(ui.url,'genein-ui://setup/setup.html');assert.match(ui.button,/Habilitar WSL no Windows/);
     assert.equal(ui.preload,'function');assert.equal(ui.handler,'function');assert.ok(ui.styles>0);
     assert.notEqual(ui.background,'rgba(0, 0, 0, 0)');
     const shot=await command('Page.captureScreenshot',{format:'png'});

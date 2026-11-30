@@ -164,7 +164,7 @@ else {
     await runtime.load();
     if(!runtime.state.windowsSetup&&process.argv.includes('--resume-setup')&&runtime.state.phase==='windows-prepared'){
       runtime.state.phase='windows-resumed';await runtime.save();
-      log('Preparação do Windows retomada após o logon. Continue em Preparar Gene-In.\n');
+      log('Preparação do Windows retomada após o logon. Continue em Preparar / reparar Gene-In Desktop.\n');
     }
     log('Dados do ambiente: '+runtime.dir+'\n');
     tray=new Tray(appIcon());tray.setToolTip('Gene-In Desktop');

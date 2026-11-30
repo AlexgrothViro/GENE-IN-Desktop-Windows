@@ -6,13 +6,117 @@ const path=require('node:path');
 const {probeWsl,decode,WslRuntime,authenticateBackend}=require('../wsl.cjs');
 const {runtimeDir,userDataDir,windowsScript}=require('../locations.cjs');
 const {append,endOffset}=require('../tar-utils.cjs');
-test('WSL without distributions is a prepared Windows feature, not an error',async()=>{
-  const calls=[];const probe=await probeWsl(async(_file,args,options)=>{calls.push({args,options});return args[0]==='--version'?'WSL 2':'';});
-  assert.equal(probe.wsl,true);assert.deepEqual(probe.names,[]);assert.deepEqual(calls[1].options.allowedCodes,[0,1]);
+// A stand-in for wsl.exe: answers per command, or throws like run() does on a non-zero exit.
+function fakeWsl(answers){
+  const calls=[];
+  const execute=async(_file,args)=>{
+    calls.push(args[0]);
+    const answer=answers[args[0]];
+    if(answer===undefined)throw Object.assign(new Error('comando inesperado '+args[0]),{code:1});
+    if(answer instanceof Error)throw answer;
+    return answer;
+  };
+  return {execute,calls};
+}
+const failure=(message,code=4294967295,extra={})=>Object.assign(new Error(message),{code,...extra});
+test('the distribution list decides first, even when --version is not supported',async()=>{
+  const wsl=fakeWsl({'--list':'Ubuntu\r\nDebian\r\n','--version':failure('Invalid command line option: --version')});
+  const probe=await probeWsl(wsl.execute);
+  assert.equal(probe.wsl,true);assert.deepEqual(probe.names,['Ubuntu','Debian']);
+  assert.deepEqual(wsl.calls,['--list']);
 });
-test('WSL list failure allows guarded import rather than assuming an exit code',async()=>{
-  const result=await probeWsl(async(_file,args)=>{if(args[0]==='--list')throw new Error('damaged');return '2';});
+test('WSL without distributions is available, not a Windows to prepare',async()=>{
+  for(const answer of [
+    '',
+    failure('Windows Subsystem for Linux has no installed distributions.\nError code: Wsl/WSL_E_DEFAULT_DISTRO_NOT_FOUND'),
+    failure('O Subsistema do Windows para Linux não tem distribuições instaladas.'),
+    failure('Processo terminou com código 1',1),
+  ]){
+    const probe=await probeWsl(fakeWsl({'--list':answer,'--version':failure('Invalid command line option: --version')}).execute);
+    assert.equal(probe.wsl,true);assert.deepEqual(probe.names,[]);assert.equal(probe.error,undefined);
+  }
+  const printed=await probeWsl(fakeWsl({'--list':'Windows Subsystem for Linux has no installed distributions.'}).execute);
+  assert.deepEqual(printed.names,[]);
+});
+test('missing WSL asks to enable it on Windows',async()=>{
+  for(const answer of [
+    failure('spawn wsl.exe ENOENT','ENOENT'),
+    failure('The Windows Subsystem for Linux is not installed.\nError code: Wsl/WSL_E_WSL_OPTIONAL_COMPONENT_REQUIRED'),
+    failure('The Windows Subsystem for Linux optional component is not enabled. Please enable it and try again.'),
+  ]){
+    const probe=await probeWsl(fakeWsl({'--list':answer}).execute);
+    assert.equal(probe.wsl,false);assert.equal(probe.phase,'wsl-unavailable');assert.equal(probe.canEnableWsl,true);
+    assert.match(probe.message,/Habilitar WSL no Windows/);assert.match(probe.message,/menu Iniciar/);
+  }
+});
+test('access, service and virtualization failures keep the original error and do not prepare Windows',async()=>{
+  for(const [answer,kind,enable] of [
+    [failure('Access is denied.\nError code: Wsl/E_ACCESSDENIED'),'access',false],
+    [failure('O serviço não pode ser iniciado. Error code: Wsl/0x80070422'),'service',false],
+    [failure('Please enable the Virtual Machine Platform Windows feature and ensure virtualization is enabled in the BIOS.\nError code: Wsl/HCS_E_HYPERV_NOT_INSTALLED'),'virtualization',true],
+  ]){
+    const wsl=fakeWsl({'--list':answer});
+    const probe=await probeWsl(wsl.execute);
+    assert.equal(probe.wsl,false);assert.equal(probe.error,true);assert.equal(probe.phase,'wsl-error');
+    assert.equal(probe.failure,kind);assert.equal(probe.canEnableWsl,enable);
+    assert.ok(probe.message.includes(answer.message));assert.match(probe.message,/Verificar novamente/);
+    assert.deepEqual(wsl.calls,['--list']);
+  }
+  const slow=await probeWsl(fakeWsl({'--list':failure('wsl.exe não respondeu em 15 s. ',null,{timedOut:true})}).execute);
+  assert.equal(slow.phase,'wsl-error');assert.match(slow.message,/não respondeu/);
+});
+test('an unrecognised list failure falls back to --version for the guarded ownership check',async()=>{
+  const result=await probeWsl(fakeWsl({'--list':failure('damaged'),'--version':'WSL 2'}).execute);
   assert.equal(result.wsl,true);assert.equal(result.listingUnknown,true);assert.deepEqual(result.names,[]);
+  const neither=await probeWsl(fakeWsl({'--list':failure('damaged'),'--version':failure('also damaged')}).execute);
+  // An unknown state is not evidence that WSL is missing: check again or save the diagnostic.
+  assert.equal(neither.phase,'wsl-error');assert.equal(neither.failure,'unknown');assert.equal(neither.canEnableWsl,false);
+  assert.match(neither.message,/damaged[\s\S]*also damaged/);
+});
+async function windowsRuntime(t,probe){
+  t.mock.method(os,'release',()=> '10.0.26300');
+  const platform=Object.getOwnPropertyDescriptor(process,'platform'),arch=Object.getOwnPropertyDescriptor(process,'arch');
+  Object.defineProperty(process,'platform',{value:'win32'});Object.defineProperty(process,'arch',{value:'x64'});
+  t.after(()=>{Object.defineProperty(process,'platform',platform);Object.defineProperty(process,'arch',arch);});
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'genein-unlisted-'));
+  t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+  const runtime=new WslRuntime(dir,'archive','scripts',()=>{});
+  await runtime.load();
+  runtime.probe=async()=>probeWsl(fakeWsl(probe).execute);
+  return runtime;
+}
+test('an unreadable list with a working --version does not open preparation for a new distribution',async t=>{
+  const runtime=await windowsRuntime(t,{'--list':failure('damaged'),'--version':'WSL 2'});
+  runtime.exec=async()=>{throw new Error('distribution not found');};
+  const state=await runtime.status();
+  assert.equal(state.ready,false);assert.equal(state.phase,'wsl-error');assert.equal(state.failure,'listing');
+  assert.equal(state.canEnableWsl,false);assert.equal(state.wsl,false);
+  assert.match(state.message,/Verificar novamente/);assert.match(state.message,/damaged/);
+  runtime.owned=async()=>{throw new Error('not owned');};
+  await assert.rejects(runtime.prepare(),/lista de distribuições não pôde ser lida/);
+});
+test('an unreadable list still lets an existing owned distribution through',async t=>{
+  const runtime=await windowsRuntime(t,{'--list':failure('damaged'),'--version':'WSL 2'});
+  runtime.exec=async()=>'';
+  runtime.owned=async()=>{};
+  runtime.sourceIdentity=async()=>'a'.repeat(64);
+  const state=await runtime.status();
+  assert.notEqual(state.phase,'wsl-error');
+  assert.equal(state.message,'O ambiente precisa ser preparado.');
+});
+test('status logs the original WSL answer once for the saved diagnostic',async t=>{
+  t.mock.method(os,'release',()=> '10.0.26300');
+  const platform=Object.getOwnPropertyDescriptor(process,'platform'),arch=Object.getOwnPropertyDescriptor(process,'arch');
+  Object.defineProperty(process,'platform',{value:'win32'});Object.defineProperty(process,'arch',{value:'x64'});
+  t.after(()=>{Object.defineProperty(process,'platform',platform);Object.defineProperty(process,'arch',arch);});
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'genein-probe-log-'));
+  t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+  const lines=[];const runtime=new WslRuntime(dir,'archive','scripts',line=>lines.push(line));
+  await runtime.load();
+  runtime.probe=async()=>probeWsl(fakeWsl({'--list':failure('Access is denied.\nError code: Wsl/E_ACCESSDENIED')}).execute);
+  const first=await runtime.status();await runtime.status();
+  assert.equal(first.ready,false);assert.equal(first.phase,'wsl-error');
+  assert.equal(lines.filter(line=>line.includes('E_ACCESSDENIED')).length,1);
 });
 test('a failed logon registration still requires a reboot and allows manual resumption',
   {skip:process.platform!=='win32'},async t=>{
@@ -42,7 +146,7 @@ test('a failed logon registration still requires a reboot and allows manual resu
     const resumed=await reopened.status();
     assert.equal(resumed.wsl,true);
     assert.equal(resumed.installed,false);
-    assert.match(resumed.message,/Preparar \/ reparar Gene-In/);
+    assert.match(resumed.message,/Preparar \/ reparar Gene-In Desktop/);
     assert.equal(reopened.state.phase,'windows-resumed');
   });
 test('dependency identity is independent of documentation and changes with a lock',()=>{

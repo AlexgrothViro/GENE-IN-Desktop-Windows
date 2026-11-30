@@ -1,6 +1,6 @@
 # Portas do dashboard
 
-O atalho Windows cria um recibo exclusivo de abertura em `tmp/launcher-*.url`. O servidor escreve nele a URL da porta efetivamente selecionada; o atalho aguarda esse recibo e abre essa URL. Assim, uma porta padrão ocupada não faz o navegador abrir outro aplicativo. Recibos existentes são rejeitados, sem sobrescrita. A opção `--ready-file` também permite verificar essa ligação diretamente.
+O Gene-In Desktop abre o painel pela opção `--ready-file`: o servidor escreve num recibo exclusivo a URL da porta efetivamente selecionada, e o aplicativo aguarda esse recibo e confere a identidade do servidor antes de abrir a janela. Assim, uma porta padrão ocupada não faz o aplicativo abrir outro serviço. Recibos existentes são rejeitados, sem sobrescrita.
 
 Execute `make ux` ou `make ux PORT=8765`. A porta solicitada é a primeira opção; se estiver ocupada ou se o sistema negar permissão de uso, o inicializador tenta as próximas 19 portas, sem ultrapassar 65535. Abra o endereço impresso em `Painel ativo em:`: ele contém a porta efetivamente usada.
 

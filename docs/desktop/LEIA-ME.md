@@ -4,13 +4,27 @@ Aplicação desktop em desenvolvimento 0.1.8 sobre Gene-In 2.0.2, base d3aab5742
 
 Alvo técnico desta candidata: Windows 11 x64, build 22000 ou posterior. Windows 10 e ARM não foram validados e ficam fora da promessa de suporte atual. Essa restrição é uma decisão técnica registrada, não uma afirmação de incompatibilidade universal do WSL com Windows 10.
 
-## Uso
+## Instalação e uso
 
-1. Execute o instalador Windows e escolha a pasta.
-2. Abra Gene-In Desktop. Se necessário, clique em **Preparar o Windows**, aceite a solicitação do Windows e reinicie quando solicitado.
-3. Clique em **Preparar Gene-In**. O programa baixa Ubuntu Base com checksum fixado, cria sua própria distribuição WSL2 e instala as versões científicas registradas na base. Esta etapa requer internet e espaço para o ambiente, dados e temporários.
+Este é o único percurso de instalação do Gene-In Desktop: **instalador `.exe` → menu Iniciar → preparar ambiente → abrir Gene-In**. A edição manual, com lançadores `.bat` e uma distribuição Ubuntu criada pelo usuário, não faz parte deste aplicativo e continua no repositório original.
+
+1. Execute o instalador `Gene-In-Desktop-<versão>-Windows-x64.exe` e escolha a pasta.
+2. Abra **Gene-In Desktop** pelo menu Iniciar. A tela de ambiente consulta a lista de distribuições do WSL e indica uma ação:
+
+| Estado detectado | O que a tela mostra |
+|---|---|
+| **WSL disponível**, com ou sem distribuições | **Preparar / reparar Gene-In Desktop**. Cria ou recupera o ambiente próprio do aplicativo. Uma lista vazia também significa WSL disponível. |
+| **WSL ausente** | **Habilitar WSL no Windows**. Aceite o pedido de administrador. Se o Windows pedir, reinicie e retome pelo menu Iniciar. |
+| **Falha de acesso, serviço ou virtualização** | O erro original do Windows, com **Verificar novamente** e **Salvar diagnóstico**. Nada é alterado. |
+| **Desktop já preparado** | **Abrir Gene-In**. O reparo continua nesta mesma tela. |
+
+3. Clique em **Preparar / reparar Gene-In Desktop**. O programa baixa Ubuntu Base com checksum fixado, cria sua própria distribuição WSL2 e instala as versões científicas registradas na base. Esta etapa requer internet e espaço para o ambiente, dados e temporários.
 4. Clique em **Abrir Gene-In**. O painel abre dentro do programa, com suas opções existentes de análise, bancos, lotes, montagem, comparação e filogenia condicionada aos requisitos.
 5. Use **Gene-In → Ambiente e importação** para importar FASTQ grandes por seleção de arquivos, construir Evidence Graph de uma execução já promovida ou abrir a pasta de dados.
+
+### Se a tela pedir para habilitar o WSL e o WSL já existir
+
+No PowerShell da mesma conta do Windows, rode `wsl --list --verbose`. Se a lista carregar (mesmo vazia), o WSL está disponível: clique em **Verificar novamente**. Se a tela continuar pedindo **Habilitar WSL no Windows**, clique em **Salvar diagnóstico** e envie o arquivo junto com a saída do comando. O diagnóstico registra a resposta original do WSL, o que permite separar um erro de detecção do aplicativo de um problema do Windows.
 
 O ambiente é criado pelo próprio aplicativo: não é preciso instalar uma distribuição Linux nem criar conta ou senha no WSL. Antes da primeira preparação, **Local dos dados…** permite escolher a pasta de um disco local que receberá o disco virtual do ambiente, com ferramentas, amostras, bancos e resultados. Sem escolha, o local é a pasta de dados do aplicativo em %LOCALAPPDATA%. Pastas de rede não são aceitas, e o local não é alterado pelo aplicativo depois que o ambiente existe.
 
@@ -44,7 +58,7 @@ Uma janela de preparação reaberta durante uma importação volta a acompanhar 
 
 Instalar uma nova versão do aplicativo preserva seus dados de usuário e a distribuição. A preparação confere o novo pacote antes de adotar a versão e mantém a versão anterior disponível se falhar ou se a rede estiver indisponível. **Rollback automático de schemas ainda não está implementado**. Uma futura mudança de schema exige backup verificado; atualizações comuns do aplicativo sem migração não exigem copiar todos os bancos.
 
-Para repetir a preparação, clique em Encerrar painel e em Preparar / reparar Gene-In. A janela oferece cancelamento da preparação e exportação do diagnóstico. Exportar backup permite escolher projetos/resultados/configuração/logs ou incluir bancos também. Referências próprias sem outra cópia devem ser incluídas. O destino é validado antes de encerrar o painel. Arquivos referenciados por links são copiados para o TAR; links quebrados ou inacessíveis impedem a exportação. A desinstalação Windows remove o aplicativo, preservando ambiente/dados; não executa unregister da distribuição.
+Para repetir a preparação, clique em Encerrar painel e em Preparar / reparar Gene-In Desktop. A janela oferece cancelamento da preparação e exportação do diagnóstico. Exportar backup permite escolher projetos/resultados/configuração/logs ou incluir bancos também. Referências próprias sem outra cópia devem ser incluídas. O destino é validado antes de encerrar o painel. Arquivos referenciados por links são copiados para o TAR; links quebrados ou inacessíveis impedem a exportação. A desinstalação Windows remove o aplicativo, preservando ambiente/dados; não executa unregister da distribuição.
 
 **Liberar espaço** remove somente instalações de dependências que não chegaram ao fim (runtimes/<id>/env.interrupted.*), depois de mostrar o tamanho e pedir confirmação, com o painel encerrado. O tamanho mostrado é um teto: parte dele pode continuar ocupada pelo cache de pacotes, que é mantido. Versões anteriores de código e dependências, amostras, bancos e resultados não são removidos. O arquivo de disco virtual no Windows não diminui automaticamente depois da remoção.
 

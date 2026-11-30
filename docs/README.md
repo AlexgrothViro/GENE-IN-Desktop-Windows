@@ -7,8 +7,8 @@
 | Necessidade | Documento |
 |---|---|
 | Conhecer utilidades e começar | [Guia inicial](../README.md) |
-| Instalar e abrir no Windows/WSL ou Linux | [Instalação e reprodução](installation-reproducibility.md) |
-| Consultar o ensaio independente de instalação | [Registro de instalação](instalacao-do-zero.md) |
+| Instalar, preparar e abrir o Gene-In Desktop | [Guia do Desktop](desktop/LEIA-ME.md) |
+| Conhecer recursos, RAM e espaço em disco | [Recursos e limites](uso-e-bancos.md#recursos-e-limites) |
 | Preparar bancos, executar e interpretar arquivos | [Uso e bancos](uso-e-bancos.md) |
 | Selecionar decoy e remapeamento na análise individual | [Manual das opções](decoy-e-remapeamento.md) |
 | Conhecer as ferramentas reunidas no painel | [Painel e opções](painel-e-opcoes.md) |

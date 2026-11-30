@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # bundle/run.sh — Wrapper shell do Gene-In
-# Chamado pelo launcher Windows (run.bat via WSL) ou diretamente no Linux.
+# Wrapper do ambiente científico usado pelo painel e pelos scripts do motor.
 # Usa ambiente micromamba isolado em ~/.gene-in-bundle/ para não
 # depender do conda/mamba global do sistema.
 set -euo pipefail

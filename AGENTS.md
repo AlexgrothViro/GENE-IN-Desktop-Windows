@@ -2,7 +2,7 @@
 
 Escopo: aplicativo Windows/WSL2 do próprio Gene-In. Base científica em desktop/BASE.json. Produtos externos e Builder separado ficam fora da entrega.
 
-As instruções atuais do autor prevalecem. A implementação e a criação de repositório separado foram autorizadas em 05/11/2026. Não modificar algoritmos, perfis ou limiares para facilitar empacotamento. Preservar o repositório upstream.
+As instruções atuais do autor prevalecem. A implementação e a criação de repositório separado foram autorizadas em 05/11/2026. Em 30/11/2026 o autor autorizou alterar parâmetros, perfis, limiares e algoritmos científicos onde for preciso, com prioridade para a parte científica. Cada mudança científica precisa de teste ou ensaio que mostre o efeito, e de registro do valor anterior, do novo e do motivo em docs/desenvolvimento/desktop/RESULTADOS.md. Mudanças só para facilitar empacotamento continuam proibidas. Este repositório pode divergir do upstream; não alterar o repositório upstream sem pedido explícito.
 
 Use modelos simples em tarefas delimitadas. Modelos Astra e Argon são proibidos em qualquer papel. Fable também, salvo quando o autor o selecionar explicitamente na sessão; em 16/11/2026 o autor autorizou seu uso na revisão e nas correções da candidata 0.1.8. Não ativar serviços pagos ou créditos adicionais.
 
