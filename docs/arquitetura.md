@@ -23,7 +23,7 @@ flowchart LR
 | `scripts/lib/` | Validação de entradas e rotinas compartilhadas |
 | `scripts/ops/` | Preparação de bancos, ambiente e operações |
 | `config/` | Perfis, alvos e exemplos de configuração |
-| `bundle/` | Instalação do ambiente científico e lançadores |
+| `bundle/` | Instalação e verificação do ambiente científico e wrapper `run.sh` do motor |
 | `tests/`, `scripts/tests/` | Verificações de CLI, contratos e fluxo |
 | `scripts/legacy/`, `scripts/experimental/` | Caminhos históricos e estudos explicitamente selecionados |
 | `docs/` | Documentação da versão atual |

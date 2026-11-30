@@ -91,3 +91,7 @@ VERIFICACAO_REAL/
 
 # Artefatos locais de investigacao; preservados fora da candidata
 /workspace/
+
+# Relatório local do pytest-cov
+.coverage
+.coverage.*

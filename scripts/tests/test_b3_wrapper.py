@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.mark.skipif(os.name != 'posix', reason='Wrapper Linux')
-@pytest.mark.parametrize('wrapper', ['bundle/run.sh', 'run_linux.sh'])
+@pytest.mark.parametrize('wrapper', ['bundle/run.sh'])
 def test_wrapper_without_make_is_actionable(tmp_path, wrapper):
     for tool in ('bash', 'dirname', 'uname'):
         (tmp_path/tool).symlink_to(shutil.which(tool))

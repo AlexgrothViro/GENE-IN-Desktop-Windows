@@ -10,7 +10,7 @@ PIN_SHA256 = "8761c382127e6363bd9e0a2451aa3ef90d071a79133f736e2f759a3bf13040dd"
 
 class MicromambaPinTests(unittest.TestCase):
     def test_user_installers_pin_the_tarball_version_and_hash(self):
-        for relative in ("bundle/install_wsl.sh", "install_linux.sh"):
+        for relative in ("bundle/install_wsl.sh",):
             text = (ROOT / relative).read_text(encoding="utf-8")
             with self.subTest(relative=relative):
                 self.assertIn(PIN_VERSION, text)
