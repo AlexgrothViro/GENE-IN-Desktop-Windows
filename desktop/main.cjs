@@ -194,7 +194,9 @@ else {
       status:async()=>{
         const state=await runtime.status();
         return {...state,log:logBuffer,version:app.getVersion(),dataLocation:runtime.dataLocation(),
-          canChooseLocation:!runtime.busy&&!runtime.state.ready&&(state.installed===false||state.wsl===false&&!runtime.state.installLocation),importJob:backend?activeImport:null};
+          canChooseLocation:!runtime.busy&&!runtime.state.ready&&(state.installed===false||state.wsl===false&&!runtime.state.installLocation),
+          builderInstalled:state.ready?await runtime.builderInstalled():false,
+          importJob:backend?activeImport:null};
       },
       prepare:async()=>{
         if(backend)throw new Error('Feche o painel antes de reparar o ambiente.');
@@ -264,6 +266,14 @@ else {
         const picked=await dialog.showOpenDialog(setup,{title:'Pasta para o ambiente e os dados do Gene-In',properties:['openDirectory','createDirectory']});
         if(picked.canceled)return {cancelled:true};
         return {message:'Local do ambiente e dados: '+await runtime.chooseDataRoot(picked.filePaths[0])};
+      },
+      'install-builder':async()=>{
+        if(backend)throw new Error('Encerre o painel antes de instalar o montador Builder.');
+        const choice=await dialog.showMessageBox(setup,{type:'question',message:'Instalar o montador Gene-In Builder?',
+          detail:'O Builder é um montador adicional, opcional. Ele é instalado num ambiente separado dentro do Gene-In, com MEGAHIT e minimap2 próprios: cerca de 220 MB baixados, e o ambiente científico atual não é alterado nem reinstalado. Depois ele aparece como opção de montador em Nova análise.',
+          buttons:['Cancelar','Instalar'],defaultId:0,cancelId:0});
+        if(choice.response!==1)return {cancelled:true};
+        return whileAwake(()=>runtime.installBuilder());
       },
       cleanup:async()=>{
         if(backend)throw new Error('Encerre o painel antes de liberar espaço.');

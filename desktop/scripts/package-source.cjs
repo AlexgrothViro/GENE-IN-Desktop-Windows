@@ -15,7 +15,9 @@ const version=JSON.parse(git('show','HEAD:desktop/package.json')).version;
 const base=JSON.parse(git('show','HEAD:desktop/BASE.json'));
 const entries=['scripts','src','config','dashboard','bundle','docs','Makefile','pyproject.toml',
   'environment.yml','environment.lock.yml','environment.linux-64.explicit.txt','requirements.lock.txt',
-  'LICENSE','THIRD_PARTY_NOTICES.md','VERSION','RELEASE.json','README.md','desktop/BASE.json','desktop/environment-recipe.json','desktop/linux'];
+  'LICENSE','THIRD_PARTY_NOTICES.md','VERSION','RELEASE.json','README.md','desktop/BASE.json','desktop/environment-recipe.json','desktop/linux',
+  // Optional Builder assembler: vendored source plus the lock of its separate environment.
+  'third_party'];
 // Development records stay in Git, as in the upstream release (scripts/ops/build_release.py).
 let archive=git('archive','--format=tar','HEAD','--',...entries,':(exclude)docs/desenvolvimento');
 const locks={};

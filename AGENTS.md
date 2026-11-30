@@ -1,6 +1,6 @@
 # Gene-In Desktop — instruções de trabalho
 
-Escopo: aplicativo Windows/WSL2 do próprio Gene-In. Base científica em desktop/BASE.json. Produtos externos e Builder separado ficam fora da entrega.
+Escopo: aplicativo Windows/WSL2 do próprio Gene-In. Base científica em desktop/BASE.json. Produtos externos ficam fora da entrega. O Gene-In Builder entra como montador opcional, com fonte embutida em third_party/ e ambiente separado criado sob demanda.
 
 As instruções atuais do autor prevalecem. A implementação e a criação de repositório separado foram autorizadas em 05/11/2026. Não modificar algoritmos, perfis ou limiares para facilitar empacotamento. Preservar o repositório upstream.
 

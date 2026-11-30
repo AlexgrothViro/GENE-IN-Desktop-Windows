@@ -100,3 +100,48 @@ test('tar metadata is deterministic and ends on a block boundary',()=>{
   assert.deepEqual(a,append(Buffer.alloc(1024),[['DESKTOP_BUILD.json','{"commit":"123"}']],123));
   assert.equal(endOffset(a),1024);assert.equal(a.length%512,0);
 });
+
+test('the optional Builder installs into its own prefix and never touches the scientific environment',
+  {skip:process.platform==='win32'},async t=>{
+    const dir=await fs.mkdtemp(path.join(os.tmpdir(),'genein-builder-arm-'));
+    t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+    const scripts=path.join(dir,'scripts');
+    await fs.mkdir(scripts);
+    await fs.writeFile(path.join(scripts,'install-builder.sh'),'echo instalado\n');
+    const runtime=new WslRuntime(dir,'archive',scripts,()=>{});
+    await runtime.load();
+    runtime.state.ready=true;
+    runtime.state.source='/home/genein/apps/'+'a'.repeat(64);
+    runtime.state.bundle='/home/genein/runtimes/'+'b'.repeat(64);
+    const calls=[];
+    runtime.exec=async(args,options={})=>{calls.push(args);return options.input?'':'';};
+    runtime.owned=async()=>{};
+    runtime.status=async()=>({ready:true});
+
+    assert.equal(await runtime.builderInstalled(),false);
+    const result=await runtime.installBuilder();
+    assert.match(result.message,/Builder instalado/);
+    const script=calls.find(args=>args[0]==='bash');
+    assert.deepEqual(script.slice(0,3),['bash','-s','--']);
+    assert.deepEqual(script.slice(3),[runtime.state.source,runtime.state.bundle]);
+    assert.equal(runtime.state.builder.bundle,runtime.state.bundle);
+    assert.equal(await runtime.builderInstalled(),true);
+
+    // A new dependency prefix invalidates the Builder recorded for the previous one.
+    runtime.state.bundle='/home/genein/runtimes/'+'c'.repeat(64);
+    assert.equal(await runtime.builderInstalled(),false);
+    // The installation is refused while the environment is not ready.
+    runtime.status=async()=>({ready:false,message:'O ambiente precisa ser preparado.'});
+    await assert.rejects(runtime.installBuilder(),/precisa ser preparado/);
+  });
+
+test('the setup screen offers the Builder only once the environment is ready',async()=>{
+  const html=await fs.readFile(path.join(__dirname,'../ui/setup.html'),'utf8');
+  const script=await fs.readFile(path.join(__dirname,'../ui/setup.js'),'utf8');
+  assert.match(html,/id="install-builder"/);
+  assert.match(html,/id="builder-status"/);
+  assert.match(script,/\$\('install-builder'\)\.disabled = busy \|\| !stateReady \|\| builderInstalled;/);
+  assert.match(script,/window\.genein\.installBuilder\(\)/);
+  const preload=await fs.readFile(path.join(__dirname,'../preload.cjs'),'utf8');
+  assert.match(preload,/installBuilder:\(\)=>ipcRenderer\.invoke\('install-builder'\)/);
+});

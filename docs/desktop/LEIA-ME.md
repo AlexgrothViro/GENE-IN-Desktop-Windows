@@ -1,6 +1,6 @@
 # Gene-In Desktop — Windows e WSL2
 
-Aplicação desktop em desenvolvimento 0.1.8 sobre Gene-In 2.0.2, base d3aab5742683a80a74c31f4f3d7786b400ec945b. Gene-In apoia detecção e identificação viral por metagenômica com relatório de evidência graduada; a recuperação de fragmentos curtos é complementar. Os resultados apoiam revisão especializada e não constituem diagnóstico clínico. Interface Electron 45.2.3 e motor original Linux. REA/Bancada/Geneious e Builder separado não integram este produto.
+Aplicação desktop em desenvolvimento 0.1.8 sobre Gene-In 2.0.2, base d3aab5742683a80a74c31f4f3d7786b400ec945b. Gene-In apoia detecção e identificação viral por metagenômica com relatório de evidência graduada; a recuperação de fragmentos curtos é complementar. Os resultados apoiam revisão especializada e não constituem diagnóstico clínico. Interface Electron 45.2.3 e motor original Linux. REA/Bancada/Geneious não integram este produto. O Gene-In Builder entra apenas como montador opcional, instalado sob demanda.
 
 Alvo técnico desta candidata: Windows 11 x64, build 22000 ou posterior. Windows 10 e ARM não foram validados e ficam fora da promessa de suporte atual. Essa restrição é uma decisão técnica registrada, não uma afirmação de incompatibilidade universal do WSL com Windows 10.
 
@@ -10,7 +10,8 @@ Alvo técnico desta candidata: Windows 11 x64, build 22000 ou posterior. Windows
 2. Abra Gene-In Desktop. Se necessário, clique em **Preparar o Windows**, aceite a solicitação do Windows e reinicie quando solicitado.
 3. Clique em **Preparar Gene-In**. O programa baixa Ubuntu Base com checksum fixado, cria sua própria distribuição WSL2 e instala as versões científicas registradas na base. Esta etapa requer internet e espaço para o ambiente, dados e temporários.
 4. Clique em **Abrir Gene-In**. O painel abre dentro do programa, com suas opções existentes de análise, bancos, lotes, montagem, comparação e filogenia condicionada aos requisitos.
-5. Use **Gene-In → Ambiente e importação** para importar FASTQ grandes por seleção de arquivos, construir Evidence Graph de uma execução já promovida ou abrir a pasta de dados.
+5. Em **Nova análise**, os montadores Velvet, SPAdes, metaSPAdes e MULTI já estão prontos. O [montador Gene-In Builder](MONTADOR-BUILDER.md) é opcional e se instala por um botão na tela de ambiente, num ambiente separado que não altera o ambiente científico.
+6. Use **Gene-In → Ambiente e importação** para importar FASTQ grandes por seleção de arquivos, construir Evidence Graph de uma execução já promovida ou abrir a pasta de dados.
 
 O ambiente é criado pelo próprio aplicativo: não é preciso instalar uma distribuição Linux nem criar conta ou senha no WSL. Antes da primeira preparação, **Local dos dados…** permite escolher a pasta de um disco local que receberá o disco virtual do ambiente, com ferramentas, amostras, bancos e resultados. Sem escolha, o local é a pasta de dados do aplicativo em %LOCALAPPDATA%. Pastas de rede não são aceitas, e o local não é alterado pelo aplicativo depois que o ambiente existe.
 

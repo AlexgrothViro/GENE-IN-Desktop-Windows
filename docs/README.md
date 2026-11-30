@@ -12,6 +12,7 @@
 | Preparar bancos, executar e interpretar arquivos | [Uso e bancos](uso-e-bancos.md) |
 | Selecionar decoy e remapeamento na análise individual | [Manual das opções](decoy-e-remapeamento.md) |
 | Conhecer as ferramentas reunidas no painel | [Painel e opções](painel-e-opcoes.md) |
+| Instalar e usar o montador opcional Builder | [Montador Builder](desktop/MONTADOR-BUILDER.md) |
 | Preparar e informar índice do hospedeiro | [Hospedeiro](HOSPEDEIRO_BETA.md) |
 | Resolver erros | [Solução de problemas](solucao-de-problemas.md) |
 | Entender portas e servidor local | [Portas do painel](dashboard-portas.md) |

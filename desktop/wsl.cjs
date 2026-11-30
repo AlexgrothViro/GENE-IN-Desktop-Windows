@@ -305,6 +305,25 @@ class WslRuntime {
       this.busy=false;
     }
   }
+  // Optional assembler: a separate prefix inside the distribution, never the scientific environment.
+  async installBuilder(){
+    if(this.busy)throw new Error('Aguarde a preparação em andamento.');
+    const status=await this.status();
+    if(!status.ready)throw new Error(status.message||'Prepare o ambiente do Gene-In antes de instalar o Builder.');
+    this.busy=true;
+    try{
+      await this.owned();
+      const script=await fs.readFile(path.join(this.scripts,'install-builder.sh'),'utf8');
+      await this.exec(['bash','-s','--',this.state.source,this.state.bundle],{input:script});
+      this.state.builder={installedAt:new Date().toISOString(),bundle:this.state.bundle};
+      await this.save();
+      return {message:'Gene-In Builder instalado. Ele aparece como opção de montador em Nova análise.'};
+    }finally{this.busy=false;}
+  }
+  async builderInstalled(){
+    if(!this.state.ready||this.state.builder?.bundle!==this.state.bundle)return false;
+    return this.exec(['test','-f',this.state.bundle+'/builder-env/.builder-ready'],{onLog:()=>{}}).then(()=>true,()=>false);
+  }
   async cancelPrepare(){
     if(!this.busy||!this.state.prepareOperation)return {message:'Não há preparação ativa.'};
     await this.owned();
