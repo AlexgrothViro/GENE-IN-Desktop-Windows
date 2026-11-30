@@ -69,8 +69,40 @@ test('an unrecognised list failure falls back to --version for the guarded owner
   const result=await probeWsl(fakeWsl({'--list':failure('damaged'),'--version':'WSL 2'}).execute);
   assert.equal(result.wsl,true);assert.equal(result.listingUnknown,true);assert.deepEqual(result.names,[]);
   const neither=await probeWsl(fakeWsl({'--list':failure('damaged'),'--version':failure('also damaged')}).execute);
-  assert.equal(neither.phase,'wsl-error');assert.equal(neither.failure,'unknown');assert.equal(neither.canEnableWsl,true);
+  // An unknown state is not evidence that WSL is missing: check again or save the diagnostic.
+  assert.equal(neither.phase,'wsl-error');assert.equal(neither.failure,'unknown');assert.equal(neither.canEnableWsl,false);
   assert.match(neither.message,/damaged[\s\S]*also damaged/);
+});
+async function windowsRuntime(t,probe){
+  t.mock.method(os,'release',()=> '10.0.26300');
+  const platform=Object.getOwnPropertyDescriptor(process,'platform'),arch=Object.getOwnPropertyDescriptor(process,'arch');
+  Object.defineProperty(process,'platform',{value:'win32'});Object.defineProperty(process,'arch',{value:'x64'});
+  t.after(()=>{Object.defineProperty(process,'platform',platform);Object.defineProperty(process,'arch',arch);});
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'genein-unlisted-'));
+  t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+  const runtime=new WslRuntime(dir,'archive','scripts',()=>{});
+  await runtime.load();
+  runtime.probe=async()=>probeWsl(fakeWsl(probe).execute);
+  return runtime;
+}
+test('an unreadable list with a working --version does not open preparation for a new distribution',async t=>{
+  const runtime=await windowsRuntime(t,{'--list':failure('damaged'),'--version':'WSL 2'});
+  runtime.exec=async()=>{throw new Error('distribution not found');};
+  const state=await runtime.status();
+  assert.equal(state.ready,false);assert.equal(state.phase,'wsl-error');assert.equal(state.failure,'listing');
+  assert.equal(state.canEnableWsl,false);assert.equal(state.wsl,false);
+  assert.match(state.message,/Verificar novamente/);assert.match(state.message,/damaged/);
+  runtime.owned=async()=>{throw new Error('not owned');};
+  await assert.rejects(runtime.prepare(),/lista de distribuições não pôde ser lida/);
+});
+test('an unreadable list still lets an existing owned distribution through',async t=>{
+  const runtime=await windowsRuntime(t,{'--list':failure('damaged'),'--version':'WSL 2'});
+  runtime.exec=async()=>'';
+  runtime.owned=async()=>{};
+  runtime.sourceIdentity=async()=>'a'.repeat(64);
+  const state=await runtime.status();
+  assert.notEqual(state.phase,'wsl-error');
+  assert.equal(state.message,'O ambiente precisa ser preparado.');
 });
 test('status logs the original WSL answer once for the saved diagnostic',async t=>{
   t.mock.method(os,'release',()=> '10.0.26300');

@@ -26,8 +26,10 @@ Ficaram fora, por tratarem de laudo e integridade de dados: `graded_records.anno
 | Lista com nomes, lista vazia, `WSL_E_DEFAULT_DISTRO_NOT_FOUND` ou código 1 sem texto | WSL disponível | **Preparar / reparar Gene-In Desktop** |
 | `wsl.exe` inexistente, `WSL_E_WSL_OPTIONAL_COMPONENT_REQUIRED`, `0x8007019e` ou mensagem de WSL não instalado | `wsl-unavailable` | **Habilitar WSL no Windows** |
 | Acesso negado, serviço indisponível, virtualização ausente ou tempo esgotado | `wsl-error` | Erro original, **Verificar novamente** e **Salvar diagnóstico** |
-| Falha não reconhecida da lista, com `--version` funcionando | WSL disponível, lista desconhecida | Preparação com a conferência de propriedade que já existia |
-| Falha não reconhecida da lista e de `--version` | `wsl-error` (`unknown`) | Erro original, com **Habilitar WSL no Windows** também disponível |
+| Falha não reconhecida da lista, com `--version` funcionando | Abre a distribuição do Gene-In que já existe e responde à conferência de propriedade; sem ela, `wsl-error` (`listing`) | Erro original, **Verificar novamente** e **Salvar diagnóstico**; a preparação é recusada |
+| Falha não reconhecida da lista e de `--version` | `wsl-error` (`unknown`) | Erro original, **Verificar novamente** e **Salvar diagnóstico**, sem oferecer habilitar o WSL |
+
+Os dois casos ambíguos foram endurecidos depois da revisão de 30/11/2026: estado desconhecido não é tratado como WSL disponível nem como WSL ausente. Só a virtualização ausente mantém **Habilitar WSL no Windows**, porque a instalação também liga a Plataforma de Máquina Virtual. O `.coverage` gerado pelo pytest-cov, que tinha entrado no commit, saiu e passou para o `.gitignore`.
 
 A resposta original do WSL entra no diagnóstico uma vez, para que **Salvar diagnóstico** a inclua. O padrão de nomes de mensagem cobre português, inglês e espanhol; os códigos de erro valem para qualquer idioma.
 

@@ -54,8 +54,11 @@ const WSL_FAILURES=[
 const absentMessage='O WSL não está habilitado neste Windows. Clique em “Habilitar WSL no Windows” e aceite o pedido de administrador. Se o Windows pedir, reinicie e depois abra o Gene-In Desktop pelo menu Iniciar.';
 function wslFailure(detail,fallback='Não foi possível consultar o WSL.'){
   const [kind,,summary]=WSL_FAILURES.find(([,pattern])=>pattern.test(detail))||['unknown',null,fallback];
-  return {wsl:false,error:true,phase:'wsl-error',failure:kind,canEnableWsl:kind==='virtualization'||kind==='unknown',detail,
+  return {wsl:false,error:true,phase:'wsl-error',failure:kind,canEnableWsl:kind==='virtualization',detail,
     message:summary+' Nada foi alterado. Use “Verificar novamente” depois de corrigir a causa ou salve o diagnóstico. Erro original: '+detail};
+}
+function unlistedFailure(detail){
+  return {...wslFailure(detail,'O WSL respondeu, mas a lista de distribuições não pôde ser lida, então a preparação não é segura.'),failure:'listing',canEnableWsl:false};
 }
 function listedNames(output){return output.split(/\r?\n/).map(x=>x.trim()).filter(x=>/^[\w .-]+$/.test(x));}
 // The distribution list decides first: old WSL installs may reject --version yet list (or have no) distributions.
@@ -72,7 +75,7 @@ async function probeWsl(execute=run){
   if(NO_DISTRIBUTIONS.test(detail))return {wsl:true,names:[]};
   if(WSL_ABSENT.test(detail))return {wsl:false,phase:'wsl-unavailable',canEnableWsl:true,message:absentMessage,detail};
   if(!listing?.timedOut&&!WSL_FAILURES.some(([,pattern])=>pattern.test(detail))){
-    // An unrecognised listing failure: a working WSL still allows the guarded ownership check.
+    // An unrecognised listing failure: --version answering only allows checking a distribution that already exists.
     try{await execute('wsl.exe',['--version'],{timeout:15000});return {wsl:true,names:[],listingUnknown:true,message:detail,detail};}
     catch(version){return wslFailure(detail+'\n'+String(version?.message||version).trim());}
   }
@@ -232,6 +235,8 @@ class WslRuntime {
         this.log(windowsReadyMessage+'\n');
       }
       const installed=probe.listingUnknown?await this.exec(['test','-f','/etc/genein-desktop-owner'],{root:true,onLog:()=>{}}).then(()=>true,()=>false):probe.names.includes(this.state.distro);
+      // Without the list the app cannot tell whether WSL can host a new distribution: no preparation until it can.
+      if(probe.listingUnknown&&!installed)return {ready:false,...unlistedFailure(probe.detail)};
       if(!installed)return {ready:false,wsl:true,installed:false,message:this.state.windowsSetup?windowsReadyMessage:firstPrepareMessage};
       await this.owned();
       const identity=await this.sourceIdentity();
@@ -250,7 +255,10 @@ class WslRuntime {
       if(pending)throw new Error(pending.message);
       const probe=await this.probe();if(!probe.wsl||probe.error)throw new Error(probe.message);
       const names=probe.names;
-      if(probe.listingUnknown){try{await this.owned();names.push(this.state.distro);}catch{}}
+      if(probe.listingUnknown){
+        try{await this.owned();names.push(this.state.distro);}
+        catch{throw new Error(unlistedFailure(probe.detail).message);}
+      }
       const build=JSON.parse(await fs.readFile(path.join(path.dirname(this.archive),'build.json'),'utf8'));
       if(!/^[a-f0-9]{64}$/.test(build.environment_id))throw new Error('Identidade de dependências ausente no pacote.');
       const exists=names.includes(this.state.distro);
