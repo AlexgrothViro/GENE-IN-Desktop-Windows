@@ -1,6 +1,7 @@
 """Desktop-only authenticated adapter; the upstream scientific modules are unchanged."""
 import argparse
 import fcntl
+import functools
 import hashlib
 import hmac
 import json
@@ -10,7 +11,6 @@ import shutil
 import signal
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import uuid
@@ -110,6 +110,42 @@ def preview_artifact(handler, target, run_id, download):
     handler.wfile.write(content)
 
 
+REQUEST_ERRORS = (ValueError, KeyError, OSError, TypeError)
+ARTIFACT_ROUTES = {'/api/history/file', '/api/evidence/artifact'}
+POST_ROUTES = {
+    '/api/desktop/confirmation': 'confirm_record',
+    '/api/desktop/ack-interrupted': 'acknowledge_interrupted',
+    '/api/desktop/health': 'record_contact',
+    '/api/desktop/shutdown': 'shutdown_panel',
+    '/api/desktop/graph': 'build_graph',
+    '/api/desktop/import': 'import_files',
+}
+
+
+def answers_bad_request(method):
+    """Report a malformed request or missing file as 400 with the error text."""
+    @functools.wraps(method)
+    def wrapper(handler, *args):
+        try:
+            return method(handler, *args)
+        except REQUEST_ERRORS as error:
+            return json_response(handler, 400, {'error': str(error)})
+    return wrapper
+
+
+def import_sources(payload):
+    """Resolve the selected FASTQ files; only regular files under /mnt (Windows drives) are accepted."""
+    keys = ('r1',) if payload.get('single') else ('r1', 'r2')
+    sources = [Path(payload[key]).resolve(strict=True) for key in keys]
+    for source in sources:
+        source.relative_to('/mnt')
+        if not source.is_file() or not source.name.lower().endswith(('.fq', '.fastq', '.fq.gz', '.fastq.gz')):
+            raise ValueError('Selecione arquivos FASTQ locais.')
+    if len(sources) == 2 and os.path.samefile(*sources):
+        raise ValueError('R1 e R2 precisam ser arquivos diferentes.')
+    return sources
+
+
 class DesktopHandler(DashboardHandler):
     def guard(self):
         if not authorized(self.headers, self.server.session_token, self.server.origin):
@@ -124,51 +160,27 @@ class DesktopHandler(DashboardHandler):
         self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; object-src 'none'")
         super().end_headers()
 
+    def read_json(self, limit, message):
+        """Read a JSON body of 1 to limit-1 bytes; a size outside that range raises ValueError(message)."""
+        size = int(self.headers.get('Content-Length', '0'))
+        if not 0 < size < limit:
+            raise ValueError(message)
+        return json.loads(self.rfile.read(size))
+
     def do_GET(self):
         parsed = urlsplit(self.path)
+        query = parse_qs(parsed.query)
         if parsed.path == '/api/desktop/challenge':
-            nonce = parse_qs(parsed.query).get('nonce', [''])[0]
-            if len(nonce) != 64 or any(c not in '0123456789abcdef' for c in nonce):
-                return json_response(self, 400, {'error': 'Desafio inválido.'})
-            proof = hmac.new(self.server.session_token.encode(), ('genein-desktop-v1:'+nonce).encode(), hashlib.sha256).hexdigest()
-            return json_response(self, 200, {'proof': proof})
+            return self.answer_challenge(query)
         if not self.guard():
-            return
-        if (parsed.path in {'/api/history/file', '/api/evidence/artifact'}
-                and (self.headers.get('Sec-Fetch-Mode') == 'navigate'
-                     or parse_qs(parsed.query).get('view') == ['1']
-                     or parse_qs(parsed.query).get('download') == ['1'])):
-            try:
-                query = parse_qs(parsed.query)
-                run_id = query.get('run', [''])[0]
-                kind = query.get('type', [''])[0]
-                if any(len(query.get(key, [])) != 1 for key in ('run', 'type')):
-                    raise ValueError('Informe uma única execução e um único artefato.')
-                target = (resolve_history_file(run_id, kind) if parsed.path == '/api/history/file'
-                          else EVIDENCE_SERVICE.artifact(run_id, kind))
-                if not target:
-                    raise ValueError('Artefato não encontrado.')
-                download = query.get('download') == ['1'] or kind in {'candidate_fasta', 'candidate_sequences', 'candidate_queries'}
-                return preview_artifact(self, target, run_id, download)
-            except (ValueError, KeyError, OSError, TypeError) as error:
-                return json_response(self, 400, {'error': str(error)})
+            return None
+        if parsed.path in ARTIFACT_ROUTES and self.navigates_to_artifact(query):
+            return self.send_artifact(parsed.path, query)
         if parsed.path == '/api/preflight':
             return json_response(self, 200, desktop_preflight_status())
         if parsed.path == '/api/desktop/graded':
-            try:
-                query = parse_qs(parsed.query)
-                result = annotated(EVIDENCE_SERVICE, query.get('run', [''])[0])
-                if query.get('format') == ['md']:
-                    content = result['report'].encode('utf-8')
-                    self.send_response(200)
-                    self.send_header('Content-Type', 'text/markdown; charset=utf-8')
-                    self.send_header('Content-Length', str(len(content)))
-                    self.send_header('Content-Disposition', 'attachment; filename="laudo-evidencia.md"')
-                    self.end_headers()
-                    return self.wfile.write(content)
-                return json_response(self, 200, result)
-            except (ValueError, KeyError, OSError, TypeError) as error:
-                return json_response(self, 400, {'error': str(error)})
+            return self.send_graded_report(query)
+        # Exact comparison: a health request with a query string belongs to the panel.
         if self.path == '/api/desktop/health':
             self.server.last_seen = time.monotonic()
             return json_response(self, 200, {'protocol': 1, 'active': active_jobs(), 'interrupted': RECOVERED, 'home': str(Path.home())})
@@ -176,95 +188,120 @@ class DesktopHandler(DashboardHandler):
 
     def do_POST(self):
         if not self.guard():
-            return
-        if self.path == '/api/desktop/confirmation':
-            try:
-                size = int(self.headers.get('Content-Length', '0'))
-                if not 0 < size < 8192:
-                    raise ValueError('Registro inválido.')
-                payload = json.loads(self.rfile.read(size))
-                return json_response(self, 200, annotated(EVIDENCE_SERVICE, payload['run'], payload['record']))
-            except (ValueError, KeyError, OSError, TypeError) as error:
-                return json_response(self, 400, {'error': str(error)})
-        if self.path == '/api/desktop/ack-interrupted':
-            warnings = []
-            reviews = []
-            try:
-                acknowledged = acknowledge_import_reviews(ROOT)
-                reviews = acknowledged['review_directories']
-                warnings.extend(acknowledged['warnings'])
-            except (OSError, ValueError) as error:
-                warnings.append('Os arquivos para revisão foram preservados no local original: '+str(error))
-            try:
-                if REGISTRY:
-                    REGISTRY.acknowledge()
-            except (OSError, ValueError) as error:
-                warnings.append('Não foi possível salvar o reconhecimento de interrupções: '+str(error))
-            RECOVERED.clear()
-            RECOVERED.extend({'id': 'recovery-warning-'+str(index), 'command': ['native-import'], 'status': 'recovery-warning', 'warning': warning} for index, warning in enumerate(warnings))
-            return json_response(self, 200, {'ok': True, 'review_directories': reviews, 'warnings': warnings})
-        if self.path == '/api/desktop/health':
-            self.server.last_seen = time.monotonic()
-            return json_response(self, 200, {'ok': True})
-        if self.path == '/api/desktop/shutdown':
-            # Never abandon running process trees on normal close.
-            if active_jobs():
-                return json_response(self, 409, {'error': 'Há trabalhos ativos. Cancele-os ou aguarde antes de encerrar.'})
-            json_response(self, 200, {'ok': True})
-            threading.Thread(target=self.server.shutdown, daemon=True).start()
-            return
-        if self.path == '/api/desktop/graph':
-            try:
-                size = int(self.headers.get('Content-Length', '0'))
-                if not 0 < size < 16384:
-                    raise ValueError('Pedido inválido.')
-                payload = json.loads(self.rfile.read(size))
-                directory = results_directory(payload['run_dir'])
-                job_id = uuid.uuid4().hex
-                output = ROOT / 'results' / 'desktop-graphs' / job_id
-                command = [sys.executable, '-m', 'genein', 'graph', 'build', '--run-dir', str(directory), '--output-root', str(output)]
-                with jobs_lock:
-                    if active_jobs_unlocked():
-                        raise ValueError('Aguarde os trabalhos ativos antes de construir o grafo.')
-                    jobs[job_id] = {'status': 'starting', 'action': 'graph_build', 'output': [], 'command': 'genein graph build', 'returncode': None}
-                threading.Thread(target=graph_worker, args=(job_id, command), daemon=True).start()
-                return json_response(self, 200, {'job_id': job_id, 'output': str(output)})
-            except (ValueError, KeyError, OSError, TypeError) as error:
-                return json_response(self, 400, {'error': str(error)})
-        if self.path == '/api/desktop/import':
-            try:
-                size = int(self.headers.get('Content-Length', '0'))
-                if not 0 < size < 16384:
-                    raise ValueError('Pedido de importação inválido.')
-                payload = json.loads(self.rfile.read(size))
-                sample = validate_sample_id(payload.get('sample'))
-                keys = ('r1',) if payload.get('single') else ('r1', 'r2')
-                sources = [Path(payload[key]).resolve(strict=True) for key in keys]
-                for source in sources:
-                    source.relative_to('/mnt')
-                    if not source.is_file() or not source.name.lower().endswith(('.fq', '.fastq', '.fq.gz', '.fastq.gz')):
-                        raise ValueError('Selecione arquivos FASTQ locais.')
-                if len(sources) == 2 and os.path.samefile(*sources):
-                    raise ValueError('R1 e R2 precisam ser arquivos diferentes.')
-                raw = ROOT / 'data/raw'
-                raw.mkdir(parents=True, exist_ok=True)
-                if sample_exists(sample):
-                    return json_response(self, 409, {'error': 'A amostra já existe. Use outro identificador; os dados anteriores foram preservados.'})
-                needed = sum(p.stat().st_size for p in sources)
-                budget = int(needed * 2.1) + 2*1024**3
-                if shutil.disk_usage(raw).free < budget or int(payload.get('host_free_bytes', 0)) < budget:
-                    raise ValueError('Espaço insuficiente para copiar as entradas com segurança.')
-                with jobs_lock:
-                    if any(value.get('sample') == sample and value.get('status') in ACTIVE_JOB_STATES for value in jobs.values()):
-                        return json_response(self, 409, {'error': 'Esta amostra já tem um trabalho ativo.'})
-                    job_id = uuid.uuid4().hex
-                    jobs[job_id] = {'status': 'starting', 'action': 'desktop_import', 'sample': sample, 'output': [], 'returncode': None}
-                command = [sys.executable, str(Path(__file__).with_name('import_job.py')), str(ROOT), sample, *map(str, sources)]
-                threading.Thread(target=graph_worker, args=(job_id, command), daemon=True).start()
-                return json_response(self, 200, {'job_id': job_id})
-            except (ValueError, KeyError, OSError, TypeError) as error:
-                return json_response(self, 400, {'error': str(error)})
-        return super().do_POST()
+            return None
+        route = POST_ROUTES.get(self.path)
+        if route is None:
+            return super().do_POST()
+        return getattr(self, route)()
+
+    def answer_challenge(self, query):
+        nonce = query.get('nonce', [''])[0]
+        if len(nonce) != 64 or any(c not in '0123456789abcdef' for c in nonce):
+            return json_response(self, 400, {'error': 'Desafio inválido.'})
+        proof = hmac.new(self.server.session_token.encode(), ('genein-desktop-v1:'+nonce).encode(), hashlib.sha256).hexdigest()
+        return json_response(self, 200, {'proof': proof})
+
+    def navigates_to_artifact(self, query):
+        """A browser navigation or explicit view/download; API fetches of the same routes go to the panel."""
+        return (self.headers.get('Sec-Fetch-Mode') == 'navigate'
+                or query.get('view') == ['1'] or query.get('download') == ['1'])
+
+    @answers_bad_request
+    def send_artifact(self, route, query):
+        run_id = query.get('run', [''])[0]
+        kind = query.get('type', [''])[0]
+        if any(len(query.get(key, [])) != 1 for key in ('run', 'type')):
+            raise ValueError('Informe uma única execução e um único artefato.')
+        target = (resolve_history_file(run_id, kind) if route == '/api/history/file'
+                  else EVIDENCE_SERVICE.artifact(run_id, kind))
+        if not target:
+            raise ValueError('Artefato não encontrado.')
+        download = query.get('download') == ['1'] or kind in {'candidate_fasta', 'candidate_sequences', 'candidate_queries'}
+        return preview_artifact(self, target, run_id, download)
+
+    @answers_bad_request
+    def send_graded_report(self, query):
+        result = annotated(EVIDENCE_SERVICE, query.get('run', [''])[0])
+        if query.get('format') != ['md']:
+            return json_response(self, 200, result)
+        content = result['report'].encode('utf-8')
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/markdown; charset=utf-8')
+        self.send_header('Content-Length', str(len(content)))
+        self.send_header('Content-Disposition', 'attachment; filename="laudo-evidencia.md"')
+        self.end_headers()
+        return self.wfile.write(content)
+
+    @answers_bad_request
+    def confirm_record(self):
+        payload = self.read_json(8192, 'Registro inválido.')
+        return json_response(self, 200, annotated(EVIDENCE_SERVICE, payload['run'], payload['record']))
+
+    def acknowledge_interrupted(self):
+        warnings = []
+        reviews = []
+        try:
+            acknowledged = acknowledge_import_reviews(ROOT)
+            reviews = acknowledged['review_directories']
+            warnings.extend(acknowledged['warnings'])
+        except (OSError, ValueError) as error:
+            warnings.append('Os arquivos para revisão foram preservados no local original: '+str(error))
+        try:
+            if REGISTRY:
+                REGISTRY.acknowledge()
+        except (OSError, ValueError) as error:
+            warnings.append('Não foi possível salvar o reconhecimento de interrupções: '+str(error))
+        RECOVERED.clear()
+        RECOVERED.extend({'id': 'recovery-warning-'+str(index), 'command': ['native-import'], 'status': 'recovery-warning', 'warning': warning} for index, warning in enumerate(warnings))
+        return json_response(self, 200, {'ok': True, 'review_directories': reviews, 'warnings': warnings})
+
+    def record_contact(self):
+        self.server.last_seen = time.monotonic()
+        return json_response(self, 200, {'ok': True})
+
+    def shutdown_panel(self):
+        # Never abandon running process trees on normal close.
+        if active_jobs():
+            return json_response(self, 409, {'error': 'Há trabalhos ativos. Cancele-os ou aguarde antes de encerrar.'})
+        json_response(self, 200, {'ok': True})
+        threading.Thread(target=self.server.shutdown, daemon=True).start()
+        return None
+
+    @answers_bad_request
+    def build_graph(self):
+        payload = self.read_json(16384, 'Pedido inválido.')
+        directory = results_directory(payload['run_dir'])
+        job_id = uuid.uuid4().hex
+        output = ROOT / 'results' / 'desktop-graphs' / job_id
+        command = [sys.executable, '-m', 'genein', 'graph', 'build', '--run-dir', str(directory), '--output-root', str(output)]
+        with jobs_lock:
+            if active_jobs_unlocked():
+                raise ValueError('Aguarde os trabalhos ativos antes de construir o grafo.')
+            jobs[job_id] = {'status': 'starting', 'action': 'graph_build', 'output': [], 'command': 'genein graph build', 'returncode': None}
+        threading.Thread(target=graph_worker, args=(job_id, command), daemon=True).start()
+        return json_response(self, 200, {'job_id': job_id, 'output': str(output)})
+
+    @answers_bad_request
+    def import_files(self):
+        payload = self.read_json(16384, 'Pedido de importação inválido.')
+        sample = validate_sample_id(payload.get('sample'))
+        sources = import_sources(payload)
+        raw = ROOT / 'data/raw'
+        raw.mkdir(parents=True, exist_ok=True)
+        if sample_exists(sample):
+            return json_response(self, 409, {'error': 'A amostra já existe. Use outro identificador; os dados anteriores foram preservados.'})
+        needed = sum(p.stat().st_size for p in sources)
+        budget = int(needed * 2.1) + 2*1024**3
+        if shutil.disk_usage(raw).free < budget or int(payload.get('host_free_bytes', 0)) < budget:
+            raise ValueError('Espaço insuficiente para copiar as entradas com segurança.')
+        with jobs_lock:
+            if any(value.get('sample') == sample and value.get('status') in ACTIVE_JOB_STATES for value in jobs.values()):
+                return json_response(self, 409, {'error': 'Esta amostra já tem um trabalho ativo.'})
+            job_id = uuid.uuid4().hex
+            jobs[job_id] = {'status': 'starting', 'action': 'desktop_import', 'sample': sample, 'output': [], 'returncode': None}
+        command = [sys.executable, str(Path(__file__).with_name('import_job.py')), str(ROOT), sample, *map(str, sources)]
+        threading.Thread(target=graph_worker, args=(job_id, command), daemon=True).start()
+        return json_response(self, 200, {'job_id': job_id})
 
     def start_job(self, action, params):
         if action == 'rebuild_env':

@@ -2,6 +2,21 @@
 
 A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
 
+## 30/11/2026 — reorganização das rotas do servidor desktop
+
+A análise do Python próprio do Desktop (`desktop/linux`, `desktop/scripts`) não encontrou vulnerabilidade real nem código duplicado. As chamadas `subprocess` usam listas sem shell, e o PID interpolado no comando PowerShell é validado como número. O ponto fraco era `desktop/linux/server.py`: 48% de cobertura, `do_POST` com complexidade E (34) e `do_GET` com D (21).
+
+Primeiro, `desktop/tests/test_routes.py` fixou o código de resposta e o corpo de cada rota desktop (17 testes, aprovados no código anterior). Depois, cada rota virou um método nomeado: `do_POST` despacha por tabela, a leitura do corpo JSON com limite de tamanho ficou em `read_json`, e a conversão de erros de pedido em 400 ficou num decorador. A validação dos arquivos da importação passou para `import_sources`. As mensagens, os limites de tamanho, a ordem das verificações e a comparação exata de `/api/desktop/health` foram mantidos. O import não usado de `tempfile` foi removido.
+
+| Medida | Antes | Depois |
+|---|---:|---:|
+| Complexidade de `do_POST` / `do_GET` | E (34) / D (21) | A (3) / B (8) |
+| Cobertura de `server.py` pelos testes do Desktop | 48% | 63% |
+| Cobertura de `desktop/linux` | 68% | 75% |
+| Testes Python do Desktop | 59 passaram | 76 passaram |
+
+Ficaram fora, por tratarem de laudo e integridade de dados: `graded_records.annotated` (D), `import_job._import_locked` (C), `registry.Registry.reconcile` (C) e `preflight.check` (C). O código do motor não foi alterado.
+
 ## 30/11/2026 — detecção do WSL e remoção da edição manual
 
 **Detecção.** A tela de ambiente pedia **Preparar o Windows** sempre que `wsl --version` falhava, antes mesmo de consultar as distribuições. Instalações antigas do WSL rejeitam `--version` e ainda assim listam distribuições, ou não têm nenhuma. Agora `probeWsl` consulta primeiro `wsl --list --quiet` e classifica a resposta:
