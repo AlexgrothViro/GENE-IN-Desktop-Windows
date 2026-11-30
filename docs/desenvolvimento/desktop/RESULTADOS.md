@@ -267,3 +267,7 @@ A primeira abertura pelo executável instalado chegou à tela de preparação à
 A VM-TESTE iniciou às 15h37 (Brasília). Após o logon, o executável instalado abriu a janela **Gene-In — Preparação** às 15h38. O log do processo novo registrou o carregamento de HTML, CSS e JavaScript, seguido de `setup-loaded`, sem erros de inicialização observados nessa abertura. O `build.json` e o SHA-256 do `app.asar` instalado conferiram com o recibo do commit `1814af5eb7988bcca50ee7d58c65aafa0ca8829b`.
 
 O aceite cobre a reinstalação pelo NSIS e a abertura após reboot com os dados existentes. O provisionamento WSL do zero e a execução de análises ficaram fora deste ensaio.
+
+### Recibo individual no Histórico da candidata 0.1.8
+
+A cópia de código registra o recibo individual no snapshot e oferece o download pelo Histórico quando o arquivo existe. O teste com arquivos fictícios conferiu os bytes e o SHA-256 no manifesto. Uma execução sem recibo continua aparecendo sem esse link. O teste do adaptador de estado parcial passou separadamente. A alteração aguarda verificação na interface de um instalador recompilado.
