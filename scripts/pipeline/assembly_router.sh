@@ -158,11 +158,11 @@ run_single_assembler() {
     builder)
       contigs_src="${ASSEMBLY_DIR}/${SAFE_SAMPLE_KEY}_builder/contigs.fasta"
       if [[ -n "$RAW_SINGLE" ]]; then
-        SAMPLE_SINGLE="$RAW_SINGLE" ASSEMBLY_DIR="$ASSEMBLY_DIR" BUILDER_MOTOR="${BUILDER_MOTOR:-v1}" \
+        SAMPLE_SINGLE="$RAW_SINGLE" ASSEMBLY_DIR="$ASSEMBLY_DIR" BUILDER_MOTOR="${BUILDER_MOTOR:-}" \
           "${SCRIPT_DIR}/assemblers/builder.sh" "$SAFE_SAMPLE_KEY" "$THREADS" \
           > "$stdout_log" 2> "$stderr_log"
       else
-        R1="$RAW1" R2="$RAW2" ASSEMBLY_DIR="$ASSEMBLY_DIR" BUILDER_MOTOR="${BUILDER_MOTOR:-v1}" \
+        R1="$RAW1" R2="$RAW2" ASSEMBLY_DIR="$ASSEMBLY_DIR" BUILDER_MOTOR="${BUILDER_MOTOR:-}" \
           "${SCRIPT_DIR}/assemblers/builder.sh" "$SAFE_SAMPLE_KEY" "$THREADS" \
           > "$stdout_log" 2> "$stderr_log"
       fi
