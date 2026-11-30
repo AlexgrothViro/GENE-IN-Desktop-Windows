@@ -2,6 +2,41 @@
 
 A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
 
+## 30/11/2026 — coletor de qualquer tamanho (mudança científica)
+
+Origem: branch `trabalho/coletor-qualquer-tamanho` do motor (`d00b808`, `63684a0`, `1e41023`, `7eac4a5`), com pré-registro em `docs/desenvolvimento/coletor-qualquer-tamanho-20261111.md` daquele repositório. Motivo registrado ali: sequências longas, contigs e genomas completos não podem ser ignorados; em particular, o coletor descartava em silêncio as leituras de 150 pb que o Builder não montou.
+
+**Defeito do desenho do motor no caminho normal, medido antes de portar.** O coletor novo aceita toda leitura de `--fastq` a partir de 20 pb, e no caminho sem Builder `sample_steps.sh` passa os FASTQ inteiros da amostra. Com 50.000 pares 2×150 pb (2% de insertos curtos): **2.101 consultas no B0 e 100.001 no coletor do motor**, isto é, toda leitura da amostra. Em 10 milhões de pares seriam cerca de 20 milhões de consultas BLAST convencionais. O motor só ensaiou esse coletor com o manifesto do Builder e com entradas sintéticas curtas.
+
+**O que mudou (valor anterior → novo, e motivo):**
+
+| Entrada | B0 (antes) | Agora | Motivo |
+|---|---|---|---|
+| FASTQ da amostra, 20–100 pb | coletada | coletada, idêntica | rota curta preservada |
+| FASTQ da amostra, > 100 pb | ignorada em silêncio | não coletada, **contada** em `sample_fastq_above_100_represented_by_assembly` | já representada pela montagem; coletá-la inundaria o BLAST |
+| FASTQ < 20 pb | ignorada em silêncio | excluída, **contada** | decisão científica futura, como no pré-registro |
+| Leituras que o montador declarou não montadas | inexistente | coletadas inteiras a partir de 20 pb; > 100 pb na rota convencional | o que de fato se perdia |
+| Fragmentos restritos do Builder (< 50 pb) | publicados sem marca | com `ESPECIFICIDADE_NAO_VALIDADA` na proveniência | preservar a restrição do Builder |
+| Com o Builder: resgate e leituras curtas | — (motor: desligados) | **mantidos**; o manifesto do Builder só soma | não perder braços de busca |
+| Leituras não montadas acima de 250.000 | — | nenhuma coletada, aviso `UNASSEMBLED_READS_ABOVE_LIMIT` | limite de engenharia, não científico; ajustável por `UNASSEMBLED_MAX_READS` |
+
+O manifesto do Builder passa a aceitar 1.0.0 e 3.0.0b1 e `sem_registros` (com aviso, já que os outros braços continuam). O balanço da coleta entra no fim do relatório.
+
+**Salvaguarda de classificação.** No motor, o coletor exigiu `8698c92` porque um par isolado de 150 pb chegava a DETECTED. O Desktop não tem o nível REVIEW (DETECTED é o código de recuperação de candidatos), e o laudo graduado já exige pelo menos 2 templates e 2 inícios distintos medidos por remapeamento para SUPORTADO_POR_READS. Um teste fixa que 1 template e 2 inícios param em ATRIBUIDO_A_REFERENCIA. `8698c92` e `2c8ef7e` (limiares lidos do perfil e UNLABELED retido em REVIEW, com decisão do autor pendente sobre bancos sem `labels.tsv`) **não** foram portados.
+
+| Verificação (Linux, BLAST 2.12, Bowtie2, samtools, fastp, MEGAHIT reais) | Resultado |
+|---|---:|
+| Caminho normal, 50.000 pares 2×150 pb | FASTA idêntico byte a byte ao B0 (2.101 consultas); 97.900 leituras > 100 pb contadas |
+| A/B com o Evidence inteiro, rota curta | 10 → 10 consultas; 9 artefatos idênticos; 30 → 30 candidatos; mesmo nível; 18 linhas de empate entre alvos |
+| Leituras longas não montadas | 2 → 4 consultas (150, 150, 350, 1.770 pb), todas na rota convencional |
+| Par longo duplicado | 1 template e 2 inícios, iguais ao par sem duplicação |
+| Builder 1.0.0 real com 25 pares não montáveis | 1 → 51 consultas; as 50 leituras de 150 pb entram inteiras |
+| `genein run --assembler builder` de ponta a ponta | concluído; coleta com contig, leituras curtas, resgate, restritos, não montadas e manifesto |
+| `test_candidate_query_sizes.py` | 11 passaram |
+| `make test` completo | 740 + 150 passaram; Bash, compilação Python e JS do painel OK |
+
+**Limites.** No ensaio de ponta a ponta o braço das não montadas recebeu 0 leituras: os pares com `N` usados para impedir a montagem foram removidos antes pelo QC (o fastp descarta leituras com mais de 5 `N`). A coleta real das não montadas está demonstrada no A/B com o Builder real, não dentro do pipeline completo. O limite de 250.000 é uma escolha de engenharia sem medida de tempo de BLAST que o sustente. Nada foi executado em Windows nem em dado biológico real; não há medida de sensibilidade.
+
 ## 30/11/2026 — montador Gene-In Builder como opção do Desktop
 
 O braço do Builder existia só nos branches `trabalho/software-builder` e `trabalho/coletor-qualquer-tamanho` do motor, nunca na `main`, e não existia no Desktop. Esta rodada traz **somente o montador**: a mudança do coletor para aceitar leituras de qualquer tamanho, que vem no mesmo branch do motor, ficou de fora por alterar o que entra na análise científica.
