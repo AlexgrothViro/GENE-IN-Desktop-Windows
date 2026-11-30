@@ -127,7 +127,7 @@ def main():
     # Sample reads above 100 bp stay represented by the assembly, exactly as in B0.
     sample_q, sample_m = after.collect(long_contigs, fastqs=long_paths)
     assert sample_q == bq, "sample reads above 100 bp changed the queries"
-    assert sample_m["routing_summary"]["discarded_occurrences"]["sample_fastq_above_100_represented_by_assembly"] == 4
+    assert sample_m["routing_summary"]["discarded_occurrences"]["sample_fastq_above_100_not_taken_from_sample"] == 4
     # Reads reported as not assembled enter whole.
     nq, nm = after.collect(long_contigs, unassembled_fastqs=long_paths)
     directory = work / "long"

@@ -13,7 +13,7 @@ Origem: branch `trabalho/coletor-qualquer-tamanho` do motor (`d00b808`, `63684a0
 | Entrada | B0 (antes) | Agora | Motivo |
 |---|---|---|---|
 | FASTQ da amostra, 20–100 pb | coletada | coletada, idêntica | rota curta preservada |
-| FASTQ da amostra, > 100 pb | ignorada em silêncio | não coletada, **contada** em `sample_fastq_above_100_represented_by_assembly` | já representada pela montagem; coletá-la inundaria o BLAST |
+| FASTQ da amostra, > 100 pb | ignorada em silêncio | não coletada, **contada** em `sample_fastq_above_100_not_taken_from_sample` | já representada pela montagem; coletá-la inundaria o BLAST |
 | FASTQ < 20 pb | ignorada em silêncio | excluída, **contada** | decisão científica futura, como no pré-registro |
 | Leituras que o montador declarou não montadas | inexistente | coletadas inteiras a partir de 20 pb; > 100 pb na rota convencional | o que de fato se perdia |
 | Fragmentos restritos do Builder (< 50 pb) | publicados sem marca | com `ESPECIFICIDADE_NAO_VALIDADA` na proveniência | preservar a restrição do Builder |
@@ -33,9 +33,20 @@ O manifesto do Builder passa a aceitar 1.0.0 e 3.0.0b1 e `sem_registros` (com av
 | Builder 1.0.0 real com 25 pares não montáveis | 1 → 51 consultas; as 50 leituras de 150 pb entram inteiras |
 | `genein run --assembler builder` de ponta a ponta | concluído; coleta com contig, leituras curtas, resgate, restritos, não montadas e manifesto |
 | `test_candidate_query_sizes.py` | 11 passaram |
-| `make test` completo | 740 + 150 passaram; Bash, compilação Python e JS do painel OK |
+| `make test` completo | 741 + 150 passaram; Bash, compilação Python e JS do painel OK |
 
-**Limites.** No ensaio de ponta a ponta o braço das não montadas recebeu 0 leituras: os pares com `N` usados para impedir a montagem foram removidos antes pelo QC (o fastp descarta leituras com mais de 5 `N`). A coleta real das não montadas está demonstrada no A/B com o Builder real, não dentro do pipeline completo. O limite de 250.000 é uma escolha de engenharia sem medida de tempo de BLAST que o sustente. Nada foi executado em Windows nem em dado biológico real; não há medida de sensibilidade.
+**Correções da revisão de 30/11/2026, reproduzidas antes de corrigir:**
+
+| Problema | Reprodução | Correção |
+|---|---|---|
+| A checagem de RAM e disco contava o tamanho dos FASTQ da amostra | coleta comum bloqueada por "Memória RAM insuficiente", embora a amostra seja lida em fluxo e só guarde as leituras de 20–100 pb | a estimativa conta só o que vai inteiro para a memória: contigs, fragmentos, restritos, não montadas e resgate |
+| Fragmento restrito contado duas vezes | 2 consultas, 3 ocorrências aceitas e 1 reunida para um contig e um restrito | o restrito que já chegou pelo FASTA publicado recebe a marca e uma entrada em `restricted_sources`, sem nova ocorrência |
+| O coletor recusava o manifesto 0.4.0, que o adaptador aceita | `builder_inputs` levantava erro, o que pararia a coleta | 0.4.0 é aceito sem extras, com o aviso `BUILDER_LEGACY_0_4_0` |
+| Linha enganosa no laudo | as 24 leituras não montadas apareciam também como "representadas pela montagem" | o motivo virou `sample_fastq_above_100_not_taken_from_sample`, e o balanço explica que as não montadas entram pelo braço próprio |
+
+**Ensaio de ponta a ponta com o braço recebendo leituras.** Entrada: 167 pares de um genoma sintético de 1.200 pb mais 12 pares de repetições em tandem de 150 pb (unidades de 7 a 13 pb), que o MEGAHIT colapsa em contigs curtos e o Builder declara não montados. Com o QC normal (358/358 leituras passaram no fastp) e `genein run --assembler builder` pelo caminho do painel: o RESUMO do Builder registra 12 pares não montados e "25 = 1 fragmentos + 24 leituras não montadas"; o coletor registra 24 ocorrências `unassembled_read` em 24 consultas, rota longa 25 (o contig e as 24 leituras) e 12 ocorrências `ESPECIFICIDADE_NAO_VALIDADA`; o balanço aparece no `evidence_report.md` com esses números. O A/B com ferramentas reais segue sem diferença na rota curta (30 → 30 candidatos), e sobre esta execução do Builder vai de 1 para 37 consultas.
+
+**Limites.** No primeiro ensaio de ponta a ponta o braço das não montadas recebeu 0 leituras: os pares com `N` usados para impedir a montagem foram removidos antes pelo QC (o fastp descarta leituras com mais de 5 `N`). Esse limite foi superado pelo ensaio com repetições em tandem acima. O limite de 250.000 é uma escolha de engenharia sem medida de tempo de BLAST que o sustente. Nada foi executado em Windows nem em dado biológico real; não há medida de sensibilidade.
 
 ## 30/11/2026 — montador Gene-In Builder como opção do Desktop
 

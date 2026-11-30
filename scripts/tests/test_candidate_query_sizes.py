@@ -58,9 +58,9 @@ class AllSizeQueryTests(unittest.TestCase):
             discarded = balance["discarded_occurrences"]
             self.assertEqual(discarded["fastq_below_20_legacy_exclusion"], 1)
             # Represented by the assembly, not silently dropped.
-            self.assertEqual(discarded["sample_fastq_above_100_represented_by_assembly"], 2)
+            self.assertEqual(discarded["sample_fastq_above_100_not_taken_from_sample"], 2)
             summary = render_collection_summary(manifest)
-            self.assertIn("sample_fastq_above_100_represented_by_assembly | 2", summary)
+            self.assertIn("sample_fastq_above_100_not_taken_from_sample | 2", summary)
 
     def test_unassembled_reads_enter_whole_at_any_length_from_20(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -131,6 +131,27 @@ class AllSizeQueryTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Memória RAM insuficiente"):
                 module.precheck_collection_resources(paths, base, available_ram_bytes=1024)
 
+    def test_streamed_sample_fastqs_do_not_count_against_memory_or_disk(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            contigs = base / "contigs.fa"
+            contigs.write_text(">c\n" + "ACGT" * 30 + "\n")
+            sample = base / "R1.fq"
+            fastq(sample, [(f"r{i}", "ACGT" * 37 + "AC") for i in range(50)])
+            unassembled = base / "nao_montadas.fq"
+            fastq(unassembled, [("u1", "ACGT" * 40)])
+            seen = []
+            real = module.precheck_collection_resources
+            def capture(paths, target_dir=None, **kwargs):
+                seen.extend(Path(path) for path in paths)
+                return real(paths, target_dir=target_dir, **kwargs)
+            from unittest.mock import patch
+            with patch.object(module, "precheck_collection_resources", capture):
+                module.collect(contigs, fastqs=[sample], unassembled_fastqs=[unassembled])
+            self.assertIn(contigs, seen)
+            self.assertIn(unassembled, seen)
+            self.assertNotIn(sample, seen)
+
     def test_an_isolated_long_pair_cannot_reach_read_supported_grade(self):
         # The graded report needs >=2 templates and >=2 starts from remapping;
         # one pair, however long or repeated, is 1 template and 2 starts.
@@ -170,7 +191,14 @@ class AllSizeQueryTests(unittest.TestCase):
             restricted = [entry for entry in manifest["queries"].values() if "restrictions" in entry]
             self.assertEqual(len(restricted), 1)
             self.assertEqual(restricted[0]["restrictions"], ["ESPECIFICIDADE_NAO_VALIDADA"])
-            self.assertEqual(restricted[0]["source_counts"], {"contig": 1, "assembled_restricted": 1})
+            # The restricted fragment is one record published once: marked, not counted twice.
+            self.assertEqual(restricted[0]["source_counts"], {"contig": 1})
+            self.assertEqual(restricted[0]["restricted_sources"][0]["kind"], "assembled_restricted")
+            balance = manifest["routing_summary"]
+            self.assertEqual(sum(balance["accepted_occurrences"].values()), 4)  # 2 published + 2 unassembled mates
+            self.assertEqual(balance["restricted_occurrences"], 1)
+            self.assertEqual(balance["unique_queries"], 3)
+            self.assertEqual(balance["merged_occurrences"], 1)  # the two mates share one sequence
             long_reads = [entry for entry in manifest["queries"].values() if "unassembled_read" in entry["source_counts"]]
             self.assertEqual(long_reads[0]["length_bp"], 150)
 
@@ -179,8 +207,15 @@ class AllSizeQueryTests(unittest.TestCase):
             base = Path(directory)
             for version in ("1.0.0", "3.0.0b1"):
                 module.builder_inputs(builder_run(base / version, version=version))
+            # 0.4.0, still accepted by the adapter, has no unassembled reads: no extras, a warning.
+            legacy = base / "old" / "manifesto_execucao.json"
+            legacy.parent.mkdir()
+            legacy.write_text(json.dumps({"genein_builder": "0.4.0", "status": "ok", "commit": "a" * 40}))
+            extra = module.builder_inputs(legacy)
+            self.assertEqual((extra["restricted_fasta"], extra["unassembled_fastqs"]), (None, []))
+            self.assertTrue(any("BUILDER_LEGACY_0_4_0" in w for w in extra["warnings"]))
             with self.assertRaisesRegex(ValueError, "concluído"):
-                module.builder_inputs(builder_run(base / "old", version="0.4.0"))
+                module.builder_inputs(builder_run(base / "future", version="9.9.9"))
             manifest_path = builder_run(base / "sem", status="sem_registros")
             warnings = module.builder_inputs(manifest_path)["warnings"]
             self.assertTrue(any("BUILDER_SEM_REGISTROS" in w for w in warnings))

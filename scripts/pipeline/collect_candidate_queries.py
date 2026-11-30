@@ -32,6 +32,7 @@ MIN_FREE_DISK_BYTES = 64 * 1024 * 1024
 MIN_AVAILABLE_RAM_BYTES = 128 * 1024 * 1024
 BUILDER_COMPLETED_STATUSES = {"ok", "so_fragmentos", "sem_registros"}
 BUILDER_VERSIONS = {"1.0.0", "3.0.0b1"}
+LEGACY_BUILDER_VERSION = "0.4.0"
 # Engineering limit, not a scientific threshold: above it the unassembled-read
 # arm is skipped with a recorded warning instead of flooding the BLAST search.
 DEFAULT_UNASSEMBLED_MAX_READS = 250_000
@@ -95,9 +96,11 @@ def collect(contigs: Path, short_fasta: Path | None = None,
             target_dir: Path | None = None, warnings: list[str] | None = None,
             unassembled_fastqs: list[Path] | None = None,
             unassembled_max_reads: int = DEFAULT_UNASSEMBLED_MAX_READS):
-    all_paths = [contigs, short_fasta, restricted_fasta, *(fastqs or []), *(unassembled_fastqs or []),
-                 rescue_fasta, rescue_candidates]
-    precheck = precheck_collection_resources([p for p in all_paths if p is not None], target_dir=target_dir)
+    # Sample FASTQs are streamed and keep only their 20-100 bp reads, so their size says nothing
+    # about the memory or disk the collection needs; counting them blocked ordinary analyses.
+    held_paths = [contigs, short_fasta, restricted_fasta, *(unassembled_fastqs or []),
+                  rescue_fasta, rescue_candidates]
+    precheck = precheck_collection_resources([p for p in held_paths if p is not None], target_dir=target_dir)
     sequences = {}
     sequence_to_id = {}
     metadata = {}
@@ -108,7 +111,7 @@ def collect(contigs: Path, short_fasta: Path | None = None,
 
     accepted = {"short_20_100": 0, "long_above_100": 0, "legacy_fasta_below_20": 0}
     discarded = {"fastq_below_20_legacy_exclusion": 0,
-                 "sample_fastq_above_100_represented_by_assembly": 0,
+                 "sample_fastq_above_100_not_taken_from_sample": 0,
                  "unassembled_reads_above_limit_not_collected": 0,
                  "rescue_not_selected": 0}
     restricted_count = 0
@@ -158,6 +161,26 @@ def collect(contigs: Path, short_fasta: Path | None = None,
             return
         sources.append(origin)
 
+    def restrict(path, restriction):
+        """Mark restricted records. One already collected (the Builder adapter publishes restricted
+        fragments in its FASTA) gets the mark, not a second occurrence."""
+        nonlocal restricted_count
+        inputs.append({"path": str(path.resolve()), "kind": "assembled_restricted", "sha256": sha256_file(path)})
+        if not path.stat().st_size:
+            return
+        for name, sequence in iter_fasta(path):
+            query_id = sequence_to_id.get(sequence.upper())
+            if query_id is None:
+                add(name, sequence, "assembled_restricted", source_path=path, restriction=restriction)
+                continue
+            entry = metadata[query_id]
+            entry.setdefault("restrictions", [])
+            if restriction not in entry["restrictions"]:
+                entry["restrictions"].append(restriction)
+                restricted_count += 1
+            entry.setdefault("restricted_sources", []).append(
+                {"id": name, "path": str(path.resolve()), "kind": "assembled_restricted", "restriction": restriction})
+
     def fasta(path, kind, preserve_id=False, restriction=None):
         inputs.append({"path": str(path.resolve()), "kind": kind, "sha256": sha256_file(path)})
         if path.stat().st_size:
@@ -168,7 +191,7 @@ def collect(contigs: Path, short_fasta: Path | None = None,
     if short_fasta is not None:
         fasta(short_fasta, "assembled_short")
     if restricted_fasta is not None:
-        fasta(restricted_fasta, "assembled_restricted", restriction="ESPECIFICIDADE_NAO_VALIDADA")
+        restrict(restricted_fasta, "ESPECIFICIDADE_NAO_VALIDADA")
     for index, path in enumerate(fastqs or []):
         inputs.append({"path": str(path.resolve()), "kind": "short_read",
                        "sha256": sha256_file(path)})
@@ -177,7 +200,7 @@ def collect(contigs: Path, short_fasta: Path | None = None,
                 discarded["fastq_below_20_legacy_exclusion"] += 1
                 continue
             if len(sequence) > 100:
-                discarded["sample_fastq_above_100_represented_by_assembly"] += 1
+                discarded["sample_fastq_above_100_not_taken_from_sample"] += 1
                 continue
             add(name, sequence, "short_read", source_path=path,
                 mate=index + 1 if len(fastqs) == 2 else None)
@@ -252,6 +275,12 @@ def builder_inputs(manifest_path: Path) -> dict:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     version = manifest.get("genein_builder")
     status = manifest.get("status")
+    if version == LEGACY_BUILDER_VERSION:
+        # The 0.4.0 contract the adapter still accepts delivers no unassembled reads, and its
+        # fragments already arrive through the published FASTA.
+        return {"restricted_fasta": None, "unassembled_fastqs": [], "warnings": [
+            "BUILDER_LEGACY_0_4_0: o Builder 0.4.0 não entrega leituras não montadas; "
+            "seguem os contigs e fragmentos publicados, as leituras curtas e o resgate."]}
     if version not in BUILDER_VERSIONS or manifest.get("estado") != "concluido":
         raise ValueError("Requer manifesto concluído do Builder " + " ou ".join(sorted(BUILDER_VERSIONS)))
     if status not in BUILDER_COMPLETED_STATUSES:

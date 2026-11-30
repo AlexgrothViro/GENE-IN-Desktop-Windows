@@ -18,6 +18,9 @@ def render_collection_summary(manifest: dict) -> str:
     lines += ["", f"Queries únicas após deduplicação exata: {counts['unique_queries']}; "
               f"ocorrências reunidas por sequência: {counts['merged_occurrences']}.",
               f"Ocorrências ESPECIFICIDADE_NAO_VALIDADA: {counts['restricted_occurrences']}.",
+              "Leituras da amostra acima de 100 pb não entram pelo arquivo da amostra: estão representadas "
+              "pela montagem, e as que o montador declarou não montadas entram pelo braço próprio, "
+              "contadas na rota longa ou curta pelo seu tamanho.",
               "<20 pb em FASTQ: excluídas como em B0; decisão científica futura. "
               "FASTA <20 pb mantém a rota legada, sem validação de especificidade.",
               "IDs de read/par são proveniência, nunca suporte independente. "
