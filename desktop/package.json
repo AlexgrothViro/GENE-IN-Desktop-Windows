@@ -22,7 +22,7 @@
     "extraResources": [{ "from": "generated/source.tar", "to": "source.tar" }, { "from": "generated/build.json", "to": "build.json" }, { "from": "windows", "to": "windows" }, { "from": "../genein.ico", "to": "genein.ico" }],
     "win": { "icon": "../genein.ico", "target": "nsis", "signExecutable": false },
     "electronFuses": { "enableCookieEncryption": true, "runAsNode": false, "enableNodeOptionsEnvironmentVariable": false, "enableNodeCliInspectArguments": false, "enableEmbeddedAsarIntegrityValidation": true, "onlyLoadAppFromAsar": true, "grantFileProtocolExtraPrivileges": false },
-    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "deleteAppDataOnUninstall": false, "createDesktopShortcut": true, "license": "../LICENSE" },
+    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "deleteAppDataOnUninstall": false, "createDesktopShortcut": true, "license": "../LICENSE", "include": "installer/uninstall-welcome.nsh" },
     "artifactName": "Gene-In-Desktop-${version}-Windows-${arch}.${ext}"
   }
 }
