@@ -15,5 +15,6 @@ contextBridge.exposeInMainWorld('genein',{
   saveLog:()=>ipcRenderer.invoke('save-log'),
   chooseLocation:()=>ipcRenderer.invoke('choose-location'),
   cleanup:()=>ipcRenderer.invoke('cleanup'),
+  installBuilder:()=>ipcRenderer.invoke('install-builder'),
   onLog:callback=>{ipcRenderer.on('setup-log',(_event,text)=>callback(text));}
 });

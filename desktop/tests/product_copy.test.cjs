@@ -41,3 +41,10 @@ test('product copy presents metagenomic analysis as the product and short fragme
   assert.match(guide,/não importa um arquivo FASTA local/);
   assert.match(guide,/candidata de engenharia 0\.1\.8/);
 });
+
+test('every element id on the setup screen is unique',()=>{
+  // A merge once kept two button rows; getElementById then picks the stale one.
+  const ids=[...read('desktop/ui/setup.html').matchAll(/\bid="([^"]+)"/g)].map(match=>match[1]);
+  const repeated=ids.filter((id,index)=>ids.indexOf(id)!==index);
+  assert.deepEqual(repeated,[]);
+});

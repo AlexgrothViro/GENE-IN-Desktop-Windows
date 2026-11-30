@@ -2,6 +2,40 @@
 
 A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
 
+## 30/11/2026 — montador Gene-In Builder como opção do Desktop
+
+O braço do Builder existia só nos branches `trabalho/software-builder` e `trabalho/coletor-qualquer-tamanho` do motor, nunca na `main`, e não existia no Desktop. Esta rodada traz **somente o montador**: a mudança do coletor para aceitar leituras de qualquer tamanho, que vem no mesmo branch do motor, ficou de fora por alterar o que entra na análise científica.
+
+**Versão.** O adaptador aceitava apenas 3.0.0b1 e 0.4.0; o Builder publicado é a **1.0.0** (código da 3.0.0rc1, `8574dea`; `main` em `5b507f6`). A 1.0.0 usa a mesma linha de comando da 3.0.0b1 (`run -1 -2 -o [-t]`), então o adaptador passou a tratar as duas como contrato moderno, com o legado 0.4.0 preservado. O commit fixado passou a ser `5b507f6`.
+
+**Defeito corrigido: montagem sempre com uma thread.** `builder.sh` tinha `BUILDER_MOTOR=v1` como padrão e só repassava `-t` com `megahit`. Como a 1.0.0 monta sempre com MEGAHIT, qualquer execução pelo Desktop rodaria com uma thread. O padrão passou a ser `megahit`; `v1` continua aceito para o contrato legado. Correção posterior (revisão de 30/11/2026): esse ensaio chamava o `builder.sh` direto. O roteador passava `BUILDER_MOTOR="${BUILDER_MOTOR:-v1}"` e anulava o novo padrão, então pelo painel as threads continuavam sem chegar ao MEGAHIT. O roteador agora deixa o padrão com o `builder.sh`. O caso `success` do teste do braço, que exigia `v1` sem `-t` e por isso fixava o defeito, passou a pedir `v1` explicitamente, e um caso novo sem `BUILDER_MOTOR` exige `--motor megahit -t 4`; esse caso falha contra o roteador antigo. Medido pelo caminho do painel (`genein run --assembler builder --threads 3`, sem `BUILDER_MOTOR`, Builder real): o manifesto registra `-t 3` e a montagem registra `BUILDER_MOTOR="megahit"`. O painel empacotado em Windows não foi exercitado.
+
+**Defeito corrigido: ferramentas fora do PATH.** O Builder procura `minimap2` e `megahit` no PATH, que durante uma análise é o do ambiente científico, não o do ambiente separado. O adaptador passou a pôr o diretório do Builder à frente do PATH quando as ferramentas estão ao lado dele. Medido: o roteador completou com `PATH` sem o `builder-env`, achando o Builder só por `GENEIN_BUNDLE_DIR`.
+
+**Defeito corrigido: amostra single-end quebrava o braço.** A 1.0.0 monta só leituras pareadas. Com uma amostra single-end, `builder_argv` levantava `ValueError` fora de qualquer tratamento, e o usuário via um traceback de Python, sem registro de proveniência. Agora o adaptador responde com mensagem explícita, grava `BUILDER_STATUS="FAILED"` e sai com código 2, sem acionar outro montador. Achado pela suíte completa, que também mostrou que o teste do braço fixava o padrão `v1` ao proibir `-t` na entrada simples; essa asserção passou a cobrir apenas `--r2` e `--single`, que continuam proibidos.
+
+**Instalação no Desktop.** O instalador do motor clona o repositório privado por Git, o que falha na máquina de quem não tem acesso, e o Desktop não tem terminal. Então: a fonte do Builder (MIT, 196 KB) está embutida em `third_party/genein-builder/`, com o commit em `COMMIT`; `desktop/linux/install-builder.sh` cria o ambiente separado a partir de `third_party/builder-env.linux-64.explicit.txt`; e a tela de ambiente ganhou **Instalar montador Builder…**, com confirmação, disponível só com o ambiente pronto e o painel encerrado.
+
+**Tamanho do ambiente separado.** Medido: `minimap2=2.28` + `megahit=1.2.9` num prefixo com Python 3.11 custam **541 MB**, porque `k8` (dependência do minimap2, usada só pelo `paftools.js`, que o Builder não chama) arrasta `sysroot_linux-64` e `kernel-headers_linux-64`. Fixando `k8=0.2.5`, que não tem essa dependência, o custo cai para **43 MB** e o prefixo completo fica em **223 MB**. O lock registra esse motivo.
+
+**O ambiente científico não muda.** `desktop/environment-recipe.json` não foi tocado e `install-builder.sh` não entra em `recipeSources`: instalar o Builder não gera prefixo novo nem reinstala as dependências existentes. O Builder é procurado em `$GENEIN_BUNDLE_DIR/builder-env`, caminho que o adaptador já previa.
+
+**Proveniência.** Instalado a partir do pacote, o Builder não é um clone Git e o manifesto registra `sem git`, o que fazia o adaptador avisar de divergência de commit a cada execução. O commit empacotado passou a ser lido de `third_party/genein-builder/COMMIT` e reportado como `<commit>+empacotado`; sem esse arquivo, `sem_git` continua visível.
+
+| Verificação (Linux, ferramentas reais) | Resultado |
+|---|---:|
+| Builder 1.0.0 no exemplo `pcv2_pequeno` | STATUS ok; 14 contigs, 10 fragmentos, conferência fechada |
+| Conversão do adaptador sobre essa saída real | 24 registros publicados, 0 descartados |
+| `test_builder_adapter.py`, `test_builder_selection.py`, `test_resolve_config.py` | 84 passaram |
+| `test_builder_installed.py` com o Builder real (`GENEIN_BUILDER_REAL_BIN`) | 2 passaram |
+| `install-builder.sh` executado como o Desktop faria | ambiente criado, `check` reportou 1.0.0 |
+| Roteador com o Builder só em `GENEIN_BUNDLE_DIR` | contig publicado, `-t 2`, sem aviso de commit |
+| Testes Node do Desktop, com 2 regressões novas do braço | 41 passaram, 11 exigem Windows |
+| Testes Python do Desktop | 59 passaram |
+| `shellcheck --severity=warning` em todos os `.sh` | sem avisos |
+| `make test` completo (engenharia) | 729 + 150 passaram; braço do Builder, Bash, compilação Python e JS do painel OK |
+
+**Limites.** Nada disto foi executado em Windows: a instalação pelo botão, o download dos 223 MB dentro da distribuição WSL e a escolha do Builder pelo painel seguem sem ensaio. Os pares não montados que o Builder entrega continuam sem uso pelo Gene-In, porque o coletor desta versão não os aceita. O filtro próprio do Builder não é acionado por esta integração. Se o Gene-In identifica mais com a saída do Builder do que sem ela continua uma pergunta aberta, não medida, aqui e no repositório do Builder.
 ## 30/11/2026 — reorganização das rotas do servidor desktop
 
 A análise do Python próprio do Desktop (`desktop/linux`, `desktop/scripts`) não encontrou vulnerabilidade real nem código duplicado. As chamadas `subprocess` usam listas sem shell, e o PID interpolado no comando PowerShell é validado como número. O ponto fraco era `desktop/linux/server.py`: 48% de cobertura, `do_POST` com complexidade E (34) e `do_GET` com D (21).

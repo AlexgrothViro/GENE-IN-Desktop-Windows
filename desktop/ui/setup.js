@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const ACTIVE = ['queued', 'starting', 'running', 'cancelling'];
-let busy = false, currentImport = null, preparing = false, stateReady = false, canChooseLocation = false, canPrepare = false;
+let busy = false, currentImport = null, preparing = false, stateReady = false, canChooseLocation = false, canPrepare = false, builderInstalled = false;
 
 function buttons() {
   document.querySelectorAll('button').forEach(button => { button.disabled = busy; });
@@ -10,6 +10,7 @@ function buttons() {
   $('cancel-import').disabled = !currentImport;
   $('cancel-prepare').disabled = !preparing;
   $('location').disabled = busy || !canChooseLocation;
+  $('install-builder').disabled = busy || !stateReady || builderInstalled;
 }
 
 async function refresh(showMessage = true) {
@@ -28,6 +29,10 @@ async function refresh(showMessage = true) {
   $('save-diagnostic').hidden = !failed;
   $('version').textContent = `Gene-In Desktop ${state.version} · processamento local em WSL2`;
   $('location-status').textContent = state.dataLocation ? 'Local do ambiente e dados: ' + state.dataLocation : '';
+  builderInstalled = Boolean(state.builderInstalled);
+  $('builder-status').textContent = !state.ready ? ''
+    : builderInstalled ? 'Montador Gene-In Builder instalado: escolha-o em Nova análise.'
+    : 'Montador Gene-In Builder: opcional, não instalado. Os montadores Velvet, SPAdes e metaSPAdes já estão prontos.';
   $('log').textContent = state.log;
   buttons();
   // A window reopened during an import resumes following and cancelling it.
@@ -104,6 +109,12 @@ $('stop-panel').onclick = () => action(() => window.genein.stopPanel());
 $('backup').onclick = () => action(() => window.genein.backup());
 $('location').onclick = () => action(() => window.genein.chooseLocation());
 $('cleanup').onclick = () => action(() => window.genein.cleanup());
+$('install-builder').onclick = () => action(async () => {
+  $('status').textContent = 'Instalando o montador Builder… o download pode levar alguns minutos. Acompanhe no diagnóstico.';
+  $('diagnostic').open = true;
+  const result = await window.genein.installBuilder();
+  return result.cancelled ? { message: 'Instalação do Builder cancelada.' } : result;
+});
 $('import').onclick = () => action(async () => {
   const result = await window.genein.importPair($('sample').value.trim(), $('single').checked);
   if (result.cancelled) { $('import-status').textContent = 'Seleção cancelada.'; return; }
