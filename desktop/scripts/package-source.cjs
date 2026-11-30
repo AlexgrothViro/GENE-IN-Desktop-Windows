@@ -18,7 +18,7 @@ const entries=['scripts','src','config','dashboard','bundle','docs','Makefile','
   'LICENSE','THIRD_PARTY_NOTICES.md','VERSION','RELEASE.json','README.md','desktop/BASE.json','desktop/environment-recipe.json','desktop/linux',
   // Optional Builder assembler: vendored source plus the lock of its separate environment.
   'third_party'];
-// Development records stay in Git, as in the upstream release (scripts/ops/build_release.py).
+// Development records stay in Git, as in the upstream release.
 let archive=git('archive','--format=tar','HEAD','--',...entries,':(exclude)docs/desenvolvimento');
 const locks={};
 for(const name of ['environment.linux-64.explicit.txt','requirements.lock.txt','pyproject.toml'])locks[name]=git('show','HEAD:'+name);
