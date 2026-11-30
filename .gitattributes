@@ -4,7 +4,6 @@
 * text=auto eol=lf
 
 # Scripts nativos do Windows precisam de CRLF na arvore de trabalho.
-*.bat text eol=crlf
 *.cmd text eol=crlf
 *.ps1 text eol=crlf
 # O bootstrap empacotado aceita LF e é conferido byte a byte contra o Git.
@@ -24,7 +23,7 @@ desktop/windows/*.ps1 text eol=lf
 *.fasta text eol=lf
 Makefile text eol=lf
 
-# git archive preenche o commit. O ZIP de build_release.py grava o mesmo arquivo por cima.
+# git archive preenche o commit.
 SOURCE_COMMIT export-subst
 docs/desenvolvimento/desktop/CANDIDATO.json export-ignore
 

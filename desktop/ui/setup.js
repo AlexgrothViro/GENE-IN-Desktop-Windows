@@ -18,7 +18,14 @@ async function refresh(showMessage = true) {
   canPrepare = Boolean(state.wsl && !state.restartPending);
   canChooseLocation = Boolean(state.canChooseLocation);
   if (showMessage) $('status').textContent = state.message;
-  $('enable').hidden = Boolean(state.wsl || state.restartPending || state.phase === 'unsupported-windows');
+  // One main action per state: enable WSL, prepare the environment, or open the panel.
+  const failed = ['wsl-error', 'runtime-error', 'windows-restart-required'].includes(state.phase);
+  $('enable').hidden = !state.canEnableWsl || Boolean(state.restartPending);
+  $('enable').classList.toggle('primary', state.phase === 'wsl-unavailable');
+  $('prepare').classList.toggle('primary', canPrepare && !state.ready);
+  $('open').classList.toggle('primary', Boolean(state.ready));
+  $('recheck').hidden = !failed;
+  $('save-diagnostic').hidden = !failed;
   $('version').textContent = `Gene-In Desktop ${state.version} · processamento local em WSL2`;
   $('location-status').textContent = state.dataLocation ? 'Local do ambiente e dados: ' + state.dataLocation : '';
   $('log').textContent = state.log;
@@ -64,7 +71,7 @@ async function followImport(id) {
 }
 
 $('enable').onclick = () => action(async () => {
-  $('status').textContent = 'Preparando o Windows… aguarde a instalação do WSL e confirme os pedidos do Windows.';
+  $('status').textContent = 'Habilitando o WSL no Windows… aguarde e confirme os pedidos do Windows.';
   const result = await window.genein.installWsl();
   await refresh();
   return result;
@@ -84,6 +91,11 @@ $('prepare').onclick = () => action(async () => {
     buttons();
   }
 });
+$('recheck').onclick = () => action(async () => {
+  $('status').textContent = 'Verificando o WSL e o ambiente…';
+  await refresh();
+});
+$('save-diagnostic').onclick = () => window.genein.saveLog();
 $('cancel-prepare').onclick = () => window.genein.cancelPrepare()
   .then(result => { $('status').textContent = result.message; })
   .catch(error => { $('status').textContent = error.message; });

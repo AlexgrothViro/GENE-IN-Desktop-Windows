@@ -13,7 +13,9 @@ const {Readable} = require('node:stream');
 const {linuxPath,sessionToken,validBackend} = require('./policy.cjs');
 const {assessPrepareSpace,freeBytes,validateDataRoot,GIB} = require('./space.cjs');
 const rootfs = require('./rootfs.json');
-const windowsReadyMessage='O WSL está disponível. Clique em “Preparar / reparar Gene-In” para instalar as ferramentas.';
+const prepareLabel='Preparar / reparar Gene-In Desktop';
+const windowsReadyMessage=`O WSL está disponível. Clique em “${prepareLabel}” para criar o ambiente próprio do aplicativo e instalar as ferramentas.`;
+const firstPrepareMessage=`O WSL está disponível. Clique em “${prepareLabel}” para criar o ambiente próprio do aplicativo. Ubuntu, Debian e outras distribuições existentes são preservadas.`;
 
 function decode(buffer){return buffer.includes(0)?buffer.toString('utf16le').replaceAll('\0',''):buffer.toString('utf8');}
 function run(file,args,{input,onLog=()=>{},timeout=0,env,allowedCodes=[0],signal}={}) {
@@ -23,8 +25,9 @@ function run(file,args,{input,onLog=()=>{},timeout=0,env,allowedCodes=[0],signal
     child.stdout.on('data',b=>{const s=decode(b);output+=s;onLog(s);});
     child.stderr.on('data',b=>{const s=decode(b);error+=s;onLog(s);});
     child.once('error',reject);
-    const timer=timeout?setTimeout(()=>child.kill(),timeout):null;
-    child.once('close',code=>{clearTimeout(timer);if(allowedCodes.includes(code))resolve(output.trim());else{const e=new Error((error||output||`Processo terminou com código ${code}`).slice(-5000));e.code=code;reject(e);}});
+    let timedOut=false;
+    const timer=timeout?setTimeout(()=>{timedOut=true;child.kill();},timeout):null;
+    child.once('close',code=>{clearTimeout(timer);if(!timedOut&&allowedCodes.includes(code))resolve(output.trim());else{const e=new Error((timedOut?`${path.basename(file)} não respondeu em ${Math.round(timeout/1000)} s. `:'')+(error||output||`Processo terminou com código ${code}`).slice(-5000));e.code=code;e.timedOut=timedOut;reject(e);}});
     child.stdin.on('error',()=>{});child.stdin.end(input||'');
   });
 }
@@ -37,14 +40,43 @@ function wslDiagnostic(error){
   if(/HCS_E_SERVICE_NOT_AVAILABLE|HCS_E_HYPERV_NOT_INSTALLED|0x80370102|WSL_E_WSL_OPTIONAL_COMPONENT_REQUIRED/i.test(detail))return {phase:'windows-restart-required',message:'O Windows/WSL2 ainda não disponibilizou a virtualização necessária. Se acabou de habilitar os recursos, reinicie o Windows e abra o Gene-In novamente; depois repita Preparar/Reparar. Se persistir, verifique os requisitos do WSL2/virtualização. Nenhuma análise foi liberada. Diagnóstico: '+detail};
   return {phase:'runtime-error',message:detail};
 }
+// Windows reports these conditions in the user's language; the error codes are stable across languages.
+const NO_DISTRIBUTIONS=/WSL_E_DEFAULT_DISTRO_NOT_FOUND|has no installed distributions|não tem distribuições instaladas|no tiene distribuciones instaladas/i;
+const WSL_ABSENT=/WSL_E_WSL_OPTIONAL_COMPONENT_REQUIRED|0x8007019e|optional component is not enabled|componente opcional|Windows Subsystem for Linux is not installed|Subsistema do Windows para Linux não está instalado|Subsistema de Windows para Linux no está instalado/i;
+const WSL_FAILURES=[
+  ['access',/E_ACCESSDENIED|0x80070005|access is denied|acesso negado|acceso denegado/i,
+    'O Windows negou o acesso ao WSL nesta conta.'],
+  ['virtualization',/HCS_E_|0x8037010[0-9a-f]|0x80370114|WSL_E_VM_MODE|virtuali[sz]a(tion|ção|ción)|Virtual Machine Platform|Plataforma de Máquina Virtual/i,
+    'A virtualização necessária ao WSL2 não está disponível.'],
+  ['service',/LxssManager|WslService|0x80070422|0x8007042c|0x800706ba|0x800706be|0x8007043c|service (cannot|could not|has not|did not)|serviço/i,
+    'O serviço do WSL não respondeu.'],
+];
+const absentMessage='O WSL não está habilitado neste Windows. Clique em “Habilitar WSL no Windows” e aceite o pedido de administrador. Se o Windows pedir, reinicie e depois abra o Gene-In Desktop pelo menu Iniciar.';
+function wslFailure(detail,fallback='Não foi possível consultar o WSL.'){
+  const [kind,,summary]=WSL_FAILURES.find(([,pattern])=>pattern.test(detail))||['unknown',null,fallback];
+  return {wsl:false,error:true,phase:'wsl-error',failure:kind,canEnableWsl:kind==='virtualization'||kind==='unknown',detail,
+    message:summary+' Nada foi alterado. Use “Verificar novamente” depois de corrigir a causa ou salve o diagnóstico. Erro original: '+detail};
+}
+function listedNames(output){return output.split(/\r?\n/).map(x=>x.trim()).filter(x=>/^[\w .-]+$/.test(x));}
+// The distribution list decides first: old WSL installs may reject --version yet list (or have no) distributions.
 async function probeWsl(execute=run){
-  try{await execute('wsl.exe',['--version'],{timeout:15000});}
-  catch(error){return {wsl:false,phase:'wsl-unavailable',message:'Prepare o Windows e reinicie se necessário. '+error.message};}
+  let listing;
   try{
-    // A valid WSL install may return 1 when it has no distributions yet.
-    const list=await execute('wsl.exe',['--list','--quiet'],{timeout:15000,allowedCodes:[0,1]});
-    return {wsl:true,names:list.split(/\r?\n/).map(x=>x.trim()).filter(x=>/^[\w .-]+$/.test(x))};
-  }catch(error){return {wsl:true,names:[],listingUnknown:true,message:error.message};}
+    const output=await execute('wsl.exe',['--list','--quiet'],{timeout:15000});
+    return {wsl:true,names:NO_DISTRIBUTIONS.test(output)?[]:listedNames(output)};
+  }catch(error){listing=error;}
+  const detail=String(listing?.message||listing).trim();
+  // Some WSL releases exit with 1 and print nothing when no distribution exists yet.
+  if(listing?.code===1&&/^Processo terminou com código 1$/.test(detail))return {wsl:true,names:[]};
+  if(listing?.code==='ENOENT')return {wsl:false,phase:'wsl-unavailable',canEnableWsl:true,message:absentMessage,detail};
+  if(NO_DISTRIBUTIONS.test(detail))return {wsl:true,names:[]};
+  if(WSL_ABSENT.test(detail))return {wsl:false,phase:'wsl-unavailable',canEnableWsl:true,message:absentMessage,detail};
+  if(!listing?.timedOut&&!WSL_FAILURES.some(([,pattern])=>pattern.test(detail))){
+    // An unrecognised listing failure: a working WSL still allows the guarded ownership check.
+    try{await execute('wsl.exe',['--version'],{timeout:15000});return {wsl:true,names:[],listingUnknown:true,message:detail,detail};}
+    catch(version){return wslFailure(detail+'\n'+String(version?.message||version).trim());}
+  }
+  return wslFailure(detail);
 }
 async function hash(file) { const h=createHash('sha256');for await(const b of createReadStream(file))h.update(b);return h.digest('hex'); }
 async function authenticateBackend(url,token,request=fetch){
@@ -191,13 +223,16 @@ class WslRuntime {
       const pending=await this.windowsRestartStatus();
       if(pending)return pending;
       const probe=await this.probe();
+      // The original WSL answer goes to the diagnostic once, so a saved diagnostic carries it.
+      if(probe.detail&&probe.detail!==this.lastProbeDetail)this.log('Consulta ao WSL: '+probe.detail+'\n');
+      this.lastProbeDetail=probe.detail;
       if(!probe.wsl||probe.error)return {ready:false,...probe};
       if(this.state.windowsSetup&&this.state.phase==='windows-prepared'){
         this.state.phase='windows-resumed';await this.save();
         this.log(windowsReadyMessage+'\n');
       }
       const installed=probe.listingUnknown?await this.exec(['test','-f','/etc/genein-desktop-owner'],{root:true,onLog:()=>{}}).then(()=>true,()=>false):probe.names.includes(this.state.distro);
-      if(!installed)return {ready:false,wsl:true,installed:false,message:this.state.windowsSetup?windowsReadyMessage:'Prepare o ambiente para começar. Os demais ambientes WSL serão preservados.'};
+      if(!installed)return {ready:false,wsl:true,installed:false,message:this.state.windowsSetup?windowsReadyMessage:firstPrepareMessage};
       await this.owned();
       const identity=await this.sourceIdentity();
       if(!this.state.ready)return {ready:false,wsl:true,message:'O ambiente precisa ser preparado.'};
@@ -351,4 +386,4 @@ class WslRuntime {
     child.kill();throw new Error('O painel não respondeu. Tente abrir novamente. Se persistir, confira no diagnóstico se o ambiente iniciou e se o WSL encaminha localhost ao Windows (localhostForwarding em .wslconfig).');
   }
 }
-module.exports={WslRuntime,run,hash,download,decode,probeWsl,validateState,authenticateBackend,wslDiagnostic};
+module.exports={WslRuntime,run,hash,download,decode,probeWsl,validateState,authenticateBackend,wslDiagnostic,wslFailure};

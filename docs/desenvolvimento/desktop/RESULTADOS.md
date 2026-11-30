@@ -2,6 +2,33 @@
 
 A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
 
+## 30/11/2026 — detecção do WSL e remoção da edição manual
+
+**Detecção.** A tela de ambiente pedia **Preparar o Windows** sempre que `wsl --version` falhava, antes mesmo de consultar as distribuições. Instalações antigas do WSL rejeitam `--version` e ainda assim listam distribuições, ou não têm nenhuma. Agora `probeWsl` consulta primeiro `wsl --list --quiet` e classifica a resposta:
+
+| Resposta do WSL | Estado | Ação principal na tela |
+|---|---|---|
+| Lista com nomes, lista vazia, `WSL_E_DEFAULT_DISTRO_NOT_FOUND` ou código 1 sem texto | WSL disponível | **Preparar / reparar Gene-In Desktop** |
+| `wsl.exe` inexistente, `WSL_E_WSL_OPTIONAL_COMPONENT_REQUIRED`, `0x8007019e` ou mensagem de WSL não instalado | `wsl-unavailable` | **Habilitar WSL no Windows** |
+| Acesso negado, serviço indisponível, virtualização ausente ou tempo esgotado | `wsl-error` | Erro original, **Verificar novamente** e **Salvar diagnóstico** |
+| Falha não reconhecida da lista, com `--version` funcionando | WSL disponível, lista desconhecida | Preparação com a conferência de propriedade que já existia |
+| Falha não reconhecida da lista e de `--version` | `wsl-error` (`unknown`) | Erro original, com **Habilitar WSL no Windows** também disponível |
+
+A resposta original do WSL entra no diagnóstico uma vez, para que **Salvar diagnóstico** a inclua. O padrão de nomes de mensagem cobre português, inglês e espanhol; os códigos de erro valem para qualquer idioma.
+
+**Edição manual.** Saíram deste repositório os lançadores `.bat`, `LEIA_PRIMEIRO.md`, `bundle/run.bat`, `bundle/wait_for_server.ps1`, `bundle/install_wsl_dependencies.sh`, os empacotadores `scripts/ops/build_release.py`, `build_bundle_wsl.sh` e `test_bundle_wsl.sh` com o teste do empacotador, os lançadores Linux `install_linux.sh`, `run_linux.sh` e `uninstall_linux.sh`, e os guias `docs/installation-reproducibility.md` e `docs/instalacao-do-zero.md`. A seção de recursos e limites passou para `docs/uso-e-bancos.md`, que também é a ajuda exibida no painel. O README, o README em inglês e o guia do Desktop descrevem um único percurso: instalador `.exe`, menu Iniciar, preparação do ambiente e **Abrir Gene-In**. Os componentes usados pela preparação (`bundle/install_wsl.sh`, `install_environment.sh`, `verify_environment.py`, `run.sh`) permanecem, e a receita `desktop/environment-recipe.json` não mudou.
+
+| Verificação (Linux, Node 22, Python 3.13) | Resultado |
+|---|---:|
+| Testes Node do Desktop, com 6 regressões novas da detecção | 43 passaram, 11 exigem Windows |
+| Testes Python do Desktop | 59 passaram |
+| Testes JavaScript do painel | 35 passaram |
+| `scripts/tests` sem trilhas de otimização | 669 passaram, 16 pulados |
+| `tests/` | 150 passaram |
+| Tela de preparação renderizada no Chromium com os quatro estados simulados | Uma ação principal por estado |
+
+**Limites.** Os padrões de mensagem foram escritos a partir das mensagens e códigos publicados do WSL, sem um Windows real nesta rodada. Falta testar no PC que apresentou o problema, depois em Windows 11 com WSL e Ubuntu existentes, com WSL sem distribuições e sem WSL, conferindo em cada caso a abertura pelo menu Iniciar, a preparação e, na atualização, os dados do Desktop e as outras distribuições. A verificação empacotada (`verify-production-setup.cjs`) agora espera o rótulo **Habilitar WSL no Windows** e só roda no CI Windows.
+
 ## 20/11/2026 — vínculo do laudo e da consulta customizada
 
 As correções do motor (`186f6a6` e `0114677`) foram aplicadas ao Desktop (`240f212` e `589eb50`). A regressão do laudo cobre a abertura da execução acompanhada quando há uma mais recente e a mensagem para um identificador ausente. As 15 regressões do banco customizado cobrem consulta e coleção divergentes, escolha do mesmo prefixo para preparar e analisar, recibos antigos, troca de geração na fila e proteção da geração em uso.

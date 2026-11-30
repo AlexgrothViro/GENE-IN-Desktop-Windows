@@ -338,20 +338,6 @@ KMER_PTV ?= 51
 ptv-enriched-run: bowtie2-index blastdb
 	STOP_AFTER_ALIGN=$(STOP_AFTER_ALIGN) ./scripts/legacy/ptv/enriched_run.sh "$(SAMPLE)" "$(KMER_PTV)"
 
-# ---- Bundle WSL (micromamba) ----
-BUNDLE_TAG ?= dev
-
-.PHONY: bundle-wsl test-bundle-wsl test-all
-
-bundle-wsl:
-	bash scripts/ops/build_bundle_wsl.sh "$(BUNDLE_TAG)"
-
-test-bundle-wsl:
-	bash scripts/ops/test_bundle_wsl.sh "$(BUNDLE_TAG)"
-
-test-all: test test-bundle-wsl
-
-
 # Gera índice Bowtie2 do hospedeiro em ref/host/sus_scrofa_bt2*
 # (A pipeline hoje procura por ref/host/sus_scrofa_bt2.1.bt2)
 host-db:

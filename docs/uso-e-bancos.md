@@ -6,7 +6,7 @@ Quem analisa escolhe o índice do hospedeiro e o FASTA ou o perfil do banco. Per
 |---|---|
 | Tarefa/uso, resolução taxonômica, catálogo e versão, plataforma/biblioteca, matrizes, significado de poucas reads, interferentes, custo dos erros | PENDENTE DE DECISÃO DO AUTOR |
 
-Instale o [ambiente científico](installation-reproducibility.md) e abra `ABRIR_GENEIN.bat` no Windows ou `bash run_linux.sh` no Linux. Os exemplos abaixo usam a CLI da 2.0.2, caminhos Linux e arquivos que devem ser substituídos pelos da sua análise.
+No Gene-In Desktop, instale pelo instalador `.exe`, abra o aplicativo pelo menu Iniciar, prepare o ambiente e clique em **Abrir Gene-In**; o [guia do Desktop](desktop/LEIA-ME.md) descreve esse percurso. As opções abaixo estão no painel. Os exemplos de linha de comando mostram os parâmetros equivalentes da CLI 2.0.2, com caminhos Linux e arquivos que devem ser substituídos pelos da sua análise; a CLI e a instalação manual estão documentadas no repositório original.
 
 ## Utilidades e escolha de entrada
 
@@ -87,7 +87,7 @@ bash bundle/run.sh genein run \
   --spades-params='-m 4' --evidence-v2 --threads 2
 ```
 
-`-m 4` é um exemplo de limite em GB do SPAdes, não um requisito universal. Verifique a compatibilidade com a biblioteca e os [limites de recursos](installation-reproducibility.md#recursos-e-limites).
+`-m 4` é um exemplo de limite em GB do SPAdes, não um requisito universal. Verifique a compatibilidade com a biblioteca e os [limites de recursos](#recursos-e-limites).
 
 ## FASTA já montado
 
@@ -198,3 +198,16 @@ Na 2.0.2, a tabela completa é gravada em fluxo e o resumo acumula somente o mel
 `WEAK_RECOVERABLE` aparece como `REVIEW` na exportação clássica. Contagens de sequências repetidas não demonstram moléculas independentes. `total_nonredundant_reference_bp` usa a união de posições por referência/segmento entre loci, orientações e perfis; mede bases alinhadas, sem confirmar origem. Consulte `reference_coverage.by_reference` e não some referências distintas como cobertura de um único genoma.
 
 Preserve entradas e hashes, configuração resolvida, manifestos dos bancos, logs, relatórios e exportações. Nenhum candidato acima do limiar nas condições da análise não exclui a presença do alvo na amostra. Veja os [limites de validação](validacao.md) e [como citar a execução](citacao.md).
+
+## Recursos e limites
+
+Não há um requisito universal de RAM, tempo ou disco validado para toda biblioteca. Comece com uma amostra pequena e controles conhecidos. Escolha threads e memória conforme o montador e a capacidade disponível; os parâmetros não são ajustados automaticamente para garantir o término.
+
+Uma amostra de 300.000 pares produziu cerca de 30 milhões de HSPs. O diagnóstico usa **45 GB livres no mesmo sistema de arquivos** como aviso para dados desse porte. As etapas pesadas também conferem suas estimativas de espaço antes de iniciar e durante a escrita. Esse valor vem de medições de engenharia guardadas em `docs/desenvolvimento/` no repositório Git; não é garantia de capacidade para qualquer amostra.
+
+Na 2.0.2, a deduplicação do BLAST do resgate usa SQLite em disco, e exportação e validação do resumo percorrem as linhas sem manter uma lista de todos os hits. O filtro preserva as duas passagens e os hashes em fluxo da 2.0.1; suas alterações melhoram o tratamento de falhas, sem atribuir a ele uma nova redução de RAM. O contrato da entrada permanece: raw ausente encerra com erro; arquivo existente vazio produz somente cabeçalhos. Ainda ficam em memória sequências, metadados, identificadores e o melhor hit de cada candidato. Garanta espaço e permissão de escrita tanto para a saída quanto para o diretório temporário efetivo (`TMPDIR`, quando definido). Falha no banco temporário não aciona uma cópia integral da tabela em memória. O custo de disco e a RAM total continuam dependendo da entrada e das demais ferramentas; veja a [nota da integração](integracao-memoria-22out.md).
+
+O metaSPAdes preserva o parâmetro `-m 64`; quando ele excede a memória disponível, o programa avisa. A redução automática não foi implementada. O BLAST convencional continua sem divisão em blocos; o bloco de 256 queries pertence à busca curta. O Velvet pode produzir montagens diferentes com as mesmas entradas e configuração. Os limites preservados estão em `docs/desenvolvimento/` no repositório Git.
+
+Falhas de memória, espaço ou ferramentas precisam ser resolvidas antes de repetir a análise em uma pasta nova. SIGTERM permite tratamento e limpeza; SIGKILL e desligamento abrupto não podem ser tratados pelo próprio processo.
+

@@ -6,7 +6,7 @@
 | Comando usa outra cópia do projeto | Confira `python -c 'import genein; print(genein.__file__)'`. Reinstale o checkout atual nesse ambiente. O wrapper do bundle seleciona sua própria fonte. |
 | Ambiente existente diverge do lock | Use `GENEIN_BUNDLE_DIR` com um diretório novo e repita a instalação. Consulte o diagnóstico antes de reutilizar um prefixo. |
 | Erro de rede ao instalar | Confira acesso aos canais Conda e ao PyPI. Para pip offline, forneça `GENEIN_WHEELHOUSE` com os wheels correspondentes ao lock. |
-| WSL ausente ou acesso negado | Confira a instalação do WSL/Ubuntu e as permissões Windows. Execute o instalador com uma conta autorizada para configurar os requisitos. |
+| WSL ausente ou acesso negado | No Gene-In Desktop, siga a ação da tela de ambiente: **Habilitar WSL no Windows** quando o WSL está ausente; **Verificar novamente** e **Salvar diagnóstico** quando há erro de acesso, serviço ou virtualização. Compare com `wsl --list --verbose` no PowerShell da mesma conta; veja o [guia do Desktop](desktop/LEIA-ME.md). |
 | Banco BLAST rejeitado | Confira prefixo, arquivos do índice e manifesto `.db-manifest.json`. Use o gerenciador de bancos ou a preparação documentada. |
 | Resultado já existe | Escolha um diretório de saída novo para a execução; os resultados são preservados. |
 | Falta de espaço, erro de SQLite ou de escrita temporária no resgate | Confira espaço, cota e permissões no sistema de arquivos da saída e no diretório temporário efetivo, incluindo `TMPDIR` quando definido. Libere recursos ou escolha um caminho apropriado antes de repetir em uma saída nova. A deduplicação não recorre à tabela inteira em RAM quando SQLite falha. Preserve o log; falha técnica não é ausência de candidatos. |

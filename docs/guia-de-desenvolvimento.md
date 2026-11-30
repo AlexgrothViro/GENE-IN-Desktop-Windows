@@ -23,7 +23,7 @@ python -m pytest -q tests scripts/tests --ignore=scripts/tests/test_validation_t
 node --test dashboard/tests/js_modules.test.mjs
 ```
 
-Para as verificações com ferramentas reais, use o ambiente científico [registrado](installation-reproducibility.md):
+Para as verificações com ferramentas reais, use o ambiente científico fixado pelos locks (`environment.linux-64.explicit.txt` e `requirements.lock.txt`), o mesmo que o Desktop instala:
 
 Execute a suíte operacional numa cópia obtida por `git clone`. Ela também verifica o módulo experimental de mapeamento direto, cuja proveniência exige um commit Git resolvível e registra alterações locais. Um ZIP sem `.git` continua adequado ao processamento canônico e à recuperação de fragmentos, mas não satisfaz esse requisito do experimento de mapeamento direto.
 
@@ -40,6 +40,6 @@ Código de saída 77 significa ferramenta operacional ausente e teste não execu
 
 Na preparação desta distribuição, use somente `all-safe` ou suas trilhas de engenharia, sintética, competitiva e operacional. O arquivo excluído importa módulos de otimização científica e não faz parte dessa verificação. Não execute essas trilhas experimentais como etapa de instalação ou lançamento.
 
-Para gerar uma distribuição da fonte, registre as mudanças em commit e execute `python3 scripts/ops/build_release.py --output-dir /caminho/pasta_nova`. O comando usa somente arquivos rastreados, recusa sobrescrita e verifica cada membro de ZIP/tar.gz. Bancos, dados, configurações locais e caches não entram no pacote. Confira o arquivo fechado e os recibos da execução extraída conforme o [guia de citação](citacao.md) e o `SOURCE_COMMIT` do pacote.
+O instalador Windows é gerado em `desktop/` com `npm ci` e `npm run dist`, a partir de um commit limpo; veja o [guia do Desktop](desktop/LEIA-ME.md#desenvolvimento-e-pacote). Bancos, dados, configurações locais e caches não entram no pacote. A distribuição ZIP da edição manual é gerada no repositório original.
 
 Mudanças devem identificar produtores e consumidores dos contratos, preservar saídas anteriores e usar verificações que cubram os modos de falha envolvidos. Evite alterar parâmetros científicos para fazer os testes ou um benchmark produzir resultado favorável.
