@@ -12,6 +12,8 @@ O braço do Builder existia só nos branches `trabalho/software-builder` e `trab
 
 **Defeito corrigido: ferramentas fora do PATH.** O Builder procura `minimap2` e `megahit` no PATH, que durante uma análise é o do ambiente científico, não o do ambiente separado. O adaptador passou a pôr o diretório do Builder à frente do PATH quando as ferramentas estão ao lado dele. Medido: o roteador completou com `PATH` sem o `builder-env`, achando o Builder só por `GENEIN_BUNDLE_DIR`.
 
+**Defeito corrigido: amostra single-end quebrava o braço.** A 1.0.0 monta só leituras pareadas. Com uma amostra single-end, `builder_argv` levantava `ValueError` fora de qualquer tratamento, e o usuário via um traceback de Python, sem registro de proveniência. Agora o adaptador responde com mensagem explícita, grava `BUILDER_STATUS="FAILED"` e sai com código 2, sem acionar outro montador. Achado pela suíte completa, que também mostrou que o teste do braço fixava o padrão `v1` ao proibir `-t` na entrada simples; essa asserção passou a cobrir apenas `--r2` e `--single`, que continuam proibidos.
+
 **Instalação no Desktop.** O instalador do motor clona o repositório privado por Git, o que falha na máquina de quem não tem acesso, e o Desktop não tem terminal. Então: a fonte do Builder (MIT, 196 KB) está embutida em `third_party/genein-builder/`, com o commit em `COMMIT`; `desktop/linux/install-builder.sh` cria o ambiente separado a partir de `third_party/builder-env.linux-64.explicit.txt`; e a tela de ambiente ganhou **Instalar montador Builder…**, com confirmação, disponível só com o ambiente pronto e o painel encerrado.
 
 **Tamanho do ambiente separado.** Medido: `minimap2=2.28` + `megahit=1.2.9` num prefixo com Python 3.11 custam **541 MB**, porque `k8` (dependência do minimap2, usada só pelo `paftools.js`, que o Builder não chama) arrasta `sysroot_linux-64` e `kernel-headers_linux-64`. Fixando `k8=0.2.5`, que não tem essa dependência, o custo cai para **43 MB** e o prefixo completo fica em **223 MB**. O lock registra esse motivo.
@@ -31,6 +33,7 @@ O braço do Builder existia só nos branches `trabalho/software-builder` e `trab
 | Testes Node do Desktop, com 2 regressões novas do braço | 41 passaram, 11 exigem Windows |
 | Testes Python do Desktop | 59 passaram |
 | `shellcheck --severity=warning` em todos os `.sh` | sem avisos |
+| `make test` completo (engenharia) | 729 + 150 passaram; braço do Builder, Bash, compilação Python e JS do painel OK |
 
 **Limites.** Nada disto foi executado em Windows: a instalação pelo botão, o download dos 223 MB dentro da distribuição WSL e a escolha do Builder pelo painel seguem sem ensaio. Os pares não montados que o Builder entrega continuam sem uso pelo Gene-In, porque o coletor desta versão não os aceita. O filtro próprio do Builder não é acionado por esta integração. Se o Gene-In identifica mais com a saída do Builder do que sem ela continua uma pergunta aberta, não medida, aqui e no repositório do Builder.
 

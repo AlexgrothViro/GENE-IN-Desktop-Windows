@@ -96,3 +96,29 @@ class PackagedCommitTests(unittest.TestCase):
     def test_without_the_record_the_absence_of_git_stays_visible(self):
         with patch.object(adapter, "packaged_commit", return_value=""):
             self.assertEqual(adapter.manifest_commit({"commit": "sem git"}), "sem_git")
+
+
+class SingleEndRefusalTests(unittest.TestCase):
+    """1.0.0 assembles paired reads only; a single-end sample must not crash the arm."""
+
+    def _fake_builder(self, directory: Path) -> Path:
+        executable = directory / "genein-builder"
+        executable.write_text('#!/bin/sh\nprintf "genein-builder 1.0.0\\n"\n')
+        executable.chmod(0o755)
+        return executable
+
+    def test_single_end_is_an_explicit_error_with_a_provenance_record(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            executable = self._fake_builder(root)
+            outdir = root / "out"
+            with patch.dict(os.environ, {"GENEIN_BUILDER_BIN": str(executable)}), \
+                 contextlib.redirect_stderr(io.StringIO()) as captured:
+                code = adapter.run_builder(outdir=outdir, read1=root / "R1.fastq.gz", read2=None)
+            self.assertEqual(code, 2)
+            self.assertIn("exige leituras pareadas", captured.getvalue())
+            self.assertIn("nenhum outro montador", captured.getvalue())
+            provenance = (outdir / "builder_provenance.env").read_text(encoding="utf-8")
+            self.assertIn('BUILDER_STATUS="FAILED"', provenance)
+            self.assertIn('BUILDER_VERSION="1.0.0"', provenance)
+            self.assertFalse((outdir / "contigs.fasta").exists())

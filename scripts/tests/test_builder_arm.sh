@@ -348,7 +348,8 @@ grep -q 'BUILDER_MOTOR deve ser v1 ou megahit' "$TMP_DIR/work/logs/assembly/BUIL
 [[ ! -e "$TMP_DIR/badmotor.args" ]] || fail "badmotor: Builder foi chamado"
 no_other_assembler badmotor
 
-# Entrada simples: --r1 e nada de --r2, --single ou -t.
+# Entrada simples no contrato legado: --r1 e nada de --r2 nem --single.
+# A 1.0.0 recusa entrada simples; o teste do executavel simulado cobre a 0.4.0.
 mkdir -p "$TMP_DIR/single"
 PATH="$TMP_DIR/bin:$PATH" \
   env -u R1 -u R2 -u SAMPLE_R1 -u SAMPLE_R2 -u BUILDER_MOTOR \
@@ -364,10 +365,8 @@ grep -qx -- "$TMP_DIR/R1.fastq.gz" "$TMP_DIR/single.args" || fail "single: camin
 if grep -qx -- '--hospedeiro' "$TMP_DIR/single.args"; then
   fail "single: o adaptador nao deve presumir hospedeiro"
 fi
-if grep -qx -- '--r2' "$TMP_DIR/single.args" \
-  || grep -qx -- '--single' "$TMP_DIR/single.args" \
-  || grep -qx -- '-t' "$TMP_DIR/single.args"; then
-  fail "single: --r2, --single ou -t foi passado"
+if grep -qx -- '--r2' "$TMP_DIR/single.args" || grep -qx -- '--single' "$TMP_DIR/single.args"; then
+  fail "single: --r2 ou --single foi passado"
 fi
 grep -q 'class=fragment|source_id=f36|len=36' "$TMP_DIR/single/BUILDERFIX_builder/contigs.fasta"
 

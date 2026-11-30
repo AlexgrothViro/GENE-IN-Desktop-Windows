@@ -502,15 +502,28 @@ def run_builder(
     # 1.0.0 requires a brand-new output directory, so it gets a subdirectory of the temporary one.
     raw = raw_parent / "saida" if modern else raw_parent
     try:
-        argv = builder_argv(
-            executable,
-            output=raw,
-            read1=read1,
-            read2=read2,
-            motor=effective_motor,
-            threads=threads,
-            version=version,
-        )
+        try:
+            argv = builder_argv(
+                executable,
+                output=raw,
+                read1=read1,
+                read2=read2,
+                motor=effective_motor,
+                threads=threads,
+                version=version,
+            )
+        except ValueError as exc:
+            # A single-end sample with 1.0.0 is a configuration error, not a crash.
+            write_atomic(
+                provenance_path,
+                provenance_text("FAILED", version=version, motor=effective_motor),
+            )
+            print(
+                f"{exc}. Escolha outro montador para esta amostra; "
+                "nenhum outro montador sera acionado automaticamente.",
+                file=sys.stderr,
+            )
+            return 2
         print("[INFO] genein-builder " + " ".join(argv[1:]), file=sys.stderr)
         completed = subprocess.run(
             argv, check=False, text=True, capture_output=True, env=builder_environment(executable),
