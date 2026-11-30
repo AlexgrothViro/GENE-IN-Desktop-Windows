@@ -212,7 +212,8 @@ no_other_assembler() {
   [[ ! -e "$TMP_DIR/$result.velvet" ]] || fail "$result: velvet foi acionado"
 }
 
-MOCK_BUILDER_MODE=ok run_router builder success
+# Contrato legado v1, pedido explicitamente: sem -t.
+BUILDER_MOTOR_TEST=v1 MOCK_BUILDER_MODE=ok run_router builder success
 META="$TMP_DIR/success/BUILDERFIX_assembly/assembly_metadata.env"
 FASTA="$TMP_DIR/success/BUILDERFIX_assembly/contigs.fa"
 [[ -s "$FASTA" ]] || fail "success: FASTA canonico vazio"
@@ -260,6 +261,14 @@ assert text.count(">") == 2
 assert sequences.count("A" * 240) == 1, sequences
 assert len(set(sequences)) == len(sequences)
 PY
+
+# Caminho do painel: nenhum BUILDER_MOTOR definido. O padrao e o MEGAHIT e as threads chegam a ele.
+THREADS_TEST=4 MOCK_BUILDER_MODE=ok run_router builder default
+META="$TMP_DIR/default/BUILDERFIX_assembly/assembly_metadata.env"
+grep -q 'ASSEMBLY_FAILURE_TYPE="NONE"' "$META" || fail "default: montagem deveria concluir"
+grep -q 'BUILDER_MOTOR="megahit"' "$META" || fail "default: o roteador nao deve impor v1"
+[[ "$(paste -sd' ' "$TMP_DIR/default.args")" == *"--motor megahit -t 4"* ]] \
+  || fail "default: THREADS do painel nao virou -t"
 
 BUILDER_MOTOR_TEST=megahit THREADS_TEST=3 MOCK_BUILDER_MODE=ok run_router builder megahit
 META="$TMP_DIR/megahit/BUILDERFIX_assembly/assembly_metadata.env"
