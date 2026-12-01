@@ -9,7 +9,15 @@ O PR #9 foi fundido na branch do PR #8 (`claude/builder-montador`), que já esta
 - os fragmentos restritos do Builder seguem a regra da 0.1.8: ficam fora por padrão e só entram com `GENEIN_BUILDER_INCLUDE_RESTRICTED=1`, a mesma variável do adaptador (antes, o coletor os acrescentava sempre pelo manifesto);
 - o manifesto do Builder 1.0.1, o embutido, é aceito.
 
-Testes: `scripts/tests/test_candidate_query_sizes.py` cobre o padrão sem restritos e a inclusão com a variável. As medições da seção abaixo foram feitas antes desses ajustes, com os restritos incluídos; nada foi rodado em Windows nem em dado real.
+Testes e remedições após os ajustes de compatibilidade (01/12/2026):
+
+- **Windows 11 (`node v24.13.0`, `npm --prefix desktop test`):** 58 passaram, 0 falharam, 1 ignorado (`the optional Builder installs into its own prefix...`, teste Linux/WSL).
+- **Builder 1.0.1 embutido real (`third_party/genein-builder/src` em `pcv2_pequeno`, 59 pares):** concluiu com `14` contigs (`>= 200 pb`), `10` fragmentos curtos (`50–199 pb`), `0` restritos e `0` pares não montados (`manifesto_execucao.json`).
+- **A/B real com BLAST/Bowtie2/Samtools (`verify_query_sizes_real.py --builder-manifest` contra `origin/main`):** rota curta com `10 -> 10` consultas e `0` diferenças científicas nos 9 artefatos (`30 -> 30` candidatos, `18` linhas de empate, nível `DETECTED`); rotas longas `2 -> 4` consultas (`[150, 150, 350, 1770]`), `4` ocorrências de leitura, `1` template, `2` inícios; sobre a saída real do Builder `1.0.1` (`pcv2_pequeno`), `24 -> 24` consultas únicas (`merged_occurrences = 14`, `restricted_occurrences = 0`, `resource_precheck = PASSED`).
+- **Padrão sem restritos no manifesto do Builder `1.0.1` (2 registros em `fragmentos_restritos.fasta`):** sem `GENEIN_BUILDER_INCLUDE_RESTRICTED`, `14` queries (`restricted_occurrences = 0`, restritos excluídos por padrão); com `GENEIN_BUILDER_INCLUDE_RESTRICTED=1`, `16` queries (`restricted_occurrences = 2`).
+- **Pytest e ShellCheck no branch atualzado:** `test_candidate_query_sizes.py`, `test_spdx_headers.py` e `test_u18_byte_parity.py` → `15 passed in 0.32s`; `shellcheck --severity=warning scripts/pipeline/sample_steps.sh` sem avisos.
+
+Nota: o ensaio A/B `verify_query_sizes_real.py` usa o painel sintético real e o conjunto de exemplo `pcv2_pequeno` com ferramentas reais (BLAST/Bowtie2/Samtools/Builder); validação biológica em amostras clínicas/de campo reais permanece pendente.
 
 ## 30/11/2026 — coletor de qualquer tamanho (mudança científica)
 
