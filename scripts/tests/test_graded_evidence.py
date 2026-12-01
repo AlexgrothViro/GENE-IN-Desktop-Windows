@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 import pytest
 from scripts.evidence.graded_evidence import canonical_level, grade, negative_reference_support, render_grades
 

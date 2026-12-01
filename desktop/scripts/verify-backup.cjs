@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Synthetic backup check against the explicitly created verification distribution.
 const fs=require('node:fs/promises');
 const path=require('node:path');

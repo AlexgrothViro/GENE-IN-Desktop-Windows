@@ -14,4 +14,8 @@ python3 scripts/ux_dashboard.py --host 127.0.0.1 --port 8000 --strict-port
 
 A lógica fica em `scripts/dashboard/server.py`: `_windows_listener_ports` consulta o Windows e `_bind_server` faz as tentativas limitadas de abertura. Erros alheios à disponibilidade/permissão da porta continuam sendo propagados. Os testes ficam em `scripts/tests/test_dashboard_server.py`.
 
+## Chave de sessão
+
+Este documento vale para o painel aberto por `make ux` ou `scripts/ux_dashboard.py`. Cada início gera uma chave nova, impressa na URL (`http://127.0.0.1:PORTA/?t=CHAVE`); na primeira abertura ela vira um cookie `HttpOnly; SameSite=Strict`. Sem esse cookie, ou com `Host`, `Origin` ou `Sec-Fetch-Site` de outro site, o painel responde 403. Dentro do Gene-In Desktop, o aplicativo usa a própria sessão e não precisa desse endereço.
+
 O servidor permanece restrito a loopback. Nenhum processo que ocupa outra porta é encerrado.

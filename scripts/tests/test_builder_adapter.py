@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Contrato do adaptador opcional genein-builder 0.4.0, sem o pacote privado."""
 from __future__ import annotations
 
@@ -120,8 +121,9 @@ class BuilderConversionTests(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             fragment_dir = builder_layout(root)
-            fasta, counts = builder_adapter.convert_builder_products(root / "contigs.fasta", fragment_dir)
-        self.assertEqual(counts, {"contigs": 1, "fragments": 3, "dropped_lt20": 1})
+            fasta, counts = builder_adapter.convert_builder_products(
+                root / "contigs.fasta", fragment_dir, with_restricted=True)
+        self.assertEqual(counts, {"contigs": 1, "fragments": 3, "dropped_lt20": 1, "restricted_excluded": 0})
         records = [block for block in fasta.split(">") if block]
         self.assertEqual(len(records), 4)
         sequences = ["".join(block.splitlines()[1:]) for block in records]
@@ -136,6 +138,19 @@ class BuilderConversionTests(unittest.TestCase):
         self.assertIn(f"class=fragment|source_id=edge|len=20|faixa=lt31|restricao={MARK}", records[3])
         self.assertNotIn("G" * 12, fasta)
         self.assertNotIn("<", fasta)
+
+    def test_restricted_fragments_stay_out_by_default_and_are_counted(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fragment_dir = builder_layout(root)
+            fasta, counts = builder_adapter.convert_builder_products(root / "contigs.fasta", fragment_dir)
+            with patch.dict(os.environ, {builder_adapter.INCLUDE_RESTRICTED_ENV: "1"}):
+                included, _ = builder_adapter.convert_builder_products(root / "contigs.fasta", fragment_dir)
+        self.assertEqual(counts, {"contigs": 1, "fragments": 1, "dropped_lt20": 0, "restricted_excluded": 3})
+        self.assertNotIn("source_id=f36", fasta)
+        self.assertNotIn(MARK, fasta)
+        self.assertIn("source_id=f36", included)
+        self.assertIn('BUILDER_RESTRICTED_EXCLUDED="3"', builder_adapter.provenance_text("OK", counts))
 
     def test_contig_absent_or_different_in_fragments_is_rejected(self):
         for name, sequence in (("NODE_9", "A" * 240), ("NODE_1", "C" * 240)):
@@ -180,7 +195,7 @@ class BuilderConversionTests(unittest.TestCase):
     def test_empty_and_zero_byte_products_publish_no_sequence(self):
         fasta, counts = builder_adapter.convert_builder_products(None, None)
         self.assertEqual(fasta, "")
-        self.assertEqual(counts, {"contigs": 0, "fragments": 0, "dropped_lt20": 0})
+        self.assertEqual(counts, {"contigs": 0, "fragments": 0, "dropped_lt20": 0, "restricted_excluded": 0})
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             fragment_dir = root / "fragmentos"
@@ -471,7 +486,8 @@ class BuilderMockRunTests(unittest.TestCase):
 
     def test_ok_records_installed_version_and_manifest_commit(self):
         with TemporaryDirectory() as tmp:
-            code, outdir, stderr = self.run_mock(Path(tmp), "ok", env={"MOCK_COMMIT": OTHER_COMMIT})
+            code, outdir, stderr = self.run_mock(Path(tmp), "ok", env={
+                "MOCK_COMMIT": OTHER_COMMIT, builder_adapter.INCLUDE_RESTRICTED_ENV: "1"})
             self.assertEqual(code, 0)
             provenance = self.provenance(outdir)
             self.assertIn('BUILDER_STATUS="OK"', provenance)
@@ -498,6 +514,12 @@ class BuilderMockRunTests(unittest.TestCase):
             self.assertIn('BUILDER_STATUS="SO_FRAGMENTOS"', provenance)
             self.assertIn(f'BUILDER_COMMIT="{PIN}"', provenance)
             self.assertNotIn("difere do fixado", stderr)
+            # The only product is a restricted fragment, which stays out by default.
+            self.assertIn('BUILDER_RESTRICTED_EXCLUDED="1"', provenance)
+            self.assertNotIn("source_id=f36", (outdir / "contigs.fasta").read_text(encoding="utf-8"))
+        with TemporaryDirectory() as tmp:
+            code, outdir, _ = self.run_mock(Path(tmp), "short", env={builder_adapter.INCLUDE_RESTRICTED_ENV: "1"})
+            self.assertEqual(code, 0)
             self.assertIn("class=fragment|source_id=f36|len=36|faixa=31-49",
                           (outdir / "contigs.fasta").read_text(encoding="utf-8"))
 

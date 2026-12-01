@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 'use strict';
 // Launch the delivered executable with its unchanged production entry point.
 const fs=require('node:fs/promises');

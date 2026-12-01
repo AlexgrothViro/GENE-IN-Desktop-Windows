@@ -1,6 +1,6 @@
 # Integração de memória — Gene-In 2.0.2
 
-A 2.0.2 adapta o processamento em disco à distribuição pública 2.0.1, preservando seus resultados, metadados de referência e identidade. A base é o commit `96f0932884ae2e8ebe6b580b0c33fbaffc048266`. A integração está na main desde o PR #2 (`572a827`); o instalador (PR #3) também já está na main. Cite o commit realmente usado no [repositório](https://github.com/AlexgrothViro/GENE-IN-2.0.0).
+A 2.0.2 adapta o processamento em disco à distribuição pública 2.0.1, preservando seus resultados, metadados de referência e identidade. A base é o commit `96f0932884ae2e8ebe6b580b0c33fbaffc048266`. A integração está na main desde o PR #2 (`572a827`); o instalador (PR #3) também já está na main. Cite o commit realmente usado no [repositório](https://github.com/AlexgrothViro/Gene-In).
 
 O objetivo permanece recuperar e organizar sequências candidatas para pesquisa e revisão humana. Esta integração não acrescenta uma avaliação biológica, não repete o piloto e não incorpora o Gene-In Builder, que continua em desenvolvimento separado.
 
@@ -28,7 +28,7 @@ A versão de software é `2.0.2`. O arquivo `VERSION` e `pipeline_version` conti
 
 A integração evita reter todas as linhas de HSP nas etapas alteradas. Ainda há estruturas em RAM por sequência, candidato, identificador e catálogo; montadores e ferramentas externas têm suas próprias exigências. Um ensaio sintético de recursos mede somente o cenário, a fonte e o ambiente ali registrados. Não estabelece um teto universal de RAM, capacidade para qualquer biblioteca ou tempo garantido de execução.
 
-SQLite temporário, arquivos intermediários, ledger e saídas continuam consumindo disco. Confira espaço, cota e permissões tanto na saída quanto no diretório temporário efetivo; `TMPDIR`, quando definido, deve apontar a um local apropriado. A mensagem de falta de espaço, inclusive `database or disk is full`, é falha técnica e exige conferir o log. Ela não equivale a ausência de candidatos. Uma nova tentativa usa outra pasta de saída após resolver a causa. A atualização não elimina os demais custos de disco nem altera automaticamente parâmetros de montadores. Veja [instalação e recursos](installation-reproducibility.md#recursos-e-limites) e [solução de problemas](solucao-de-problemas.md).
+SQLite temporário, arquivos intermediários, ledger e saídas continuam consumindo disco. Confira espaço, cota e permissões tanto na saída quanto no diretório temporário efetivo; `TMPDIR`, quando definido, deve apontar a um local apropriado. A mensagem de falta de espaço, inclusive `database or disk is full`, é falha técnica e exige conferir o log. Ela não equivale a ausência de candidatos. Uma nova tentativa usa outra pasta de saída após resolver a causa. A atualização não elimina os demais custos de disco nem altera automaticamente parâmetros de montadores. Veja [recursos e limites](uso-e-bancos.md#recursos-e-limites) e [solução de problemas](solucao-de-problemas.md).
 
 ## Medição sintética de memória e paridade
 

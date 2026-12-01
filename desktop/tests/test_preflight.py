@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Portable contract tests. No WSL, apt, compiler or scientific tool is started."""
 import importlib.util
 import json

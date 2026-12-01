@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Preparation decisions made before WSL is touched: disk space, data location, cleanup.
 const {test}=require('node:test');
 const assert=require('node:assert/strict');

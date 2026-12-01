@@ -1,5 +1,13 @@
 # Histórico de entregas
 
+## 2026-12-01 — correções da revisão de QA antes da release
+
+- Mesmas correções aplicadas ao motor público: injeção pelo nome do FASTQ no painel (`make ux`), chave de sessão e conferência de `Host`/`Origin` no painel fora do aplicativo, teto de memória do SPAdes/metaSPAdes, `TMPDIR` dentro da saída, remapeamento sem SAM completo, checagens de espaço, entradas inválidas recusadas antes da saída, SIGHUP, banco protegido durante a análise, `db` interrompido sem resto, cancelamento no início do Evidence, CI fixado por SHA e cabeçalhos SPDX. O servidor do aplicativo continua com a própria sessão.
+- Identidade: o motor do Desktop passa a se chamar `2.0.2+desktop.0.1.8`, porque não é o mesmo código do motor público 2.0.2; `desktop/BASE.json` registra a base real (`8f8891e`). Isso muda a identidade do ambiente: a próxima preparação instala o ambiente de novo, uma vez. `CITATION.cff` e `RELEASE.json` são do Desktop; cite a versão e o commit do Desktop.
+- Builder: os `fragmentos_restritos` (< 50 pb, especificidade não validada) deixam de entrar nas consultas por padrão, como pede o README do Builder; a proveniência registra quantos ficaram de fora (`BUILDER_RESTRICTED_EXCLUDED`). `GENEIN_BUILDER_INCLUDE_RESTRICTED=1` volta ao comportamento anterior. Um cancelamento do montador Builder remove a pasta temporária. O diagnóstico mostra a versão real do Builder.
+- Windows: `wsl.exe` e `powershell.exe` são chamados pelo caminho de `System32`; o workflow do instalador tem `permissions: contents: read`.
+- Textos: README com requisitos de memória e disco, origem do instalador e conferência do SHA-256 (o instalador não é assinado); `docs/validacao.md` atualizado para a 0.1.8, com o Builder incluído e sem os campos pendentes; "identificação viral" retirada do guia; links quebrados para os guias Linux apontam para o repositório do motor (`Gene-In`); nome de usuário e de VM retirados dos registros; `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` e `SECURITY.md`.
+
 ## 2026-12-01 — documentação para publicação e licença GPL-3.0
 
 - Licença alterada de Gene-In Limited Public Use License v1.0 para **GNU GPL v3.0 ou posterior**. As versões anteriores continuam com a licença em que foram distribuídas.

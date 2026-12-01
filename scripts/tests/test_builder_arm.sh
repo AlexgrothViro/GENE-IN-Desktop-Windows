@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Braço builder no roteador, com o executável 0.4.0 simulado e a fixture pipeline_e2e.
 set -euo pipefail
 
@@ -219,8 +220,13 @@ FASTA="$TMP_DIR/success/BUILDERFIX_assembly/contigs.fa"
 [[ -s "$FASTA" ]] || fail "success: FASTA canonico vazio"
 grep -q 'class=contig|source_id=NODE_1|len=240|faixa=ge200|restricao=nenhuma|k=31|tool=genein-builder' \
   "$FASTA" || fail "success: cabeçalho de contig"
+# Restricted fragments (< 50 bp, specificity not validated) stay out by default and are counted.
+! grep -q 'source_id=f36' "$FASTA" || fail "success: fragmento restrito publicado sem pedido"
+grep -q 'BUILDER_RESTRICTED_EXCLUDED="2"' "$META" \
+  || fail "success: contagem de restritos excluidos"
+GENEIN_BUILDER_INCLUDE_RESTRICTED=1 BUILDER_MOTOR_TEST=v1 MOCK_BUILDER_MODE=ok run_router builder success_restricted
 grep -q 'class=fragment|source_id=f36|len=36|faixa=31-49|restricao=ESPECIFICIDADE_NAO_VALIDADA|k=31|tool=genein-builder' \
-  "$FASTA" || fail "success: cabeçalho de fragmento"
+  "$TMP_DIR/success_restricted/BUILDERFIX_assembly/contigs.fa" || fail "success: cabeçalho de fragmento restrito com GENEIN_BUILDER_INCLUDE_RESTRICTED=1"
 grep -q 'ASSEMBLER_USED="builder"' "$META"
 grep -q 'ASSEMBLER_REQUESTED="builder"' "$META"
 grep -q 'ASSEMBLY_FALLBACK=0' "$META"
@@ -231,8 +237,8 @@ grep -q "BUILDER_COMMIT=\"$INSTALLED\"" "$META" || fail "success: commit do mani
 grep -q 'BUILDER_MOTOR="v1"' "$META"
 grep -q 'BUILDER_STATUS="OK"' "$META"
 grep -q 'BUILDER_CONTIG_COUNT="1"' "$META"
-grep -q 'BUILDER_FRAGMENT_COUNT="1"' "$META"
-grep -q 'BUILDER_DROPPED_LT20="1"' "$META"
+grep -q 'BUILDER_FRAGMENT_COUNT="0"' "$META"
+grep -q 'BUILDER_DROPPED_LT20="0"' "$META"
 if grep -q "should-not-stick\|9\.9\.9\|$PIN" "$META"; then
   fail "success: versao ou commit nao veio do Builder instalado"
 fi
@@ -256,7 +262,7 @@ from pathlib import Path
 text = Path(sys.argv[1]).read_text(encoding="utf-8")
 sequences = [line for line in text.splitlines() if not line.startswith(">")]
 assert "G" * 12 not in text
-assert text.count(">") == 2
+assert text.count(">") == 1  # o contig; o restrito f36 fica de fora por padrao
 # o contig de 240 pb está em contigs.fasta e em fragmentos/: publicado uma vez só
 assert sequences.count("A" * 240) == 1, sequences
 assert len(set(sequences)) == len(sequences)
@@ -279,7 +285,8 @@ grep -q '|k=NA|tool=genein-builder' "$TMP_DIR/megahit/BUILDERFIX_assembly/contig
 [[ "$(paste -sd' ' "$TMP_DIR/megahit.args")" == *"--motor megahit -t 3"* ]] \
   || fail "megahit: THREADS nao virou -t"
 
-MOCK_BUILDER_MODE=fragments run_router builder fragments
+# This scenario's only product is a restricted fragment; ask for it explicitly.
+GENEIN_BUILDER_INCLUDE_RESTRICTED=1 MOCK_BUILDER_MODE=fragments run_router builder fragments
 META="$TMP_DIR/fragments/BUILDERFIX_assembly/assembly_metadata.env"
 grep -q 'ASSEMBLY_FAILURE_TYPE="NONE"' "$META" \
   || fail "fragments: sequencia de 36 pb nao deveria cair no limiar de 200 pb"
@@ -294,7 +301,7 @@ META="$TMP_DIR/empty/BUILDERFIX_assembly/assembly_metadata.env"
   || fail "empty: FASTA canonico deveria existir e estar vazio"
 grep -q 'ASSEMBLY_FAILURE_TYPE="SOFT"' "$META"
 grep -q 'BUILDER_STATUS="SO_FRAGMENTOS"' "$META"
-grep -q 'BUILDER_DROPPED_LT20="1"' "$META"
+grep -q 'BUILDER_DROPPED_LT20="0"' "$META"
 grep -q 'ASSEMBLY_FALLBACK=0' "$META"
 grep -q 'ASSEMBLER_USED="builder"' "$META"
 grep -q 'saida vazia fica registrada' "$TMP_DIR/work/logs/assembly/BUILDERFIX_builder.stderr.log" \
@@ -364,7 +371,7 @@ PATH="$TMP_DIR/bin:$PATH" \
   env -u R1 -u R2 -u SAMPLE_R1 -u SAMPLE_R2 -u BUILDER_MOTOR \
   SAMPLE_SINGLE="$TMP_DIR/R1.fastq.gz" \
   ASSEMBLY_DIR="$TMP_DIR/single" \
-  MOCK_BUILDER_MODE=fragments \
+  MOCK_BUILDER_MODE=fragments GENEIN_BUILDER_INCLUDE_RESTRICTED=1 \
   MOCK_BUILDER_COMMIT="$INSTALLED" \
   MOCK_BUILDER_ARGS="$TMP_DIR/single.args" \
   bash scripts/pipeline/assemblers/builder.sh BUILDERFIX 1 \

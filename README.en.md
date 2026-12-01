@@ -1,15 +1,15 @@
 # Gene-In Desktop — viral metagenomic analysis on Windows
 
 [![Desktop Windows](https://github.com/AlexgrothViro/GENE-IN-Desktop-Windows/actions/workflows/desktop.yml/badge.svg)](https://github.com/AlexgrothViro/GENE-IN-Desktop-Windows/actions)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 
-[Português](README.md) · [Desktop guide (PT)](docs/desktop/LEIA-ME.md) · [Gene-In engine](https://github.com/AlexgrothViro/GENE-IN-2.0.0) · [Citation](docs/citacao.md)
+[Português](README.md) · [Desktop guide (PT)](docs/desktop/LEIA-ME.md) · [Gene-In engine](https://github.com/AlexgrothViro/Gene-In) · [Citation](docs/citacao.md)
 
 ## What it is
 
-Gene-In Desktop is the Windows installer for [Gene-In](https://github.com/AlexgrothViro/GENE-IN-2.0.0). Gene-In recovers candidate viral sequences from sequencing reads and organizes them for human review. The app opens from the Start menu, in its own window. Underneath, the Gene-In 2.0.2 engine runs in a WSL2 distribution that the app creates and manages itself. Ubuntu, Debian and any other WSL environments already on the computer are left untouched.
+Gene-In Desktop is the Windows installer for [Gene-In](https://github.com/AlexgrothViro/Gene-In). Gene-In recovers candidate viral sequences from sequencing reads and organizes them for human review. The app opens from the Start menu, in its own window. Underneath, the Gene-In engine runs in a WSL2 distribution that the app creates and manages itself. That engine is its own build, **2.0.2+desktop.0.1.8**: it starts from the public 2.0.2 engine and adds the features below, so it is not the same code as the engine repository. Ubuntu, Debian and any other WSL environments already on the computer are left untouched.
 
-Pipeline in short: quality control (fastp) → optional host filtering (Bowtie2) → assembly (Velvet, SPAdes, metaSPAdes, MULTI or the optional Gene-In Builder) → 20–100 bp fragments and read rescue → BLAST against the chosen database → evidence report. Each step is explained in [How it works](https://github.com/AlexgrothViro/GENE-IN-2.0.0#how-it-works). Recovering 20–100 bp fragments complements assembly; it does not replace it.
+Pipeline in short: quality control (fastp) → optional host filtering (Bowtie2) → assembly (Velvet, SPAdes, metaSPAdes, MULTI or the optional Gene-In Builder) → 20–100 bp fragments and read rescue → BLAST against the chosen database → evidence report. Each step is explained in [How it works](https://github.com/AlexgrothViro/Gene-In#how-it-works). Recovering 20–100 bp fragments complements assembly; it does not replace it.
 
 On top of the engine, the Desktop gives each candidate one of four **graded evidence** levels:
 
@@ -24,7 +24,17 @@ Without a competitive panel and remapping, candidates stay at the first level. S
 
 ## Installation
 
-Requirements: Windows 11 x64 (build 22000 or later), internet for the first setup, and free space on a local disk.
+Requirements:
+
+- Windows 11 x64 (build 22000 or later) and internet for the first setup.
+- **Disk:** setup refuses under 4 GB free and warns under 12 GB; databases and analyses need more (keep about 45 GB free for a sample of 300,000 read pairs).
+- **Memory:** WSL2 gets half of the Windows RAM by default, and assembly needs at least 2 GiB free inside it. We suggest 16 GB of RAM (8 GB works for small samples). To change the WSL limit, set `memory=` in `%UserProfile%\.wslconfig`; the app does not change that file.
+
+**Where to get the installer.** No installer has been published yet. Until candidate 0.1.8 is accepted, it is built by this repository's **Desktop Windows** GitHub Actions workflow (artifact `Gene-In-Desktop-Windows-candidate`, kept for 3 days, with `SHA256SUMS.txt`). The installer is **not signed** (Authenticode), so Windows may warn about an unknown publisher. Before running it, check its hash in PowerShell against `SHA256SUMS.txt` from the same artifact or release:
+
+```powershell
+Get-FileHash -Algorithm SHA256 .\Gene-In-Desktop-0.1.8-Windows-x64.exe
+```
 
 1. Run `Gene-In-Desktop-<version>-Windows-x64.exe`.
 2. Open **Gene-In Desktop** from the Start menu. The environment screen shows one action:
@@ -40,5 +50,7 @@ No database is bundled. Under **Nova análise → Banco viral** (New analysis �
 This is **engineering candidate 0.1.8**. The installer is built and tested in CI. Installation and positive, negative and batch runs were tested on a Windows VM with WSL2. **Still pending:** acceptance on a truly clean Windows (no WSL), institutional proxy networks and a full pass through every optional feature. The scientific limits are those of the engine: so far there are only tests on synthetic data, and sensitivity and specificity on real samples have not been measured yet ([validation](docs/validacao.md)).
 
 ## License
+
+Cite Gene-In Desktop with the **Desktop version and the commit of this repository** (the report records both in `build_identity`), the databases and the parameters; see [CITATION.cff](CITATION.cff).
 
 Copyright © 2026 Alexsander Groth. Released under the [GNU General Public License v3.0 or later](LICENSE). Third-party components, including Gene-In Builder (MIT), keep their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

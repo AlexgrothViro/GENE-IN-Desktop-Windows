@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 const $ = id => document.getElementById(id);
 const ACTIVE = ['queued', 'starting', 'running', 'cancelling'];
 let busy = false, currentImport = null, preparing = false, stateReady = false, canChooseLocation = false, canPrepare = false, builderInstalled = false;

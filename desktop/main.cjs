@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 'use strict';
 const {app,BrowserWindow,ipcMain,dialog,Menu,shell,Tray,powerMonitor,powerSaveBlocker,protocol} = require('electron');
 const path=require('node:path');

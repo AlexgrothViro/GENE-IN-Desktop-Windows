@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Builder selection and isolated optional environment; no sequence analysis."""
 import contextlib
 import importlib.util

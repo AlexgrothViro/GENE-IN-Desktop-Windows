@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Explicit developer verification: creates a separate, owned WSL distribution.
 const path=require('node:path');
 const fs=require('node:fs/promises');

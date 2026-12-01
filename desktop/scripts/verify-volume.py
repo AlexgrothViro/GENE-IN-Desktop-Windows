@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Repeatable native importer volume check using only artificial FASTQ records."""
 import argparse
 import contextlib

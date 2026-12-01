@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Frees only incomplete dependency prefixes that prepare.sh set aside as
 # runtimes/<id>/env.interrupted.<n>. It never touches apps/<hash> (whose data
 # directories are bind mounts of work/), work/ itself or a completed env.

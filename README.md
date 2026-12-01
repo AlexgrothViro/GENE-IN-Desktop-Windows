@@ -1,15 +1,15 @@
 # Gene-In Desktop — análise metagenômica viral no Windows
 
 [![Desktop Windows](https://github.com/AlexgrothViro/GENE-IN-Desktop-Windows/actions/workflows/desktop.yml/badge.svg)](https://github.com/AlexgrothViro/GENE-IN-Desktop-Windows/actions)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 
-[English](README.en.md) · [Guia do Desktop](docs/desktop/LEIA-ME.md) · [Motor Gene-In](https://github.com/AlexgrothViro/GENE-IN-2.0.0) · [Citação](docs/citacao.md)
+[English](README.en.md) · [Guia do Desktop](docs/desktop/LEIA-ME.md) · [Motor Gene-In](https://github.com/AlexgrothViro/Gene-In) · [Citação](docs/citacao.md)
 
 ## O que é
 
-O Gene-In Desktop é o instalador Windows do [Gene-In](https://github.com/AlexgrothViro/GENE-IN-2.0.0). O Gene-In recupera sequências virais candidatas a partir de leituras de sequenciamento e as organiza para revisão humana. O aplicativo abre pelo menu Iniciar, em janela própria. Por baixo, o motor Gene-In 2.0.2 roda numa distribuição WSL2 criada e administrada pelo próprio aplicativo. Ubuntu, Debian e outros ambientes WSL que já existam no computador não são alterados.
+O Gene-In Desktop é o instalador Windows do [Gene-In](https://github.com/AlexgrothViro/Gene-In). O Gene-In recupera sequências virais candidatas a partir de leituras de sequenciamento e as organiza para revisão humana. O aplicativo abre pelo menu Iniciar, em janela própria. Por baixo, o motor do Gene-In roda numa distribuição WSL2 criada e administrada pelo próprio aplicativo. Esse motor é um build próprio, **2.0.2+desktop.0.1.8**: parte do motor público 2.0.2 e acrescenta as funções abaixo, por isso não é o mesmo código do repositório do motor. Ubuntu, Debian e outros ambientes WSL que já existam no computador não são alterados.
 
-Resumo do fluxo: controle de qualidade (fastp) → filtro opcional do hospedeiro (Bowtie2) → montagem (Velvet, SPAdes, metaSPAdes, MULTI ou o montador opcional Gene-In Builder) → fragmentos de 20–100 pb e resgate de leituras → BLAST contra o banco escolhido → relatório de evidência. Cada etapa está explicada em [Como funciona](https://github.com/AlexgrothViro/GENE-IN-2.0.0#how-it-works). A recuperação de fragmentos de **20–100 pb** é complementar à montagem.
+Resumo do fluxo: controle de qualidade (fastp) → filtro opcional do hospedeiro (Bowtie2) → montagem (Velvet, SPAdes, metaSPAdes, MULTI ou o montador opcional Gene-In Builder) → fragmentos de 20–100 pb e resgate de leituras → BLAST contra o banco escolhido → relatório de evidência. Cada etapa está explicada em [Como funciona](https://github.com/AlexgrothViro/Gene-In#how-it-works). A recuperação de fragmentos de **20–100 pb** é complementar à montagem.
 
 O Desktop acrescenta ao motor uma **evidência graduada** por candidato, em quatro níveis:
 
@@ -24,7 +24,17 @@ Sem painel competitivo e remapeamento, os candidatos ficam no primeiro nível. S
 
 ## Instalação
 
-Requisitos: Windows 11 x64 (build 22000 ou posterior), internet na primeira preparação e espaço livre num disco local.
+Requisitos:
+
+- Windows 11 x64 (build 22000 ou posterior) e internet na primeira preparação.
+- **Disco:** a preparação recusa menos de 4 GB livres e avisa abaixo de 12 GB; bancos e análises precisam de espaço extra (para uma amostra de 300.000 pares de leituras, deixe cerca de 45 GB livres).
+- **Memória:** o WSL2 recebe por padrão metade da RAM do Windows, e a montagem precisa de pelo menos 2 GiB livres dentro dele. Sugerimos 16 GB de RAM no computador (8 GB funciona para amostras pequenas). Para mudar o limite do WSL, use `memory=` no arquivo `%UserProfile%\.wslconfig`; o aplicativo não altera esse arquivo.
+
+**Onde obter o instalador.** Ainda não há instalador publicado. Enquanto a candidata 0.1.8 não for aceita, ele é gerado pelo workflow **Desktop Windows** do GitHub Actions deste repositório (artefato `Gene-In-Desktop-Windows-candidate`, guardado por 3 dias, com `SHA256SUMS.txt`). O instalador **não é assinado** (Authenticode): o Windows pode avisar "editor desconhecido". Antes de executar, confira o hash no PowerShell e compare com o `SHA256SUMS.txt` do mesmo artefato ou release:
+
+```powershell
+Get-FileHash -Algorithm SHA256 .\Gene-In-Desktop-0.1.8-Windows-x64.exe
+```
 
 1. Execute o instalador `Gene-In-Desktop-<versão>-Windows-x64.exe`.
 2. Abra **Gene-In Desktop** pelo menu Iniciar e siga a ação que a tela de ambiente indicar:
@@ -60,11 +70,11 @@ O registro técnico está em [docs/desenvolvimento/desktop/](docs/desenvolviment
 | Dados, atualização, reparo, backup e problemas | [Guia do Desktop](docs/desktop/LEIA-ME.md) |
 | Montador opcional Gene-In Builder | [Montador Builder](docs/desktop/MONTADOR-BUILDER.md) |
 | Bancos, entradas e interpretação | [Uso e bancos](docs/uso-e-bancos.md) |
-| Instalação manual, Linux e linha de comando | [Repositório do motor](https://github.com/AlexgrothViro/GENE-IN-2.0.0) |
+| Instalação manual, Linux e linha de comando | [Repositório do motor](https://github.com/AlexgrothViro/Gene-In) |
 | Gerar o instalador (`npm ci`, `npm test`, `npm run dist` em `desktop/`) | [Guia do Desktop](docs/desktop/LEIA-ME.md#desenvolvimento-e-pacote) |
 
 ## Citação e licença
 
-Cite o Gene-In como indicado em [docs/citacao.md](docs/citacao.md), com a versão do Desktop, o commit do motor, os bancos e os parâmetros.
+Cite o Gene-In Desktop com a **versão do Desktop e o commit deste repositório** (o laudo traz os dois em `build_identity`), os bancos e os parâmetros; veja [CITATION.cff](CITATION.cff) e [docs/citacao.md](docs/citacao.md). O commit do motor público não identifica uma análise feita no Desktop.
 
 Copyright © 2026 Alexsander Groth. Distribuído sob a [GNU General Public License v3.0 ou posterior](LICENSE). Componentes de terceiros, incluindo o Gene-In Builder (MIT), mantêm suas licenças; veja [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -1,2 +1,2 @@
 LINKED_CONTENT_VERIFIED
-BACKUP_VERIFICATION {"status":"PASS","path":"C:\\Users\\Admin\\Desktop\\Nova pasta\\tmp\\genein-desktop-work\\desktop\\generated\\backup-verification-1793910046978.tar","bytes":40960,"sha256":"6475b8673870daa5b19ecd08125464238fd3e4e05943b3c95d463d39b72f406d","linked_external_content":true,"includesBanks":false}
+BACKUP_VERIFICATION {"status":"PASS","path":"C:\\Users\\usuario\\Desktop\\Nova pasta\\tmp\\genein-desktop-work\\desktop\\generated\\backup-verification-1793910046978.tar","bytes":40960,"sha256":"6475b8673870daa5b19ecd08125464238fd3e4e05943b3c95d463d39b72f406d","linked_external_content":true,"includesBanks":false}

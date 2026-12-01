@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 const {createHash}=require('node:crypto');
 function environmentIdentity(files,baseCommit,recipeVersion=1){
   if(!Number.isSafeInteger(recipeVersion)||recipeVersion<1)throw new Error('Versão da receita de ambiente inválida.');

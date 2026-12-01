@@ -995,4 +995,4 @@ Python runtime state: finalizing (tstate=0x00006077dfbcef98)
 Current thread 0x0000714480d6d740 (most recent call first):
   <no Python frame>
 Aborted (core dumped)
-FRESH_VERIFICATION {"directory":"C:\\Users\\Admin\\AppData\\Local\\Gene-In Desktop\\verification-1793899893013","distro":"GeneIn-Desktop-cf1bea73","bundle":"/home/genein/runtimes/efb1e5b4fb01a1e9af9475546bf52773f04b6b297e568ba7c31d17e10bc288ba","reuse":false,"home_owner":"genein","launch":"PASS","restart_and_remount":"PASS","stdin_eof_shutdown":"PASS"}
+FRESH_VERIFICATION {"directory":"C:\\Users\\usuario\\AppData\\Local\\Gene-In Desktop\\verification-1793899893013","distro":"GeneIn-Desktop-cf1bea73","bundle":"/home/genein/runtimes/efb1e5b4fb01a1e9af9475546bf52773f04b6b297e568ba7c31d17e10bc288ba","reuse":false,"home_owner":"genein","launch":"PASS","restart_and_remount":"PASS","stdin_eof_shutdown":"PASS"}

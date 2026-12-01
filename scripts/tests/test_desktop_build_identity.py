@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The installed source identifies both the desktop candidate and engine snapshot."""
 import json
 from pathlib import Path

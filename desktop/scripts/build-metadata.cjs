@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 'use strict';
 
 const COMMIT = /^[0-9a-f]{40}$/;

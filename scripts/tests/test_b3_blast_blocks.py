@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Real BLAST hit-set equivalence against the frozen b2 router, including provenance."""
 from collections import Counter
 import csv

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Build the rescue FASTA from the FASTQ the current flow already forwards.
 
 fasterq-dump and fastq-dump default deflines are:

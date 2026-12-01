@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Durable identities for desktop-owned process groups; no PID-only signalling."""
 import json
 import os

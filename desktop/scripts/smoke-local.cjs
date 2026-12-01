@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 const path=require('node:path');
 const assert=require('node:assert/strict');
 const {WslRuntime}=require('../wsl.cjs');

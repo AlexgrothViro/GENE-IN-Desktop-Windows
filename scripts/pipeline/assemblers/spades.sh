@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -59,24 +60,11 @@ if [[ "$SAMPLE" == "DEMO" || "$SAMPLE" == "nohits" ]]; then
   fi
 fi
 
-# Validar limite de memória do SPAdes contra a RAM total disponível no sistema
-if [[ -f /proc/meminfo ]]; then
-  mem_kb=$(grep MemTotal /proc/meminfo | awk '{print $2}')
-  ram_gb=$(( mem_kb / 1024 / 1024 ))
-else
-  ram_gb=16
-fi
-
-if [[ " ${SPADES_PARAMS} " =~ [[:space:]](-m|--memory)[[:space:]\=]([0-9]+) ]]; then
-  spades_mem="${BASH_REMATCH[2]}"
-  if (( spades_mem > ram_gb )); then
-    safe_mem=$(( ram_gb * 80 / 100 ))
-    if (( safe_mem < 4 )); then
-      safe_mem=4
-    fi
-    SPADES_PARAMS=$(echo "${SPADES_PARAMS}" | sed -E "s/(-m|--memory)([[:space:]\=])${spades_mem}/\1\2${safe_mem}/")
-    log_info "[WARN] SPAdes -m ${spades_mem} excede RAM disponível; ajustando para -m ${safe_mem}."
-  fi
+# Memory ceiling derived from what this machine can give now (scripts/lib/memory.sh).
+# shellcheck disable=SC1091
+source "${SCRIPTS_ROOT}/lib/memory.sh"
+if ! SPADES_PARAMS="$(genein_spades_params_with_memory "$SPADES_PARAMS" "SPAdes")"; then
+  exit 75
 fi
 read -r -a SPADES_ARGS <<< "$SPADES_PARAMS"
 
@@ -178,8 +166,13 @@ if [[ "$OUTDIR" == *" "* || "$OUTDIR" == *"("* || "$OUTDIR" == *")"* ]]; then
 fi
 
 # Criar ambiente temporário curto livre de espaços/parênteses para evitar bugs do spades.py
-SPADES_TMP_DIR="/tmp/spades_tmp_$(date +%s)_$$"
-mkdir -p "$SPADES_TMP_DIR"
+# mktemp creates a new private (0700) directory, so another user cannot pre-create it.
+# spades.py mishandles spaces and parentheses, so fall back to /tmp for such a TMPDIR.
+spades_tmp_base="${TMPDIR:-/tmp}"
+if [[ ! -d "$spades_tmp_base" || "$spades_tmp_base" =~ [[:space:]\(\)] ]]; then
+  spades_tmp_base=/tmp
+fi
+SPADES_TMP_DIR="$(mktemp -d "${spades_tmp_base%/}/genein-spades.XXXXXXXX")"
 SPADES_TMP_OUT="$SPADES_TMP_DIR/out"
 SPADES_LOG_DIR="${GENEIN_WORK_ROOT:-$REPO_ROOT}/logs/assembly"
 mkdir -p "$SPADES_LOG_DIR"

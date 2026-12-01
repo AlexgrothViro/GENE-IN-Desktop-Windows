@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Exercise the real authenticated handler using non-biological HTTP fixtures."""
 import importlib.util
 from pathlib import Path

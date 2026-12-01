@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Liga a proveniência final ao manifesto de perfil de busca, sem inventar parâmetro.
 
 Um valor só é copiado quando o caminho do TSV recebido por --blast coincide com o

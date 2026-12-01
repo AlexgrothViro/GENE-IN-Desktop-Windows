@@ -1,20 +1,27 @@
 cff-version: 1.2.0
-message: "If you use Gene-In, please cite it and record the commit, databases and parameters of each run. See docs/citacao.md."
+message: "If you use Gene-In Desktop, cite it with the Desktop version and commit, and record the databases and parameters of each run."
 type: software
-title: "Gene-In: recovery and review of candidate viral sequences from sequencing reads"
+title: "Gene-In Desktop: Windows application for Gene-In"
 authors:
   - family-names: Groth
     given-names: Alexsander
-version: 2.0.2
+    orcid: "https://orcid.org/0009-0000-3766-6293"
+version: 0.1.8
 date-released: 2026-12-01
 license: GPL-3.0-or-later
-repository-code: "https://github.com/AlexgrothViro/GENE-IN-2.0.0"
-url: "https://github.com/AlexgrothViro/GENE-IN-2.0.0"
-abstract: "Gene-In is a pipeline with a local web dashboard that recovers candidate viral sequences from sequencing reads and organizes them for human review. It combines quality control (fastp), optional host filtering (Bowtie2), assembly (Velvet, SPAdes, metaSPAdes), recovery of 20-100 bp fragments and reads, BLAST search against a user-chosen database, and an evidence report with provenance. It does not assign origin, species or diagnosis."
+repository-code: "https://github.com/AlexgrothViro/GENE-IN-Desktop-Windows"
+abstract: "Windows installer and application that runs the Gene-In engine (build 2.0.2+desktop.0.1.8) in a WSL2 distribution managed by the app. Gene-In recovers candidate viral sequences from sequencing reads and organizes them for human review, with graded evidence per candidate. It does not assign origin, species or diagnosis. Engineering candidate; validated on synthetic data only."
 keywords:
   - bioinformatics
   - metagenomics
   - virus discovery
-  - fragmented sequencing data
-  - BLAST
-  - human review
+  - Windows
+  - WSL2
+references:
+  - type: software
+    title: "Gene-In: recovery and review of candidate viral sequences from sequencing reads"
+    authors:
+      - family-names: Groth
+        given-names: Alexsander
+    version: 2.0.2
+    repository-code: "https://github.com/AlexgrothViro/Gene-In"

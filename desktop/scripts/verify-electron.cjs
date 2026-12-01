@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Build an isolated test app with the actual main/preload/UI and production fuses.
 // Only the test entry and automatic file-dialog responses differ from production.
 const fs=require('node:fs/promises');

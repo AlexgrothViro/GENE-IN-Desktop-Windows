@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Pin the status code and body of every desktop route, so the handler can be restructured safely."""
 import importlib.util
 import json

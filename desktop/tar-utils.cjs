@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 'use strict';
 function entry(name,body,epoch=0){
   body=Buffer.from(body);const h=Buffer.alloc(512);h.write(name,0,100,'utf8');

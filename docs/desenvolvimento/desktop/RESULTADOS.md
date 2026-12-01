@@ -246,7 +246,7 @@ No GitHub Actions, os checks de PR selecionam o SHA da ponta do PR. O upload do 
 
 ### 14/11/2026 — abertura e reabertura do pacote do PR #4
 
-Instalador Windows x64 do commit `1814af5eb7988bcca50ee7d58c65aafa0ca8829b`, SHA-256 `8d420a498214efe90a5558cb823ec0e1cbc27bfd8f846ae9a10475c1ed8072c3`. O executável extraído do NSIS abriu duas vezes na GENEIN-TEST, na tela de preparação, em um perfil de dados inicialmente vazio. `app.asar` e `source.tar` coincidiram com os hashes do recibo. Na segunda abertura, a identidade WSL do perfil persistiu. O ambiente de análise do perfil não foi provisionado.
+Instalador Windows x64 do commit `1814af5eb7988bcca50ee7d58c65aafa0ca8829b`, SHA-256 `8d420a498214efe90a5558cb823ec0e1cbc27bfd8f846ae9a10475c1ed8072c3`. O executável extraído do NSIS abriu duas vezes na VM-TESTE, na tela de preparação, em um perfil de dados inicialmente vazio. `app.asar` e `source.tar` coincidiram com os hashes do recibo. Na segunda abertura, a identidade WSL do perfil persistiu. O ambiente de análise do perfil não foi provisionado.
 
 | Cenário | Resultado |
 | --- | --- |
@@ -256,7 +256,7 @@ Instalador Windows x64 do commit `1814af5eb7988bcca50ee7d58c65aafa0ca8829b`, SHA
 | `make test-operational`, PhiX e controle negativo pela interface | Não executados nesta rodada. |
 
 
-### 14/11/2026 — reinstalação pelo NSIS na GENEIN-TEST
+### 14/11/2026 — reinstalação pelo NSIS na VM-TESTE
 
 O Gene-In existente foi encerrado pelo menu e liberou o lock do backend. O desinstalador e o instalador NSIS de `1814af5eb7988bcca50ee7d58c65aafa0ca8829b` concluíram em modo silencioso para o usuário atual. A pasta de dados e a distribuição WSL existentes foram preservadas. O hash de `runtime.json` ficou igual durante a desinstalação e a instalação. O `build.json` instalado identifica o commit do recibo e o SHA-256 do `app.asar` confere.
 
@@ -264,6 +264,6 @@ A primeira abertura pelo executável instalado chegou à tela de preparação à
 
 ### 15/11/2026 — abertura após reinício do Windows
 
-A GENEIN-TEST iniciou às 15h37 (Brasília). Após o logon, o executável instalado abriu a janela **Gene-In — Preparação** às 15h38. O log do processo novo registrou o carregamento de HTML, CSS e JavaScript, seguido de `setup-loaded`, sem erros de inicialização observados nessa abertura. O `build.json` e o SHA-256 do `app.asar` instalado conferiram com o recibo do commit `1814af5eb7988bcca50ee7d58c65aafa0ca8829b`.
+A VM-TESTE iniciou às 15h37 (Brasília). Após o logon, o executável instalado abriu a janela **Gene-In — Preparação** às 15h38. O log do processo novo registrou o carregamento de HTML, CSS e JavaScript, seguido de `setup-loaded`, sem erros de inicialização observados nessa abertura. O `build.json` e o SHA-256 do `app.asar` instalado conferiram com o recibo do commit `1814af5eb7988bcca50ee7d58c65aafa0ca8829b`.
 
 O aceite cobre a reinstalação pelo NSIS e a abertura após reboot com os dados existentes. O provisionamento WSL do zero e a execução de análises ficaram fora deste ensaio.

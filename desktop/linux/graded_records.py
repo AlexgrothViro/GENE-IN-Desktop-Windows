@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """User annotations stay outside signed run artifacts; records are append only."""
 import json
 from datetime import datetime, timezone

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Adaptador opcional do pacote genein-builder. Nao entra no caminho padrao.
 set -euo pipefail
 

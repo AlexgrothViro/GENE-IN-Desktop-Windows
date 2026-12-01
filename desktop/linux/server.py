@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Desktop-only authenticated adapter; the upstream scientific modules are unchanged."""
 import argparse
 import fcntl
@@ -147,6 +148,11 @@ def import_sources(payload):
 
 
 class DesktopHandler(DashboardHandler):
+    # guard() below checks the desktop session token, Host, Origin and Sec-Fetch-Site,
+    # and end_headers() sends the desktop CSP; the engine's own checks would refuse the
+    # desktop session, which carries no dashboard cookie.
+    REQUIRE_SESSION = False
+    SEND_SECURITY_HEADERS = False
     def guard(self):
         if not authorized(self.headers, self.server.session_token, self.server.origin):
             self.close_connection = True
