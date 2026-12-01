@@ -19,9 +19,15 @@ def records(service, run_id):
     return stored
 
 
+class ValidationPending(Exception):
+    """The run is finished but its artifact validation is still running in the background."""
+
+
 def annotated(service, run_id, record=None):
     notes = [SUPPORT_NOTE, CONTROL_NOTE, SHORT_NOTE + '.']
     result = service.result(run_id)
+    if result.get('status') == 'VALIDATION_PENDING':
+        raise ValidationPending('A conferência desta análise ainda está em andamento. Tente de novo em alguns segundos.')
     if result.get('valid_alpha2') and isinstance(result.get('evidence_v2', {}).get('samples'), list):
         if record is not None:
             raise ValueError('Registre o ensaio externo na análise individual da amostra correspondente.')

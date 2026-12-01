@@ -75,6 +75,9 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(content.decode('utf-8'), result['report'])
         with patch.object(module, 'annotated', side_effect=KeyError('run')):
             self.assertEqual(self.call_json('/api/desktop/graded?run=r1'), (400, {'error': "'run'"}))
+        with patch.object(module, 'annotated', side_effect=module.ValidationPending('em andamento')):
+            self.assertEqual(self.call_json('/api/desktop/graded?run=r1'),
+                             (409, {'error': 'em andamento', 'status': 'VALIDATION_PENDING'}))
 
     def test_health_get_lists_active_and_interrupted_work(self):
         with patch.object(module, 'active_jobs', return_value=['job']):

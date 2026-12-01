@@ -100,6 +100,10 @@ def executar(r1, r2, saida, hospedeiro=(), contaminantes=(), threads=1, minimap2
             manifesto(estado="concluido", status=status,
                       restritos=dict(arquivos=ARQUIVOS_RESTRITOS, restricao=montagem.MARCA_RESTRICAO,
                                      comprimento_menor_que_pb=montagem.RESTRITO, registros=len(restritos)))
+        except KeyboardInterrupt:
+            # Ctrl+C, SIGTERM ou terminal fechado (o cli converte os sinais): o manifesto não fica em_execucao.
+            manifesto(estado="interrompido", status="falhou", erro="execução interrompida por sinal ou pelo usuário")
+            raise
         except Exception as exc:
             manifesto(estado="falhou", status="falhou", erro=str(exc))
             raise

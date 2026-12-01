@@ -1,5 +1,26 @@
 # Mudanças
 
+## 1.0.1 — 01/12/2026
+
+Correções da revisão de QA de 01/12/2026, antes da publicação. Limiares, filtro e montagem não mudam: com as mesmas
+entradas, os produtos são os mesmos da 1.0.0.
+
+- Índice cortado ou trocado: o `indice` grava em `indices.json` o tamanho e o SHA-256 de cada parte, e o `run`
+  confere antes de criar a saída, também quando uma parte `.mmi` é passada direto (sem a pasta) e o `indices.json`
+  ao lado a registra. Antes, um `.mmi` cortado em 90% (cópia interrompida) era aceito e o filtro deixava
+  passar 63,8% dos pares do hospedeiro sem aviso. Índices anteriores, sem a conferência, seguem com um aviso.
+- Interrupção: Ctrl+C, SIGTERM e terminal fechado encerram também o MEGAHIT e o minimap2 (cada um roda no seu grupo
+  de processos) e o manifesto fica `estado: interrompido`, em vez de `em_execucao` com o MEGAHIT órfão. Sai com
+  código 130, sem traceback.
+- Memória: o portão usa o menor entre `MemAvailable` e o que cabe no limite do cgroup (`memory.max`), em vez de só o
+  da máquina; antes, com 300 MB de limite, o portão via 11 GB e o minimap2 era morto pelo kernel.
+- Erros de sistema (pasta sem permissão, `indices.json` ilegível, gzip corrompido) viram uma mensagem curta, sem
+  traceback.
+- README: instalação pela tag pública, sem `gh auth`; requisitos de memória e disco; a seção "Entrega ao Gene-In"
+  descreve o Desktop 0.1.8 e o caminho manual do motor 2.0.2 (testado mecanicamente), sem a recusa "3.0.0b1", que
+  não existe no código. CI com actions fixadas por SHA; `CITATION.cff`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` e
+  `SECURITY.md`.
+
 ## 1.0.0 — 17/11/2026
 
 Primeira versão publicada. Reúne todo o trabalho das versões de desenvolvimento 3.0.0a1, 3.0.0b1, 3.0.0b2 e

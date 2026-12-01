@@ -21,7 +21,7 @@ O PASS de 150 pb não entra na linha de 20–100 pb.
 | Técnica, Linux, fixtures de 150 pb no snapshot local 0694ec6 | Desfechos declarados do teste canônico nas duas fixtures sintéticas, com hospedeiro desligado e perfil A | Domínio de 20–100 pb, poucas leituras, matriz ou táxon |
 | Analítica, módulo curto isolado em outra candidata | Auto-recuperação de queries do próprio genoma quando ele está no catálogo daquele ensaio, e hits locais também fora desse desenho, como registro histórico | Fluxo público de ponta a ponta, ranking entre ferramentas, generalização |
 | Real, uma run pública com spike-in no pacote daquele módulo | Alinhamentos de um subconjunto a um catálogo de três referências, sem verdade por read | Desempenho por amostra, coorte, uso clínico |
-| Windows | Candidata 0.1.8: instalador gerado e verificado no CI; instalação e análises positiva, negativa e em lote numa VM Windows com WSL2 | Aceite em Windows limpo (sem WSL), produto instalável aceito |
+| Windows | Candidata 0.1.8: instalador gerado e verificado no CI; instalação e análises positiva, negativa e em lote numa VM Windows com WSL2 na candidata 0.1.7 (`09ae582`) | Instalação deste código num Windows, aceite em Windows limpo (sem WSL), produto instalável aceito |
 | IA / avaliador | Proposta escrita, sem execução neste material | Benefício de um avaliador ou de um modelo de linguagem |
 
 ## Notas sobre comparadores

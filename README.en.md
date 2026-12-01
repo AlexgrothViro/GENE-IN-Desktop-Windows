@@ -47,7 +47,7 @@ No database is bundled. Under **Nova análise → Banco viral** (New analysis �
 
 ## Status
 
-This is **engineering candidate 0.1.8**. The installer is built and tested in CI. Installation and positive, negative and batch runs were tested on a Windows VM with WSL2. **Still pending:** acceptance on a truly clean Windows (no WSL), institutional proxy networks and a full pass through every optional feature. The scientific limits are those of the engine: so far there are only tests on synthetic data, and sensitivity and specificity on real samples have not been measured yet ([validation](docs/validacao.md)).
+This is **engineering candidate 0.1.8**. The installer is built and checked in CI (on every commit; the artifact comes from *Actions → Desktop Windows → Run workflow*). Installation and positive, negative and batch runs were tested on a Windows VM with WSL2 for **candidate 0.1.7** (commit `09ae582`); **this code has not been installed on Windows yet** (test script in [docs/desenvolvimento/desktop/ROTEIRO_TESTE_WINDOWS.md](docs/desenvolvimento/desktop/ROTEIRO_TESTE_WINDOWS.md)). On Linux, the engine and the app server were checked end to end on 01/12/2026. **Still pending:** testing this installer and acceptance on a truly clean Windows (no WSL), institutional proxy networks and a full pass through every optional feature. The scientific limits are those of the engine: so far there are only tests on synthetic data, and sensitivity and specificity on real samples have not been measured yet ([validation](docs/validacao.md)).
 
 ## License
 

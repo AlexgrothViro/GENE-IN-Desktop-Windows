@@ -1,5 +1,12 @@
 # Histórico de entregas
 
+## 2026-12-01 — itens da execução de ponta a ponta
+
+- O Builder embutido passa a ser o 1.0.1 (`27f6e68`): conferência do índice `.mmi`, interrupção limpa, cgroup, README público. O adaptador ainda aceita 1.0.0 e 3.0.0b1 já instalados.
+- SPAdes e metaSPAdes recebem o `--phred-offset` lido das primeiras leituras; com qualidade constante o painel não cai mais no metaSPAdes por "Failed to determine offset".
+- `/api/desktop/graded` responde 409 ("conferência em andamento") em vez de 400 enquanto a validação da análise roda.
+- README e `docs/validacao.md` dizem que o teste na VM Windows foi da candidata 0.1.7 e que este código ainda não foi instalado num Windows; roteiro do teste em `docs/desenvolvimento/desktop/ROTEIRO_TESTE_WINDOWS.md`.
+
 ## 2026-12-01 — correções da revisão de QA antes da release
 
 - Mesmas correções aplicadas ao motor público: injeção pelo nome do FASTQ no painel (`make ux`), chave de sessão e conferência de `Host`/`Origin` no painel fora do aplicativo, teto de memória do SPAdes/metaSPAdes, `TMPDIR` dentro da saída, remapeamento sem SAM completo, checagens de espaço, entradas inválidas recusadas antes da saída, SIGHUP, banco protegido durante a análise, `db` interrompido sem resto, cancelamento no início do Evidence, CI fixado por SHA e cabeçalhos SPDX. O servidor do aplicativo continua com a própria sessão.

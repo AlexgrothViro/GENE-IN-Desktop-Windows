@@ -27,6 +27,8 @@ from .erros import ErroDeUso
 from .fastq import abrir
 
 MEMINFO = Path("/proc/meminfo")
+CGROUP_PROPRIO = Path("/proc/self/cgroup")
+CGROUP_RAIZ = Path("/sys/fs/cgroup")
 FRACAO_PARA_MEGAHIT = 0.8      # do que está disponível; o resto fica para o resto do processo e para o sistema
 MINIMO_MEGAHIT = 1_000_000_000  # piso do `-m`: abaixo disso o MEGAHIT falha com mensagem obscura em vez de adaptar
 LEITURAS_AMOSTRADAS = 1000     # para o comprimento médio de leitura; leitura limitada, não passa pelo arquivo todo
@@ -50,8 +52,7 @@ O_QUE_FAZER = (
 )
 
 
-def disponivel():
-    """Memória disponível em bytes (`MemAvailable` do /proc/meminfo); None quando não há como saber."""
+def _meminfo_disponivel():
     try:
         for linha in MEMINFO.read_text().splitlines():
             if linha.startswith("MemAvailable:"):
@@ -59,6 +60,40 @@ def disponivel():
     except (OSError, ValueError, IndexError):
         return None
     return None
+
+
+def _arquivo_cgroup(nome):
+    """Arquivo do cgroup v2 deste processo (`/sys/fs/cgroup/<grupo>/<nome>`), ou None."""
+    try:
+        for linha in CGROUP_PROPRIO.read_text().splitlines():
+            if linha.startswith("0::"):
+                caminho = CGROUP_RAIZ / linha[3:].lstrip("/") / nome
+                return caminho if caminho.is_file() else None
+    except OSError:
+        return None
+    return None
+
+
+def _cgroup_livre():
+    """O que ainda cabe no limite de memória do cgroup (contêiner, systemd-run, WSL com limite): `memory.max`
+    menos `memory.current`. None sem limite (`max`) ou sem cgroup v2."""
+    limite, atual = _arquivo_cgroup("memory.max"), _arquivo_cgroup("memory.current")
+    try:
+        texto = limite.read_text().strip() if limite else "max"
+        if texto == "max":
+            return None
+        uso = int(atual.read_text().strip()) if atual else 0
+        return max(0, int(texto) - uso)
+    except (OSError, ValueError):
+        return None
+
+
+def disponivel():
+    """Memória disponível em bytes: o menor entre `MemAvailable` do /proc/meminfo e o que ainda cabe no limite
+    do cgroup. Sem o cgroup, o portão via 11 GB livres numa máquina com `memory.max` de 300 MB e o minimap2 era
+    morto pelo kernel. None quando não há como saber."""
+    valores = [v for v in (_meminfo_disponivel(), _cgroup_livre()) if v is not None]
+    return min(valores) if valores else None
 
 
 COMO_IGNORAR = (

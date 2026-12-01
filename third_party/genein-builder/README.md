@@ -1,9 +1,9 @@
-# Gene-In Builder 1.0.0
+# Gene-In Builder 1.0.1
 
 Recebe leituras Illumina **pareadas** de uma amostra, tira as que vêm do hospedeiro e de
 contaminantes, monta o que sobra (com o MEGAHIT) e entrega os contigs, os fragmentos curtos e os
-pares que não montaram. Essas sequências são a entrada de um programa de identificação viral,
-como o Gene-In. Serve para qualquer vírus e qualquer hospedeiro: você escolhe o genoma a remover.
+pares que não montaram. Essas sequências servem de entrada para um programa que organiza candidatos
+virais para revisão, como o Gene-In. Serve para qualquer vírus e qualquer hospedeiro: você escolhe o genoma a remover.
 Foi pensado para amostras com pouco vírus.
 
 **O que ele não faz:** não identifica vírus, não classifica e não faz diagnóstico. Também não
@@ -11,7 +11,14 @@ corta adaptadores nem filtra qualidade: faça isso antes, com o fastp, por exemp
 
 ## Requisitos
 
-- Linux x86_64 ou Windows com WSL2.
+- Linux x86_64 ou Windows com WSL2. No WSL, a máquina Linux recebe por padrão metade da RAM do
+  Windows (`memory=` no `.wslconfig` muda isso).
+- Memória: a montagem exige pelo menos **1,25 GB disponíveis** (o mínimo operacional do MEGAHIT é
+  1 GB e 20% ficam reservados); o filtro precisa de cerca de 1,4 × o tamanho do índice + 2 GB. Os
+  portões recusam antes de começar quando não cabe.
+- Disco: prefira o disco do Linux a `/mnt/c`. O `run` confere o espaço antes de criar a saída. O
+  [teste de 20 milhões de pares](exemplos/teste_20M.md) traz estimativas **não medidas** (cerca de
+  100–120 GB de saída) e não é para um PC comum.
 - `git` e conda (Miniforge) ou mamba.
 - minimap2 **2.28** e MEGAHIT **1.2.9**. O `environment.yml` instala os dois, e o programa
   recusa outras versões.
@@ -19,19 +26,19 @@ corta adaptadores nem filtra qualidade: faça isso antes, com o fastp, por exemp
 
 ## Instalação
 
-O repositório é privado. Entre antes com `gh auth login`, sem colocar o token no comando.
-
 ```bash
-gh repo clone AlexgrothViro/genein-builder -- --branch genein-builder-1.0.0
+git clone --branch genein-builder-1.0.1 https://github.com/AlexgrothViro/genein-builder.git
 cd genein-builder
 conda env create -f environment.yml      # ou: mamba env create -f environment.yml
 conda activate genein-builder
 python -m pip install -e .                 # -e: o manifesto registra o commit usado
-genein-builder --version                 # deve mostrar: genein-builder 1.0.0
+genein-builder --version                 # deve mostrar: genein-builder 1.0.1
 ```
 
 Um `venv` sozinho não basta, porque o minimap2 e o MEGAHIT precisam estar no `PATH`. Se você
-ainda não tem conda, instale o [Miniforge](https://github.com/conda-forge/miniforge).
+ainda não tem conda, instale o [Miniforge](https://github.com/conda-forge/miniforge). O
+`micromamba` também serve: `micromamba create -f environment.yml` e
+`micromamba activate genein-builder`.
 
 ## Uso
 
@@ -107,23 +114,27 @@ O `STATUS` pode ser `ok` (há contigs), `so_fragmentos` (só sequências menores
 
 ### Entrega ao Gene-In
 
-O que o Gene-In precisa são quatro arquivos da pasta de saída: `contigs.fasta`,
-`fragmentos/fragmentos.fasta`, `nao_montadas_R1.fq.gz` e `nao_montadas_R2.fq.gz`. O Gene-In 2.0.0
-ainda não reconhece o manifesto da versão 1.0.0 (ele recusa com `Requer manifesto concluído e
-válido do Builder 3.0.0b1`). Até ele ser atualizado, passe os arquivos um a um, de dentro da pasta
-do Gene-In:
+- **Gene-In Desktop 0.1.8:** o Builder é um montador opcional do aplicativo; escolha
+  **Gene-In Builder (opcional)** na configuração da análise. Os `fragmentos_restritos` ficam de
+  fora das consultas por padrão.
+- **Motor Gene-In 2.0.2** ([repositório](https://github.com/AlexgrothViro/Gene-In)): não há
+  integração automática. Junte os arquivos num FASTA de consultas e analise-o como contigs, de
+  dentro da pasta do Gene-In:
 
 ```bash
 S=/caminho/da/saida_do_builder
 python3 scripts/pipeline/collect_candidate_queries.py \
   --contigs $S/contigs.fasta --short-fasta $S/fragmentos/fragmentos.fasta \
   --fastq $S/nao_montadas_R1.fq.gz --fastq $S/nao_montadas_R2.fq.gz \
-  --out consultas.fasta --manifest consultas.json
+  --out /dados/consultas.fasta --manifest /dados/consultas.json
+bash bundle/run.sh genein run --sample AMOSTRA --contigs /dados/consultas.fasta \
+  --blast-db /bancos/painel --output-root /resultados/amostra_builder --evidence-v2 --threads 2
 ```
 
-Nas versões do Gene-In que só aceitam leituras de 20 a 100 pb, as não montadas mais longas
-ficam de fora. A análise completa, do Builder
-até o resultado do Gene-In, ainda não foi testada.
+O coletor do motor 2.0.2 só aproveita leituras não montadas de 20 a 100 pb; as mais longas ficam
+de fora. Esse caminho foi conferido mecanicamente (o exemplo `pcv2_pequeno` vira 24 consultas e
+a análise termina), sem dados reais. Pela entrada `--contigs` não há remapeamento de leituras.
+Se o Gene-In identifica mais com a saída do Builder do que sem ela não foi medido.
 
 ## Erros comuns
 
@@ -143,6 +154,9 @@ e a pasta de saída fica com `estado: falhou` no manifesto.
 | `-1 e -2 apontam para o mesmo arquivo` | Passe o R1 e o R2. |
 | `não é um índice do minimap2 (.mmi)` ou `foi feito com w=... e k=...` | Crie o índice com `genein-builder indice` e passe a pasta. |
 | `minimap2: é exigida a versão 2.28` (ou MEGAHIT 1.2.9) | Ative o ambiente `genein-builder` ou instale a versão pedida. |
+| `o índice ... não confere com indices.json` | O índice foi cortado ou trocado depois de criado (por exemplo, numa cópia interrompida). Crie de novo com `genein-builder indice`. |
+| `indices.json ... não tem a conferência de integridade` (aviso) | O índice é anterior à 1.0.1 e um arquivo cortado não seria percebido. Crie de novo quando puder. |
+| `interrompido` (código 130) | Ctrl+C, SIGTERM ou terminal fechado: o MEGAHIT e o minimap2 foram encerrados e o manifesto fica `estado: interrompido`. Repita com uma pasta nova. |
 | disco insuficiente | Use em `-o` um disco com mais espaço (no WSL, prefira o disco do Linux a `/mnt/c`). |
 | memória insuficiente para o índice | Crie o índice com mais `--partes`. |
 | memória insuficiente para a montagem | Use uma máquina com mais memória ou, por sua conta, `--ignorar-memoria-montagem`. |

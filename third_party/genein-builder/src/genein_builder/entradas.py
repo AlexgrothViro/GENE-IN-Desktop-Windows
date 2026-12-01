@@ -2,6 +2,7 @@
 import hashlib
 import json
 import struct
+import sys
 import tempfile
 from contextlib import ExitStack
 from pathlib import Path
@@ -121,17 +122,71 @@ def resolver_indices(valores):
     for v in valores:
         p = Path(v)
         if p.is_dir():
-            lista = p / "indices.json"
-            if not lista.is_file():
-                raise ErroDeUso(f"{p} não tem indices.json: a pasta foi criada pelo `genein-builder indice`?")
-            indices += [p / nome for nome in json.loads(lista.read_text())["indices"]]
+            indices += _indices_da_pasta(p)
         else:
             indices.append(p)
+            _conferir_parte_avulsa(p)
     for i in indices:
         if not i.is_file():
             raise ErroDeUso(f"índice não encontrado: {i}. Crie com `genein-builder indice --fasta GENOMA.fna -o PASTA`")
         conferir_mmi(i)
     return [i.resolve() for i in indices]
+
+
+def sha256_arquivo(caminho, bloco=8 * 1024 * 1024):
+    """SHA-256 de um arquivo, lido em blocos."""
+    h = hashlib.sha256()
+    with open(caminho, "rb") as fh:
+        for pedaco in iter(lambda: fh.read(bloco), b""):
+            h.update(pedaco)
+    return h.hexdigest()
+
+
+def _indices_da_pasta(pasta):
+    """Lê indices.json e confere tamanho e SHA-256 de cada parte contra o registrado pelo `indice`.
+
+    O cabeçalho do .mmi não acusa um arquivo cortado (por exemplo, por uma cópia interrompida), e o minimap2
+    aceita a parte que sobrou: o filtro deixaria passar hospedeiro sem avisar. Índices feitos antes da 1.0.1 não
+    têm a conferência; eles seguem com um aviso.
+    """
+    lista = pasta / "indices.json"
+    recriar = f"Recrie com `genein-builder indice --fasta GENOMA.fna -o PASTA_NOVA`."
+    if not lista.is_file():
+        raise ErroDeUso(f"{pasta} não tem indices.json: a pasta foi criada pelo `genein-builder indice`?")
+    try:
+        dados = json.loads(lista.read_text())
+        nomes = list(dados["indices"])
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise ErroDeUso(f"{lista} está ilegível ou danificado ({exc}). {recriar}") from exc
+    conferencia = dados.get("conferencia")
+    if not isinstance(conferencia, dict):
+        print(f"AVISO: {lista} não tem a conferência de integridade (índice anterior à 1.0.1); "
+              f"um índice cortado não seria percebido. {recriar}", file=sys.stderr)
+        return [pasta / nome for nome in nomes]
+    for nome in nomes:
+        parte, esperado = pasta / nome, conferencia.get(nome) or {}
+        if not parte.is_file():
+            continue                                          # resolver_indices diz qual falta
+        if parte.stat().st_size != esperado.get("bytes") or sha256_arquivo(parte) != esperado.get("sha256"):
+            raise ErroDeUso(f"o índice {parte} não confere com indices.json (tamanho ou SHA-256 diferente): "
+                            f"o arquivo foi cortado ou trocado depois de criado. {recriar}")
+    return [pasta / nome for nome in nomes]
+
+
+def _conferir_parte_avulsa(parte):
+    """Um .mmi passado direto (sem a pasta) também é conferido, quando o indices.json ao lado o registra."""
+    lista = parte.parent / "indices.json"
+    if not parte.is_file() or not lista.is_file():
+        if parte.is_file():
+            print(f"AVISO: {parte} foi passado sem o indices.json ao lado; a integridade dele não é conferida. "
+                  "Passe a pasta criada pelo `genein-builder indice`.", file=sys.stderr)
+        return
+    try:
+        dados = json.loads(lista.read_text())
+    except (OSError, ValueError):
+        return
+    if parte.name in (dados.get("indices") or []):
+        _indices_da_pasta(parte.parent)
 
 
 MAGICA_MMI = b"MMI\x02"              # começo de todo índice do minimap2 2.x; depois vêm w e k (inteiros de 32 bits)

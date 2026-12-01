@@ -2,7 +2,7 @@
 
 [Guia do Desktop](LEIA-ME.md) · [Uso e bancos](../uso-e-bancos.md)
 
-O Gene-In Desktop traz Velvet, SPAdes, metaSPAdes e MULTI prontos. O **Gene-In Builder 1.0.0** é um montador adicional, opcional, que só é instalado se você pedir.
+O Gene-In Desktop traz Velvet, SPAdes, metaSPAdes e MULTI prontos. O **Gene-In Builder 1.0.1** é um montador adicional, opcional, que só é instalado se você pedir.
 
 ## O que ele é
 
@@ -24,7 +24,7 @@ Em **Nova análise → Configuração**, escolha **Gene-In Builder (opcional)** 
 
 As threads escolhidas no Gene-In chegam ao MEGAHIT do Builder. As saídas originais ficam em `builder_raw/`, dentro da pasta de montagem da amostra, com o manifesto, as tabelas e o RESUMO da execução. A versão, o commit, o motor e o estado ficam em `builder_provenance.env`.
 
-O FASTA publicado ao Gene-In sai das tabelas de fragmentos, uma vez por registro, com cabeçalhos que trazem a faixa de tamanho e a restrição de cada sequência. Sequências com menos de 20 pb não são publicadas e ficam contadas na proveniência.
+O FASTA publicado ao Gene-In sai das tabelas de fragmentos, uma vez por registro, com cabeçalhos que trazem a faixa de tamanho e a restrição de cada sequência. Os fragmentos restritos (< 50 pb, especificidade não validada) ficam de fora por padrão, como pede o README do Builder, e a proveniência conta quantos (`BUILDER_RESTRICTED_EXCLUDED`); para incluí-los, defina `GENEIN_BUILDER_INCLUDE_RESTRICTED=1`. Sequências com menos de 20 pb não são publicadas e ficam contadas na proveniência.
 
 ## Limites conhecidos
 

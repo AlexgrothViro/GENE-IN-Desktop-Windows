@@ -59,7 +59,7 @@ As saídas são as mesmas do motor: `candidate_sequences.fa`, `candidate_summary
 
 ## Estado desta versão
 
-Esta é a **candidata de engenharia 0.1.8**. O instalador é gerado e testado no CI. A instalação e as análises positiva, negativa e em lote foram testadas numa VM Windows com WSL2. **Ainda faltam:** o aceite em Windows realmente limpo (sem WSL), a rede com proxy institucional e o ensaio completo de cada percurso acessório. Os limites científicos são os mesmos do motor: até agora só há testes em dados sintéticos, e sensibilidade e especificidade em amostras reais ainda não foram medidas ([validação](docs/validacao.md)).
+Esta é a **candidata de engenharia 0.1.8**. O instalador é gerado e conferido no CI (a cada commit; o artefato sai por *Actions → Desktop Windows → Run workflow*). A instalação e as análises positiva, negativa e em lote foram testadas numa VM Windows com WSL2 na **candidata 0.1.7** (commit `09ae582`); **este código ainda não foi instalado num Windows** (roteiro em [docs/desenvolvimento/desktop/ROTEIRO_TESTE_WINDOWS.md](docs/desenvolvimento/desktop/ROTEIRO_TESTE_WINDOWS.md)). No Linux, o motor e o servidor do aplicativo foram conferidos de ponta a ponta em 01/12/2026. **Ainda faltam:** o teste deste instalador e o aceite em Windows realmente limpo (sem WSL), a rede com proxy institucional e o ensaio completo de cada percurso acessório. Os limites científicos são os mesmos do motor: até agora só há testes em dados sintéticos, e sensibilidade e especificidade em amostras reais ainda não foram medidas ([validação](docs/validacao.md)).
 
 O registro técnico está em [docs/desenvolvimento/desktop/](docs/desenvolvimento/desktop/RESULTADOS.md).
 
