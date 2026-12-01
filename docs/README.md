@@ -1,12 +1,12 @@
 # Documentação do Gene-In
 
-**Versão de software 2.0.2, integração de memória sobre a distribuição 2.0.1.** Comece pelo [README](../README.md). A [nota da integração](integracao-memoria-22out.md) apresenta as mudanças e seus limites; o [histórico](../CHANGELOG.md) preserva as versões anteriores. O contrato Evidence não muda.
+**Gene-In Desktop 0.1.8 sobre o motor Gene-In 2.0.2.** Comece pelo [README](../README.md): ele explica o que o aplicativo faz, como instalar e o estado desta versão. Os documentos abaixo detalham cada parte. O [histórico](../CHANGELOG.md) preserva as versões anteriores.
 
 ## Usar o programa
 
 | Necessidade | Documento |
 |---|---|
-| Conhecer utilidades e começar | [Guia inicial](../README.md) |
+| Conhecer o aplicativo e começar | [README](../README.md) |
 | Instalar, preparar e abrir o Gene-In Desktop | [Guia do Desktop](desktop/LEIA-ME.md) |
 | Conhecer recursos, RAM e espaço em disco | [Recursos e limites](uso-e-bancos.md#recursos-e-limites) |
 | Preparar bancos, executar e interpretar arquivos | [Uso e bancos](uso-e-bancos.md) |

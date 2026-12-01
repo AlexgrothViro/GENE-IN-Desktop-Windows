@@ -1,5 +1,11 @@
 # Histórico de entregas
 
+## 2026-12-01 — documentação para publicação e licença GPL-3.0
+
+- Licença alterada de Gene-In Limited Public Use License v1.0 para **GNU GPL v3.0 ou posterior**. As versões anteriores continuam com a licença em que foram distribuídas.
+- README reescrito: um só documento, com o que o aplicativo faz, os níveis de evidência graduada conforme o código, a instalação, a primeira análise e o estado da candidata. O Builder aparece como montador opcional. O espelho em inglês segue a mesma estrutura.
+- `RELATORIO_PRONTO.md` e `PEDIDOS_AO_AVALIADOR.md` foram movidos para `docs/desenvolvimento/desktop/`. Código, parâmetros e contrato Evidence não mudam.
+
 ## 2026-11-03 — fechamento de engenharia e identidade dos pacotes
 
 - PR #10 incorporado à main: herança das opções do painel, recusa de configurações incompatíveis, conferência de IDs, cobertura restaurada e evidências de instalação/E2E de software. Resultados científicos não são reclassificados.
