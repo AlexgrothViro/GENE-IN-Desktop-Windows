@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Contrato de leitura: métrica indisponível, proveniência, braço curto e texto."""
 import json
 import re

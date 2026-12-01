@@ -621,4 +621,4 @@ Successfully installed genein-2.0.2
 No broken requirements found.
 Verified 167 required Conda archive identities; additional packages are permitted.
 Preparação concluída.
-FRESH_VERIFICATION {"directory":"C:\\Users\\Admin\\AppData\\Local\\Gene-In Desktop\\verification-1793900040806","distro":"GeneIn-Desktop-1d20dad5","bundle":"/home/genein/runtimes/f3765d891ad460d4802b7fbb37ed54e1b5b9e1f32dcc7b64e7d6bf16439cba68","reuse":true,"dependencies_reused":false,"home_owner":"genein","launch":"PASS","restart_and_remount":"PASS","stdin_eof_shutdown":"PASS"}
+FRESH_VERIFICATION {"directory":"C:\\Users\\usuario\\AppData\\Local\\Gene-In Desktop\\verification-1793900040806","distro":"GeneIn-Desktop-1d20dad5","bundle":"/home/genein/runtimes/f3765d891ad460d4802b7fbb37ed54e1b5b9e1f32dcc7b64e7d6bf16439cba68","reuse":true,"dependencies_reused":false,"home_owner":"genein","launch":"PASS","restart_and_remount":"PASS","stdin_eof_shutdown":"PASS"}

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Transactional native import. Never replaces an existing sample."""
 import fcntl
 import gzip

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """cleanup.sh may remove incomplete dependency prefixes and nothing else."""
 import fcntl
 import os

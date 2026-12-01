@@ -9,6 +9,7 @@ Com entrada inválida ou disco insuficiente, nada é gravado.
 """
 import argparse
 import shlex
+import signal
 import sys
 from pathlib import Path
 
@@ -126,15 +127,32 @@ def _rodar(a, comando):
         _run(a, comando)
 
 
+def _sinal_como_interrupcao(signum, _frame):
+    raise KeyboardInterrupt(signal.Signals(signum).name)
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     a = _argumentos().parse_args(argv)
+    # SIGTERM (cancelamento de um job) e SIGHUP (terminal fechado) seguem o mesmo caminho do Ctrl+C.
+    for sinal in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sinal, _sinal_como_interrupcao)
     try:
         _rodar(a, shlex.join(["genein-builder", *argv]))
     except ErroDeUso as e:
         print(f"erro: {e}", file=sys.stderr)
         return 2
     except ErroDeExecucao as e:
+        print(f"erro: {e}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        ferramentas.encerrar_ativos()
+        print("interrompido: os programas externos foram encerrados; a saída ficou incompleta "
+              "(estado interrompido no manifesto). Use uma pasta nova ao repetir.", file=sys.stderr)
+        return 130
+    except (OSError, ValueError) as e:
+        # Pasta sem permissão, gzip corrompido, JSON ilegível: mensagem curta em vez de traceback.
+        ferramentas.encerrar_ativos()
         print(f"erro: {e}", file=sys.stderr)
         return 1
     return 0

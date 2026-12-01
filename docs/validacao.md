@@ -1,21 +1,12 @@
 # Estado da validação científica
 
-A entrega atual organiza candidatos de alinhamento para revisão humana. Hospedeiro e banco são escolhas da análise. O interesse declarado continua sendo fragmentos de 20–100 pb e poucas leituras. A rota curta pública não foi demonstrada de ponta a ponta. O PASS das fixtures sintéticas de 150 pb não é esse domínio.
+A entrega atual organiza candidatos de alinhamento para revisão humana. Hospedeiro e banco são escolhas da análise. O interesse declarado continua sendo fragmentos de 20–100 pb e poucas leituras.
+
+O caminho dos fragmentos de 20–100 pb é exercitado por testes de software: o ensaio mecânico do CI usa sequências sintéticas aleatórias de 20 a 100 pb, e os testes do Desktop usam fixtures sintéticas de 150 pb. Esses testes mostram que o caminho funciona. **Não demonstram a recuperação de fragmentos de 20–100 pb em amostras**, nem estimam sensibilidade ou precisão.
 
 ## Domínio de validação
 
-Nenhum campo tem valor sugerido.
-
-| Campo | Estado |
-|---|---|
-| Tarefa/uso | PENDENTE DE DECISÃO DO AUTOR |
-| Resolução taxonômica | PENDENTE DE DECISÃO DO AUTOR |
-| Catálogo e versão | PENDENTE DE DECISÃO DO AUTOR |
-| Plataforma/biblioteca | PENDENTE DE DECISÃO DO AUTOR |
-| Matrizes | PENDENTE DE DECISÃO DO AUTOR |
-| Significado de poucas reads | PENDENTE DE DECISÃO DO AUTOR |
-| Interferentes | PENDENTE DE DECISÃO DO AUTOR |
-| Custo dos erros | PENDENTE DE DECISÃO DO AUTOR |
+O domínio da validação científica (uso pretendido, resolução taxonômica, catálogo, plataforma e biblioteca, matrizes, significado de poucas leituras, interferentes e custo dos erros) ainda não foi definido. Ele precisa ser definido e registrado antes de qualquer avaliação de desempenho.
 
 Leitura permitida, quando o dado existe: candidato de alinhamento no catálogo X versão Y; suporte observado; não avaliado; fora do envelope; requer revisão humana e confirmação ortogonal. O Gene-In não estabelece táxon novo e não estima completude de genoma.
 
@@ -30,7 +21,7 @@ O PASS de 150 pb não entra na linha de 20–100 pb.
 | Técnica, Linux, fixtures de 150 pb no snapshot local 0694ec6 | Desfechos declarados do teste canônico nas duas fixtures sintéticas, com hospedeiro desligado e perfil A | Domínio de 20–100 pb, poucas leituras, matriz ou táxon |
 | Analítica, módulo curto isolado em outra candidata | Auto-recuperação de queries do próprio genoma quando ele está no catálogo daquele ensaio, e hits locais também fora desse desenho, como registro histórico | Fluxo público de ponta a ponta, ranking entre ferramentas, generalização |
 | Real, uma run pública com spike-in no pacote daquele módulo | Alinhamentos de um subconjunto a um catálogo de três referências, sem verdade por read | Desempenho por amostra, coorte, uso clínico |
-| Windows | Registro de verificação de pacote; instalador final da 0.1.7 não aceito | Produto instalável |
+| Windows | Candidata 0.1.8: instalador gerado e verificado no CI; instalação e análises positiva, negativa e em lote numa VM Windows com WSL2 na candidata 0.1.7 (`09ae582`) | Instalação deste código num Windows, aceite em Windows limpo (sem WSL), produto instalável aceito |
 | IA / avaliador | Proposta escrita, sem execução neste material | Benefício de um avaliador ou de um modelo de linguagem |
 
 ## Notas sobre comparadores
@@ -51,6 +42,6 @@ As correções de 05/10 separaram disponibilidade e qualificação, corrigiram a
 
 Permanecem pendentes uma avaliação da recuperação por comprimento, quantidade de fragmentos, divergência e erros, depois que o domínio existir; a contagem de candidatos indesejados e da triagem; a comparação pareada dos componentes; e reprodução independente em ambiente novo. O desenho e os critérios devem ser definidos antes da avaliação final. Fundo de hospedeiro só entra se o domínio o incluir.
 
-A [integração 2.0.2](integracao-memoria-22out.md) altera como determinadas etapas guardam e percorrem os dados. Equivalência de saídas, testes de falha, medições sintéticas de recursos e execução do pacote são verificações de engenharia. Não são uma repetição do piloto, não acrescentam métricas de sensibilidade/especificidade e não reclassificam G0.8 ou SAT4–6. O Gene-In Builder é um trabalho separado e seus resultados não são transferidos para esta distribuição.
+A [integração 2.0.2](integracao-memoria-22out.md) altera como determinadas etapas guardam e percorrem os dados. Equivalência de saídas, testes de falha, medições sintéticas de recursos e execução do pacote são verificações de engenharia. Não são uma repetição do piloto, não acrescentam métricas de sensibilidade/especificidade e não reclassificam G0.8 ou SAT4–6. O Gene-In Builder entra nesta distribuição como montador opcional (`third_party/genein-builder/`); os resultados de desenvolvimento do Builder não são transferidos para o Desktop, e a integração de ponta a ponta não tem avaliação científica.
 
-Publicar esta fonte no GitHub registra a entrega de software. Esse ato não representa aprovação dos portões históricos, confirmação biológica ou aceitação acadêmica da dissertação.
+Publicar esta fonte no GitHub registra a entrega de software. Esse ato não representa aprovação dos portões históricos nem confirmação biológica.

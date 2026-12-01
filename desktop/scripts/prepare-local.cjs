@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Developer verification of the same preparation code called by the graphical app.
 const path=require('node:path');
 const {WslRuntime}=require('../wsl.cjs');

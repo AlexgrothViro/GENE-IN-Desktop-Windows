@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -29,11 +30,12 @@ test('product copy presents metagenomic analysis as the product and short fragme
   assert.match(dashboard,/não importa arquivos FASTA locais/);
   assert.doesNotMatch(dashboard,/Recuperação de sequências candidatas para revisão/);
 
-  assert.match(readme,/^# Gene-In — análise metagenômica viral$/m);
+  assert.match(readme,/^# Gene-In Desktop — análise metagenômica viral no Windows$/m);
   assert.match(readme,/recuperação de fragmentos de \*\*20–100 pb\*\* é complementar/);
   assert.match(readme,/não confirma origem, espécie ou diagnóstico clínico/);
 
-  assert.match(guide,/detecção e identificação viral por metagenômica/);
+  assert.match(guide,/análise metagenômica viral/);
+  assert.doesNotMatch(guide,/identificação viral/);
   assert.match(guide,/recuperação de fragmentos curtos é complementar/);
   assert.match(guide,/não constituem diagnóstico clínico/);
   assert.match(guide,/Nova análise → Banco viral/);

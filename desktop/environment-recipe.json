@@ -2,10 +2,10 @@
   "version": 2,
   "description": "Ambiente dos locks da base, núcleo instalado sem editable; incrementar version quando a preparação das dependências mudar.",
   "sources": {
-    "desktop/linux/prepare.sh": "ae98bcac2a300cadca6b0729950adcc66ef84534d3103823ee49e050f75cea8a",
+    "desktop/linux/prepare.sh": "cdcef0ad41afeacfa40330bb1b84eb04da4d789a6ca26017c59bcd1ac404fdb2",
     "bundle/install_wsl.sh": "21dcb581e680f9ec9243a428a3a80c8a57c6687816f02bb9429018f27e0eaa9e",
-    "bundle/install_environment.sh": "ecd58aadbef5cc90b8c8da83faf9216f19490286bee513e79e275e3d49a158f9",
-    "bundle/verify_environment.py": "66142fa290da05bb4af5682432ad7ae297540d1e83ca498aaf89e34694c1bc70",
-    "desktop/linux/preflight.py": "3919965fa287c1c4a04c40340311130cd9093a6d3336f8b9741e41bed7d6abb8"
+    "bundle/install_environment.sh": "333e89b11cfe586c5a77d710e7d270cbe34de70b594b5a74aeed3b407323b216",
+    "bundle/verify_environment.py": "a92d8e2970d350c3d35bd85bb77fa29bfdd12b6d21c0ffe57cbfe1e97c7e3b01",
+    "desktop/linux/preflight.py": "3991095c920ca5b3f3b1bbe9d72177d37bd9a43a43dbaa1a3b2d38ebbc823668"
   }
 }

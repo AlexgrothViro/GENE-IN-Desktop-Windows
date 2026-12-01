@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Opt-in software integration with an installed Builder; no biological reference."""
 import importlib.util
 import json

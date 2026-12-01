@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 operation="$1"
 [[ "$operation" =~ ^[a-f0-9-]{36}$ ]] || exit 2

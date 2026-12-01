@@ -1,6 +1,6 @@
 # Licenças e componentes de terceiros
 
-A licença [Gene-In Limited Public Use License v1.0](LICENSE) aplica-se ao código próprio do Gene-In. Componentes de terceiros mantêm suas respectivas licenças; as restrições do Gene-In não substituem os direitos concedidos por elas.
+O código próprio do Gene-In e do Gene-In Desktop é distribuído sob a [GNU General Public License v3.0 ou posterior](LICENSE). Componentes de terceiros mantêm suas respectivas licenças. Os componentes incluídos abaixo (ISC, MIT e SIL OFL 1.1) são compatíveis com a GPL-3.0. As ferramentas científicas (BLAST+, Bowtie2, fastp, SPAdes, Velvet, samtools e outras) não são embutidas: são instaladas pelo Conda e executadas como programas separados.
 
 ## Incluídos neste pacote
 
@@ -11,7 +11,7 @@ A licença [Gene-In Limited Public Use License v1.0](LICENSE) aplica-se ao códi
 | Archivo | fonte WOFF2 local | [SIL OFL 1.1](dashboard/vendor/fonts/LICENSE-archivo.txt) | [Archivo](https://github.com/google/fonts/tree/main/ofl/archivo) |
 | IBM Plex Sans | fonte WOFF2 local | [SIL OFL 1.1](dashboard/vendor/fonts/LICENSE-ibmplexsans.txt) | [IBM Plex Sans](https://github.com/google/fonts/tree/main/ofl/ibmplexsans) |
 | IBM Plex Mono | fonte WOFF2 local | [SIL OFL 1.1](dashboard/vendor/fonts/LICENSE-ibmplexmono.txt) | [IBM Plex Mono](https://github.com/google/fonts/tree/main/ofl/ibmplexmono) |
-| Gene-In Builder | 1.0.0, commit `5b507f6` | [MIT](third_party/genein-builder/LICENSE) | [genein-builder](https://github.com/AlexgrothViro/genein-builder) |
+| Gene-In Builder | 1.0.1, commit `27f6e68` | [MIT](third_party/genein-builder/LICENSE) | [genein-builder](https://github.com/AlexgrothViro/genein-builder) |
 
 Os arquivos de fonte já estavam presentes na versão anterior. Os avisos oficiais OFL foram incluídos em 08/10/2026; os binários não foram modificados. Os hashes do pacote identificam os arquivos distribuídos.
 

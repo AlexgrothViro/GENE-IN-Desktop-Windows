@@ -1,6 +1,6 @@
 # Gene-In Desktop — Windows e WSL2
 
-Aplicação desktop em desenvolvimento 0.1.8 sobre Gene-In 2.0.2, base d3aab5742683a80a74c31f4f3d7786b400ec945b. Gene-In apoia detecção e identificação viral por metagenômica com relatório de evidência graduada; a recuperação de fragmentos curtos é complementar. Os resultados apoiam revisão especializada e não constituem diagnóstico clínico. Interface Electron 45.2.3 e motor original Linux. REA/Bancada/Geneious não integram este produto. O Gene-In Builder entra apenas como montador opcional, instalado sob demanda.
+Aplicação desktop em desenvolvimento 0.1.8, com motor próprio 2.0.2+desktop.0.1.8 (base pública 8f8891efc243a2d7ac778fe30a6b4660e2a30706 do Gene-In 2.0.2). O Gene-In apoia a análise metagenômica viral: organiza sequências candidatas para revisão humana, com relatório de evidência graduada; a recuperação de fragmentos curtos é complementar. Similaridade não identifica a origem nem a espécie. Os resultados apoiam revisão especializada e não constituem diagnóstico clínico. Interface Electron 45.2.3 e motor original Linux. REA/Bancada/Geneious não integram este produto. O Gene-In Builder entra apenas como montador opcional, instalado sob demanda.
 
 Alvo técnico desta candidata: Windows 11 x64, build 22000 ou posterior. Windows 10 e ARM não foram validados e ficam fora da promessa de suporte atual. Essa restrição é uma decisão técnica registrada, não uma afirmação de incompatibilidade universal do WSL com Windows 10.
 

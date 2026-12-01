@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Read-only desktop dependency contract, not validation of a sample or database."""
 import json
 import os

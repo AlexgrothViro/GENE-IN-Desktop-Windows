@@ -4,4 +4,4 @@ Remove o que alinha aos índices dados (hospedeiro, contaminantes), monta o que 
 pares que não entraram neles. Não identifica vírus. Uso e limitações no README.md.
 """
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"

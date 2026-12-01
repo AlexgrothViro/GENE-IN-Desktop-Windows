@@ -30,7 +30,7 @@ O identificador `fragment_recovery_20_100_v1` é política declarada. Não signi
 
 A composição do banco deve responder à pergunta da análise. O pacote não inclui referências biológicas ou índices prontos. O gerenciador registra FASTA, hashes, ferramentas e manifestos e promove o banco preparado de forma transacional.
 
-No painel, use **Nova análise → Banco → Preparar banco selecionado** e depois **Continuar nova análise**. A alternativa fica em **Ferramentas → Configuração → Preparar banco**. Há perfis históricos e consulta NCBI personalizada. Verifique consulta, fontes, accessions/versões e composição antes do uso; o nome de um perfil não garante especificidade biológica.
+No painel, use **Nova análise → Banco → Preparar banco selecionado** e depois **Continuar nova análise**. A alternativa fica em **Ferramentas → Configuração e lotes → Preparar banco de referência**. Há perfis históricos e consulta NCBI personalizada. Verifique consulta, fontes, accessions/versões e composição antes do uso; o nome de um perfil não garante especificidade biológica.
 
 Para listar perfis e preparar o perfil histórico de PTV:
 
@@ -121,7 +121,7 @@ mkdir -p "$GENEIN_WORK_ROOT/config"
 cp config/picornavirus.env.example "$GENEIN_WORK_ROOT/config/picornavirus.env"
 ```
 
-Sem essa variável, o painel grava em `~/.gene-in/config/picornavirus.env`. `GENEIN_CONFIG_FILE` escolhe outro caminho. O painel não cria `config/picornavirus.env` dentro da fonte. A leitura, no Make, nos scripts e no painel, segue `GENEIN_CONFIG_FILE`, depois o arquivo do diretório de trabalho, depois `~/.gene-in/config/picornavirus.env` e por fim a cópia da fonte. O banco BLAST usa a mesma ordem; o detalhe está em [instalação e reprodutibilidade](installation-reproducibility.md). Na 2.0.0 essa leitura ficava só na fonte. Edite a cópia conforme entradas, banco, recursos, hospedeiro e adaptadores da análise. O nome vem do desenvolvimento histórico com picornavírus e não define um alvo universal. Os perfis JSON versionados e os parâmetros científicos devem conservar sua identidade; confira a configuração resolvida nos resultados.
+Sem essa variável, o painel grava em `~/.gene-in/config/picornavirus.env`. `GENEIN_CONFIG_FILE` escolhe outro caminho. O painel não cria `config/picornavirus.env` dentro da fonte. A leitura, no Make, nos scripts e no painel, segue `GENEIN_CONFIG_FILE`, depois o arquivo do diretório de trabalho, depois `~/.gene-in/config/picornavirus.env` e por fim a cópia da fonte. O banco BLAST usa a mesma ordem; o detalhe está no [guia de instalação do motor](https://github.com/AlexgrothViro/Gene-In/blob/main/docs/installation-reproducibility.md). Na 2.0.0 essa leitura ficava só na fonte. Edite a cópia conforme entradas, banco, recursos, hospedeiro e adaptadores da análise. O nome vem do desenvolvimento histórico com picornavírus e não define um alvo universal. Os perfis JSON versionados e os parâmetros científicos devem conservar sua identidade; confira a configuração resolvida nos resultados.
 
 ## Filtro do hospedeiro
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 'use strict';
 const crypto = require('node:crypto');
 const fs = require('node:fs/promises');

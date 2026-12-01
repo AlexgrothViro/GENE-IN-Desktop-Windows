@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 'use strict';
 // Keeps Windows from suspending while processing is active. The blocker is
 // Electron's powerSaveBlocker; it is injected so the rule can be tested alone.

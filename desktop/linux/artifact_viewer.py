@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Readable local artifact preview with explicit navigation; no artifact scripts."""
 import html
 from urllib.parse import quote

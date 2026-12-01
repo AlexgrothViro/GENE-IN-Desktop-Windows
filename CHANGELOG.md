@@ -1,5 +1,26 @@
 # Histórico de entregas
 
+## 2026-12-01 — itens da execução de ponta a ponta
+
+- O Builder embutido passa a ser o 1.0.1 (`27f6e68`): conferência do índice `.mmi`, interrupção limpa, cgroup, README público. O adaptador ainda aceita 1.0.0 e 3.0.0b1 já instalados.
+- SPAdes e metaSPAdes recebem o `--phred-offset` lido das primeiras leituras; com qualidade constante o painel não cai mais no metaSPAdes por "Failed to determine offset".
+- `/api/desktop/graded` responde 409 ("conferência em andamento") em vez de 400 enquanto a validação da análise roda.
+- README e `docs/validacao.md` dizem que o teste na VM Windows foi da candidata 0.1.7 e que este código ainda não foi instalado num Windows; roteiro do teste em `docs/desenvolvimento/desktop/ROTEIRO_TESTE_WINDOWS.md`.
+
+## 2026-12-01 — correções da revisão de QA antes da release
+
+- Mesmas correções aplicadas ao motor público: injeção pelo nome do FASTQ no painel (`make ux`), chave de sessão e conferência de `Host`/`Origin` no painel fora do aplicativo, teto de memória do SPAdes/metaSPAdes, `TMPDIR` dentro da saída, remapeamento sem SAM completo, checagens de espaço, entradas inválidas recusadas antes da saída, SIGHUP, banco protegido durante a análise, `db` interrompido sem resto, cancelamento no início do Evidence, CI fixado por SHA e cabeçalhos SPDX. O servidor do aplicativo continua com a própria sessão.
+- Identidade: o motor do Desktop passa a se chamar `2.0.2+desktop.0.1.8`, porque não é o mesmo código do motor público 2.0.2; `desktop/BASE.json` registra a base real (`8f8891e`). Isso muda a identidade do ambiente: a próxima preparação instala o ambiente de novo, uma vez. `CITATION.cff` e `RELEASE.json` são do Desktop; cite a versão e o commit do Desktop.
+- Builder: os `fragmentos_restritos` (< 50 pb, especificidade não validada) deixam de entrar nas consultas por padrão, como pede o README do Builder; a proveniência registra quantos ficaram de fora (`BUILDER_RESTRICTED_EXCLUDED`). `GENEIN_BUILDER_INCLUDE_RESTRICTED=1` volta ao comportamento anterior. Um cancelamento do montador Builder remove a pasta temporária. O diagnóstico mostra a versão real do Builder.
+- Windows: `wsl.exe` e `powershell.exe` são chamados pelo caminho de `System32`; o workflow do instalador tem `permissions: contents: read`.
+- Textos: README com requisitos de memória e disco, origem do instalador e conferência do SHA-256 (o instalador não é assinado); `docs/validacao.md` atualizado para a 0.1.8, com o Builder incluído e sem os campos pendentes; "identificação viral" retirada do guia; links quebrados para os guias Linux apontam para o repositório do motor (`Gene-In`); nome de usuário e de VM retirados dos registros; `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` e `SECURITY.md`.
+
+## 2026-12-01 — documentação para publicação e licença GPL-3.0
+
+- Licença alterada de Gene-In Limited Public Use License v1.0 para **GNU GPL v3.0 ou posterior**. As versões anteriores continuam com a licença em que foram distribuídas.
+- README reescrito: um só documento, com o que o aplicativo faz, os níveis de evidência graduada conforme o código, a instalação, a primeira análise e o estado da candidata. O Builder aparece como montador opcional. O espelho em inglês segue a mesma estrutura.
+- `RELATORIO_PRONTO.md` e `PEDIDOS_AO_AVALIADOR.md` foram movidos para `docs/desenvolvimento/desktop/`. Código, parâmetros e contrato Evidence não mudam.
+
 ## 2026-11-03 — fechamento de engenharia e identidade dos pacotes
 
 - PR #10 incorporado à main: herança das opções do painel, recusa de configurações incompatíveis, conferência de IDs, cobertura restaurada e evidências de instalação/E2E de software. Resultados científicos não são reclassificados.

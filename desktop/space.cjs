@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 'use strict';
 // Disk checks and the optional data location chosen before the environment exists.
 const fs = require('node:fs/promises');

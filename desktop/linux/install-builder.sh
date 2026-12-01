@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Cria o ambiente separado do montador opcional Gene-In Builder, dentro da
 # distribuição do Desktop. Não altera o ambiente científico principal: o
 # Builder, o MEGAHIT e o minimap2 ficam num prefixo próprio, criado só quando

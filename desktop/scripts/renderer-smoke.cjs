@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Test-only entry, included exclusively in the separate smoke package.
 const {app,BrowserWindow,dialog}=require('electron');
 const fs=require('node:fs/promises');

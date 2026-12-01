@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Desktop-only authenticated adapter; the upstream scientific modules are unchanged."""
 import argparse
 import fcntl
@@ -23,7 +24,7 @@ from preflight import check as check_desktop_dependencies, dashboard_status
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from graded_records import annotated
+from graded_records import ValidationPending, annotated
 from artifact_viewer import document as artifact_document
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'src'))
@@ -147,6 +148,11 @@ def import_sources(payload):
 
 
 class DesktopHandler(DashboardHandler):
+    # guard() below checks the desktop session token, Host, Origin and Sec-Fetch-Site,
+    # and end_headers() sends the desktop CSP; the engine's own checks would refuse the
+    # desktop session, which carries no dashboard cookie.
+    REQUIRE_SESSION = False
+    SEND_SECURITY_HEADERS = False
     def guard(self):
         if not authorized(self.headers, self.server.session_token, self.server.origin):
             self.close_connection = True
@@ -221,7 +227,11 @@ class DesktopHandler(DashboardHandler):
 
     @answers_bad_request
     def send_graded_report(self, query):
-        result = annotated(EVIDENCE_SERVICE, query.get('run', [''])[0])
+        try:
+            result = annotated(EVIDENCE_SERVICE, query.get('run', [''])[0])
+        except ValidationPending as pending:
+            # 409, not 400: the request is right, the run is not ready yet.
+            return json_response(self, 409, {'error': str(pending), 'status': 'VALIDATION_PENDING'})
         if query.get('format') != ['md']:
             return json_response(self, 200, result)
         content = result['report'].encode('utf-8')

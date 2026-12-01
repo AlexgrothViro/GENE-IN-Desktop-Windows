@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Actual Windows files; only the WSL transport and selected failures are stubbed.
 const {test}=require('node:test');
 const assert=require('node:assert/strict');

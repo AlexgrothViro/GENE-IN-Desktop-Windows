@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The job journal must outlive write failures and report them once."""
 import importlib.util
 import json

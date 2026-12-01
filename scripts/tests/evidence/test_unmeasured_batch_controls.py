@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 from scripts.evidence.evaluate_controls import evaluate
 
 

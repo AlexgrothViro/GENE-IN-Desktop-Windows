@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Reporting interpretation over recorded evidence and optional batch controls."""
 from __future__ import annotations
 

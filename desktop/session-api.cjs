@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 'use strict';
 async function request(session,route,body,{timeoutMs}={}){
   const control=['api/desktop/shutdown','api/desktop/ack-interrupted'].includes(route);

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 import importlib.util
 import json
 from pathlib import Path
@@ -60,3 +61,12 @@ class AnnotationTests(unittest.TestCase):
                 with self.assertRaises(ValueError): module.annotated(service,'validrun',dict(record,method='guess'))
                 with self.assertRaises(ValueError): module.annotated(service,'../bad',record)
                 self.assertEqual(original.read_text(),'{"preserved":true}')
+
+
+class PendingValidationTests(unittest.TestCase):
+    def test_pending_validation_is_not_reported_as_an_invalid_run(self):
+        class Service:
+            def result(self, run): return {'status': 'VALIDATION_PENDING', 'valid_alpha2': False}
+        with self.assertRaises(module.ValidationPending):
+            module.annotated(Service(), 'run-1')
+

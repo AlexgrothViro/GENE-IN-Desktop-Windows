@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Braço opcional que publica a saída do pacote ``genein-builder`` 1.0.0.
 
 O pacote não faz parte do lock científico do Gene-In. Este adaptador só corre
@@ -24,6 +25,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -32,13 +34,15 @@ from pathlib import Path
 
 MIN_PUBLISHED_BP = 20
 EXPECTED_DISTRIBUTION = "genein-builder"
-# 1.0.0 is the published Builder; 3.0.0b1 was its release candidate and shares the same command line.
-EXPECTED_VERSION = "1.0.0"
+# 1.0.1 is the vendored Builder (third_party/genein-builder); 1.0.0 and its release candidate 3.0.0b1
+# share the same command line and stay accepted for installations made before the update.
+EXPECTED_VERSION = "1.0.1"
+PREVIOUS_VERSION = "1.0.0"
 BETA_VERSION = "3.0.0b1"
 LEGACY_VERSION = "0.4.0"
-SUPPORTED_VERSIONS = (EXPECTED_VERSION, BETA_VERSION, LEGACY_VERSION)
-MODERN_VERSIONS = (EXPECTED_VERSION, BETA_VERSION)
-PINNED_BUILDER_COMMIT = "5b507f69770945ba0463733b5235c7f09b57210e"
+SUPPORTED_VERSIONS = (EXPECTED_VERSION, PREVIOUS_VERSION, BETA_VERSION, LEGACY_VERSION)
+MODERN_VERSIONS = (EXPECTED_VERSION, PREVIOUS_VERSION, BETA_VERSION)
+PINNED_BUILDER_COMMIT = "27f6e6881a3a22e472a99aa77822d8360efdb8ce"
 MOTORS = ("v1", "megahit")
 # O adaptador não passa -k: o v1 monta com k = 31. O MEGAHIT (padrão da 1.0.0) usa a própria lista de k.
 BUILDER_K = {"v1": "31", "megahit": "NA"}
@@ -80,7 +84,11 @@ PROVENANCE_KEYS = (
     "BUILDER_CONTIG_COUNT",
     "BUILDER_FRAGMENT_COUNT",
     "BUILDER_DROPPED_LT20",
+    "BUILDER_RESTRICTED_EXCLUDED",
 )
+# The Builder README says not to mix fragmentos_restritos (< 50 pb, specificity not
+# validated) with the fragments. They stay out of the queries unless this is set to 1.
+INCLUDE_RESTRICTED_ENV = "GENEIN_BUILDER_INCLUDE_RESTRICTED"
 
 
 class BuilderNotInstalled(RuntimeError):
@@ -264,17 +272,24 @@ def _indexed_fasta(path: Path) -> dict[str, str]:
     return {name: sequence for name, sequence in _load_fasta(path)}
 
 
-def _collect_fragments(fragment_dir: Path | None) -> tuple[list[dict], int]:
+def include_restricted() -> bool:
+    return os.environ.get(INCLUDE_RESTRICTED_ENV, "") == "1"
+
+
+def _collect_fragments(fragment_dir: Path | None, *, with_restricted: bool = False) -> tuple[list[dict], int, int]:
     """Junta cada TSV ao FASTA vizinho. A sequência não está na tabela.
 
     Todo registro do FASTA precisa de uma linha na tabela: faixa e restricao
-    vêm dela.
+    vêm dela. Os restritos são conferidos sempre, mas só entram com
+    ``with_restricted``; o terceiro valor conta os que ficaram de fora.
     """
     if fragment_dir is None or not fragment_dir.is_dir():
-        return [], 0
+        return [], 0, 0
     ordered: list[dict] = []
     dropped_without_sequence = 0
+    restricted_excluded = 0
     for table_name, fasta_name in FRAGMENT_TABLES:
+        restricted_table = table_name == "fragmentos_restritos.tsv"
         rows = _parse_fragment_table(fragment_dir / table_name)
         sequences = _indexed_fasta(fragment_dir / fasta_name)
         seen: set[str] = set()
@@ -289,13 +304,16 @@ def _collect_fragments(fragment_dir: Path | None) -> tuple[list[dict], int]:
                     f"fragmento {row['id']} com comprimento {row['length']} "
                     f"sem sequencia em {fasta_name}"
                 )
+            if restricted_table and not with_restricted:
+                restricted_excluded += 1
+                continue
             ordered.append({**row, "sequence": sequence})
         missing = [identifier for identifier in sequences if identifier not in seen]
         if missing:
             raise ValueError(
                 f"{fasta_name}: {len(missing)} registro(s) fora de {table_name}, como {missing[0]}"
             )
-    return ordered, dropped_without_sequence
+    return ordered, dropped_without_sequence, restricted_excluded
 
 
 def _normalize_sequence(sequence: str, origin: str) -> str:
@@ -324,21 +342,26 @@ def convert_builder_products(
     fragment_dir: Path | None,
     *,
     k: str = BUILDER_K["v1"],
+    with_restricted: bool | None = None,
 ) -> tuple[str, dict[str, int]]:
     """Monta o FASTA publicado e as contagens.
 
     Só as tabelas de fragmentos entram, na ordem de ``fragmentos.tsv`` e depois
-    ``fragmentos_restritos.tsv``. Cada registro de ``contigs.fasta`` (≥ 200 pb)
+    ``fragmentos_restritos.tsv`` (este só com ``with_restricted``, ou com
+    GENEIN_BUILDER_INCLUDE_RESTRICTED=1 quando o argumento é ``None``). Cada registro de ``contigs.fasta`` (≥ 200 pb)
     está nelas e sai uma vez, com ``class=contig``. Sequências com menos de
     20 pb ficam de fora e são contadas. FASTA de 0 bytes é ausência de
     sequência, não erro.
     """
-    fragments, missing_short = _collect_fragments(fragment_dir)
+    fragments, missing_short, restricted_excluded = _collect_fragments(
+        fragment_dir, with_restricted=include_restricted() if with_restricted is None else with_restricted,
+    )
     _check_contigs_in_fragments(contigs, fragments)
 
     kept: list[str] = []
     seen: set[str] = set()
-    counts = {"contigs": 0, "fragments": 0, "dropped_lt20": missing_short}
+    counts = {"contigs": 0, "fragments": 0, "dropped_lt20": missing_short,
+              "restricted_excluded": restricted_excluded}
     for fragment in fragments:
         identifier = fragment["id"]
         normalized = _normalize_sequence(fragment["sequence"], identifier)
@@ -386,6 +409,7 @@ def provenance_text(
         "BUILDER_CONTIG_COUNT": str(counts["contigs"]),
         "BUILDER_FRAGMENT_COUNT": str(counts["fragments"]),
         "BUILDER_DROPPED_LT20": str(counts["dropped_lt20"]),
+        "BUILDER_RESTRICTED_EXCLUDED": str(counts.get("restricted_excluded", 0)),
     }
     return "".join(f'{key}="{fields[key]}"\n' for key in PROVENANCE_KEYS)
 
@@ -601,7 +625,15 @@ def _positive_int(value: str) -> int:
     return number
 
 
+def _exit_on_signal(signum, _frame):
+    """SIGTERM/SIGHUP from a cancelled job: leave through ``finally`` so the
+    temporary Builder folder is removed instead of left in TMPDIR."""
+    raise SystemExit(128 + signum)
+
+
 def main(argv: list[str] | None = None) -> int:
+    for signum in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(signum, _exit_on_signal)
     parser = argparse.ArgumentParser(description="Adaptador opcional do Gene-In Builder")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("check", help="Confere disponibilidade e versão, sem montar")

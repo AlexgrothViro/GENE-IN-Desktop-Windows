@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 source_dir="$1"
 [[ "$source_dir" =~ ^/home/genein/apps/[a-f0-9]{64}$ ]] || exit 2

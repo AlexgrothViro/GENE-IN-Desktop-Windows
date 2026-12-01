@@ -11,6 +11,7 @@ from . import ferramentas, mascara, seguranca
 from .erros import ErroDeUso
 from .fastq import abrir
 from .filtro import PRESET
+from .entradas import sha256_arquivo as entradas_sha256
 
 
 # O minimap2 parte o índice quando o FASTA passa de `-I` bases, e com índice partido ele relê as consultas a cada
@@ -130,5 +131,7 @@ def construir(minimap2, fasta, destino, partes=1, threads=1, preservar=()):
         (destino / "mascara").rmdir()
     seguranca.escrever_atomico(destino / "indices.json", json.dumps(
         dict(fasta=str(fasta), partes=partes, preset=PRESET, minimap2=ferramentas.VERSOES["minimap2"],
-             indices=[i.name for i in indices], mascara=feita), ensure_ascii=False, indent=1) + "\n")
+             indices=[i.name for i in indices], mascara=feita,
+             conferencia={i.name: dict(bytes=i.stat().st_size, sha256=entradas_sha256(i)) for i in indices}),
+        ensure_ascii=False, indent=1) + "\n")
     return indices, feita

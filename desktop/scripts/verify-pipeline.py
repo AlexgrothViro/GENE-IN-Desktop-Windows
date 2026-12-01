@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Real locked-tool regression: canonical fixture and public CLI, not clinical validation."""
 import hashlib
 import json

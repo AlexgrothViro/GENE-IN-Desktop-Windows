@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Rescue FASTA conversion for SRA deflines.
 
 The historical awk in sample_steps.sh treated a trailing ``.1``/``.2`` as an

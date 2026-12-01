@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Explicit read-only-folder fault injection in the synthetic WSL verification profile.
 const fs=require('node:fs/promises');
 const path=require('node:path');

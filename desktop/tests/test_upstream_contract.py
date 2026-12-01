@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The desktop adapter replaces panel internals at run time; this pins what it relies on.
 
 A failure here means the panel changed and desktop/linux/server.py must be reviewed.

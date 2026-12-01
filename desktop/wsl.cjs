@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 'use strict';
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -13,6 +14,11 @@ const {Readable} = require('node:stream');
 const {linuxPath,sessionToken,validBackend} = require('./policy.cjs');
 const {assessPrepareSpace,freeBytes,validateDataRoot,GIB} = require('./space.cjs');
 const rootfs = require('./rootfs.json');
+// Full paths: CreateProcess searches the application folder before System32, so a short
+// name could pick up a wsl.exe or powershell.exe dropped next to the app (64-bit build only).
+const SYSTEM32=path.win32.join(process.env.SystemRoot||process.env.SYSTEMROOT||'C:\\Windows','System32');
+const WSL_EXE=process.platform==='win32'?path.win32.join(SYSTEM32,'wsl.exe'):'wsl.exe';
+const POWERSHELL_EXE=process.platform==='win32'?path.win32.join(SYSTEM32,'WindowsPowerShell','v1.0','powershell.exe'):'powershell.exe';
 const prepareLabel='Preparar / reparar Gene-In Desktop';
 const windowsReadyMessage=`O WSL está disponível. Clique em “${prepareLabel}” para criar o ambiente próprio do aplicativo e instalar as ferramentas.`;
 const firstPrepareMessage=`O WSL está disponível. Clique em “${prepareLabel}” para criar o ambiente próprio do aplicativo. Ubuntu, Debian e outras distribuições existentes são preservadas.`;
@@ -65,7 +71,7 @@ function listedNames(output){return output.split(/\r?\n/).map(x=>x.trim()).filte
 async function probeWsl(execute=run){
   let listing;
   try{
-    const output=await execute('wsl.exe',['--list','--quiet'],{timeout:15000});
+    const output=await execute(WSL_EXE,['--list','--quiet'],{timeout:15000});
     return {wsl:true,names:NO_DISTRIBUTIONS.test(output)?[]:listedNames(output)};
   }catch(error){listing=error;}
   const detail=String(listing?.message||listing).trim();
@@ -76,7 +82,7 @@ async function probeWsl(execute=run){
   if(WSL_ABSENT.test(detail))return {wsl:false,phase:'wsl-unavailable',canEnableWsl:true,message:absentMessage,detail};
   if(!listing?.timedOut&&!WSL_FAILURES.some(([,pattern])=>pattern.test(detail))){
     // An unrecognised listing failure: --version answering only allows checking a distribution that already exists.
-    try{await execute('wsl.exe',['--version'],{timeout:15000});return {wsl:true,names:[],listingUnknown:true,message:detail,detail};}
+    try{await execute(WSL_EXE,['--version'],{timeout:15000});return {wsl:true,names:[],listingUnknown:true,message:detail,detail};}
     catch(version){return wslFailure(detail+'\n'+String(version?.message||version).trim());}
   }
   return wslFailure(detail);
@@ -122,7 +128,7 @@ class WslRuntime {
     await fs.writeFile(file+'.tmp',JSON.stringify(this.state,null,2));await fs.rename(file+'.tmp',file);
     await fs.copyFile(file,file+'.bak');
   }
-  exec(args,options={}) {return run('wsl.exe',['--distribution',this.state.distro,'--user',options.root?'root':'genein','--exec',...args],{onLog:this.log,...options});}
+  exec(args,options={}) {return run(WSL_EXE,['--distribution',this.state.distro,'--user',options.root?'root':'genein','--exec',...args],{onLog:this.log,...options});}
   probe(){return probeWsl();}
   // The packaged archive never changes while the application runs.
   async sourceIdentity(){return this.archiveIdentity??=await hash(this.archive);}
@@ -135,7 +141,7 @@ class WslRuntime {
     await fs.writeFile(owned,append(gunzipSync(await fs.readFile(image)),[['etc/genein-desktop-owner',this.state.owner]]));
     return owned;
   }
-  importDistro(location,image){return run('wsl.exe',['--import',this.state.distro,location,image,'--version','2'],{onLog:this.log});}
+  importDistro(location,image){return run(WSL_EXE,['--import',this.state.distro,location,image,'--version','2'],{onLog:this.log});}
   // Only before the environment exists: afterwards the virtual disk is already in place.
   async chooseDataRoot(selected){
     if(this.busy)throw new Error('Aguarde a preparação em andamento.');
@@ -186,7 +192,7 @@ class WslRuntime {
     return result;
   }
   windowsBootTime() {
-    return this.bootTimePromise??=run('powershell.exe',['-NoProfile','-NonInteractive','-Command',
+    return this.bootTimePromise??=run(POWERSHELL_EXE,['-NoProfile','-NonInteractive','-Command',
       '(Get-CimInstance Win32_OperatingSystem -Property LastBootUpTime -ErrorAction Stop).LastBootUpTime.ToUniversalTime().ToString("o")'],{timeout:10000})
       .then(value=>{
         const bootTime=Date.parse(value);
@@ -207,7 +213,7 @@ class WslRuntime {
       const pending=await this.windowsRestartStatus();
       if(pending)throw new Error(pending.message);
       const bootTime=await this.windowsBootTime();
-      const output=await run('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',script,
+      const output=await run(POWERSHELL_EXE,['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',script,
         ...(resumeExe?['-ResumeExe',resumeExe]:[])]);
       const {exitCode,resumeRegistered,resumeError}=JSON.parse(output);
       if(![0,3010].includes(exitCode)||typeof resumeRegistered!=='boolean')throw new Error('Resposta inválida da preparação do Windows.');
@@ -388,12 +394,12 @@ class WslRuntime {
     const modern=(this.state.sessionProtocol||1)>=2;
     const script=await fs.readFile(path.join(this.scripts,'mount-data.sh'),'utf8')+'\nexec runuser -u genein -- bash "$1/desktop/linux/launch.sh" "$1" "$2" "$3"'+(modern?' --session-stdin':'')+'\n';
     const args=['-d',this.state.distro,'-u','root','--exec','bash',...(modern?['-c',script,'genein-launch']:['-s','--']),this.state.source,this.state.bundle,ready];
-    const child=spawn('wsl.exe',args,{windowsHide:true,env:{...process.env,WSL_UTF8:'1'},stdio:['pipe','pipe','pipe']});
+    const child=spawn(WSL_EXE,args,{windowsHide:true,env:{...process.env,WSL_UTF8:'1'},stdio:['pipe','pipe','pipe']});
     let launchError=null;child.once('error',e=>{launchError=e;});child.stdin.on('error',e=>{launchError=e;});
     // Modern sessions retain this pipe: EOF is independent of heartbeat/network.
     if(modern)child.stdin.write(token+'\n');
     else{
-      const ticks=await run('powershell.exe',['-NoProfile','-NonInteractive','-Command',`(Get-Process -Id ${process.pid}).StartTime.ToUniversalTime().Ticks`]);
+      const ticks=await run(POWERSHELL_EXE,['-NoProfile','-NonInteractive','-Command',`(Get-Process -Id ${process.pid}).StartTime.ToUniversalTime().Ticks`]);
       if(!/^\d+$/.test(ticks))throw new Error('A versão anterior requer identificação Windows disponível.');
       child.stdin.end('export GENEIN_DESKTOP_TOKEN='+token+'\nexport GENEIN_DESKTOP_OWNER_PID='+process.pid+'\nexport GENEIN_DESKTOP_OWNER_TICKS='+ticks+'\n'+script);
     }

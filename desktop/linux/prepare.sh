@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 archive="$1"
 identity="$2"
@@ -59,7 +60,8 @@ if [[ ! -f "$bundle_dir/.ready" ]]; then
     # Never relocate a successful Conda prefix; quarantine only an incomplete one.
     mv "$bundle_dir/env" "$bundle_dir/env.interrupted.$(date +%s%N)"
   fi
-  runuser -u genein -- env HOME=/home/genein GENEIN_BUNDLE_DIR="$bundle_dir" bash "$source_dir/bundle/install_wsl.sh"
+  # The app already refused under 4 GB before preparing (desktop/space.cjs); keep the same floor here.
+  runuser -u genein -- env HOME=/home/genein GENEIN_BUNDLE_DIR="$bundle_dir" GENEIN_ENV_MIN_FREE_GIB=4 bash "$source_dir/bundle/install_wsl.sh"
   # Freeze the core package; later desktop code is selected by PYTHONPATH.
   # A reusable dependency prefix must not contain an editable link to apps/<hash>.
   runuser -u genein -- env HOME=/home/genein "$bundle_dir/env/bin/python" -m pip install --no-build-isolation --no-deps --force-reinstall "$source_dir"
