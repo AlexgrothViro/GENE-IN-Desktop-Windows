@@ -1,5 +1,10 @@
 # Histórico de entregas
 
+## 2026-12-01 — coletor de qualquer tamanho na `main`
+
+- As leituras que o montador declara não montadas entram na busca inteiras a partir de 20 pb (até 250.000; acima disso, aviso `UNASSEMBLED_READS_ABOVE_LIMIT` e nenhuma é coletada). A rota curta de 20–100 pb não muda. As leituras da amostra acima de 100 pb continuam fora, agora contadas no balanço da coleta, que vai para o fim do relatório. Registro e medições em `docs/desenvolvimento/desktop/RESULTADOS.md`.
+- Esse trabalho (PR #9) tinha sido fundido numa branch que já estava na `main` e não tinha chegado a ela. Ao trazê-lo, os fragmentos restritos do Builder ficam fora também pelo manifesto, salvo `GENEIN_BUILDER_INCLUDE_RESTRICTED=1`, e o manifesto do Builder 1.0.1 é aceito.
+
 ## 2026-12-01 — itens da execução de ponta a ponta
 
 - O Builder embutido passa a ser o 1.0.1 (`27f6e68`): conferência do índice `.mmi`, interrupção limpa, cgroup, README público. O adaptador ainda aceita 1.0.0 e 3.0.0b1 já instalados.
