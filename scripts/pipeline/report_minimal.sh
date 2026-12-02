@@ -314,6 +314,8 @@ fi
 {
   echo "# Summary – $SAMPLE"
   echo
+  echo "> Uso em pesquisa e triagem bioinformática. Não é diagnóstico clínico; um alinhamento é candidato para revisão humana, não confirmação de origem viral ou espécie."
+  echo
   if [[ -n "$SEARCH_PROFILE_SECTION" ]]; then
     echo "$SEARCH_PROFILE_SECTION"
     echo

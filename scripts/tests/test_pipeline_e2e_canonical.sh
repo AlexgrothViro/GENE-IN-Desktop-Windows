@@ -181,10 +181,11 @@ if expected_outcome == "NOT_EVALUABLE":
     if success.is_file():
         raise SystemExit("NOT_EVALUABLE must not write SUCCESS.json")
 else:
-    expected_level = "DETECTED" if expected_outcome == "EVIDENCE_RECOVERED" else "NO_SIGNAL"
+    expected_level = {"EVIDENCE_RECOVERED": "DETECTED", "CANDIDATES_FOR_REVIEW": "REVIEW"}.get(
+        expected_outcome, "NO_SIGNAL")
     if evidence["evidence_level"] != expected_level:
         raise SystemExit(f"evidence_level must be {expected_level}")
-    if expected_outcome == "EVIDENCE_RECOVERED" and not evidence.get("candidates"):
+    if expected_outcome in {"EVIDENCE_RECOVERED", "CANDIDATES_FOR_REVIEW"} and not evidence.get("candidates"):
         raise SystemExit("recovered case lost its computational candidates")
     if expected_outcome == "NO_EVIDENCE_RECOVERED" and evidence.get("candidates"):
         raise SystemExit("negative case must not invent candidates")
@@ -192,9 +193,10 @@ print(f"PASS {root.name} {expected_outcome}")
 PY
 }
 
+# Amostra avulsa, sem controle negativo aprovado: desde a 2.1.0 fica em revisão.
 echo "[E4] recovered candidate"
 run_canonical "$SAMPLE_R" "$RUN_R"
-assert_json "$EVIDENCE_ROOT/runs/$RUN_R" EVIDENCE_RECOVERED success
+assert_json "$EVIDENCE_ROOT/runs/$RUN_R" CANDIDATES_FOR_REVIEW success
 python3 - "$EVIDENCE_ROOT/runs/$RUN_R/sample_evidence.json" "$WORK/pipeline/results/reports/${SAMPLE_R}_summary.md" <<'PY'
 import json, sys
 from pathlib import Path

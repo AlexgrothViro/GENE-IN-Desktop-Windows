@@ -193,9 +193,10 @@ Na 2.0.2, a tabela completa é gravada em fluxo e o resumo acumula somente o mel
 | `DETECTED` / `EVIDENCE_RECOVERED` | Códigos internos de compatibilidade no JSON. A interface e os relatórios mostram candidato para revisão humana. O código cru não é alegação biológica |
 | `NOT_EVALUATED` | Qualificação científica não realizada; disponibilidade não preenche contagens de qualificação |
 | `PANEL_TAXON_PREFERRED` | Preferência entre hits rotulados reportados no painel |
-| `AMBIGUOUS` | Empate ou separação insuficiente |
+| `AMBIGUOUS` | Empate: alvo e não-alvo a menos de 10 de bitscore e a no máximo 5 pontos percentuais de cobertura da query um do outro, para qualquer lado. Um não-alvo só um pouco à frente fica aqui, não em `NON_TARGET_BEST` |
+| `NOT_EVALUATED` com `SCORE_COVERAGE_CRITERIA_NOT_MET` | O bitscore favorece um lado e a cobertura da query o outro (por exemplo, o alvo vence no bitscore, mas o não-alvo cobre mais da query). Não promove |
 
-`WEAK_RECOVERABLE` aparece como `REVIEW` na exportação clássica. Contagens de sequências repetidas não demonstram moléculas independentes. `total_nonredundant_reference_bp` usa a união de posições por referência/segmento entre loci, orientações e perfis; mede bases alinhadas, sem confirmar origem. Consulte `reference_coverage.by_reference` e não some referências distintas como cobertura de um único genoma.
+`WEAK_RECOVERABLE` aparece como `REVIEW` na exportação clássica. Contagens de sequências repetidas não demonstram moléculas independentes. `total_nonredundant_reference_bp` usa a união de posições por referência/segmento entre loci, orientações e perfis; mede bases alinhadas, sem confirmar origem. Sem coordenadas de referência, o valor é `null` (não medido), nunca 0; sem referência elegível, é 0 com `reference_coverage_status` `NO_ELIGIBLE_REFERENCE`. Consulte `reference_coverage.by_reference` e não some referências distintas como cobertura de um único genoma.
 
 Preserve entradas e hashes, configuração resolvida, manifestos dos bancos, logs, relatórios e exportações. Nenhum candidato acima do limiar nas condições da análise não exclui a presença do alvo na amostra. Veja os [limites de validação](validacao.md) e [como citar a execução](citacao.md).
 

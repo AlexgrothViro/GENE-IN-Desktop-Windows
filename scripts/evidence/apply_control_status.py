@@ -8,13 +8,13 @@ from pathlib import Path
 
 try:
     from .activation_policy import load_public_activation_policy
-    from .classify_sample import classify
-    from .common import read_tsv, write_json_atomic, write_text_atomic
+    from .classify_sample import classify, compact_fragments
+    from .common import iter_tsv, read_tsv, write_json_atomic, write_text_atomic
     from .export_evidence import render
 except ImportError:
     from activation_policy import load_public_activation_policy
-    from classify_sample import classify
-    from common import read_tsv, write_json_atomic, write_text_atomic
+    from classify_sample import classify, compact_fragments
+    from common import iter_tsv, read_tsv, write_json_atomic, write_text_atomic
     from export_evidence import render
 
 
@@ -51,6 +51,9 @@ def main() -> None:
             previous.get("provenance", {}),
             previous.get("run_id"),
             policy,
+            fragments=next((compact_fragments(iter_tsv(path)) for path in (directory / "fragment_evidence.tsv.gz",
+                                                                          directory / "fragment_evidence.tsv")
+                            if path.is_file()), None),
         )
         result["controls"]["metrics"] = dict(status)
         result["control_metrics"] = dict(status)

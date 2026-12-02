@@ -1,5 +1,26 @@
 # Histórico de entregas
 
+## 2026-12-02 — candidata 0.2.0: regras do motor 2.1.0 e Builder 1.0.2
+
+Motor embutido `2.1.0+desktop.0.2.0`. Leva ao Desktop as correções do motor 2.1.0, feitas depois da revisão pré-lançamento de 02/12/2026 (amostra sintética suja e controle negativo). Nenhum dado real novo foi medido.
+
+| Regra | Antes (0.1.8) | Agora (0.2.0) | Motivo |
+|---|---|---|---|
+| Alvo sem competidor | `NOT_EVALUATED` | `TARGET_SPECIFIC` com a flag informativa `NO_COMPETITOR_HIT_WITH_BACKGROUND`, só quando o banco tem hospedeiro, contaminante, vírus próximo ou vetor rotulado | Um banco com fundo que não alinha é informação; sem fundo, continua `NOT_EVALUATED` e o laudo avisa (`COMPETITION_NOT_TESTED`) |
+| Locus | Agrupava contig viral e HSPs curtos de bactéria no mesmo trecho | Classe na chave: elegível (≥ 50 pb), melhor hit não-alvo, curto (< 50 pb); estado pelo trecho de maior cobertura | O controle negativo virava candidato com 86 pb emprestados |
+| Veredito | Qualquer candidato → `DETECTED` | Candidato ≥ 20 pb com melhor hit no alvo; a amostra qualifica com ≥ 2 loci elegíveis somando ≥ 150 pb, ou 1 locus `TARGET_SPECIFIC` ≥ 150 pb ou cobertura 1× ≥ 0,2; sem controle negativo aprovado fica `REVIEW` (`CANDIDATES_FOR_REVIEW`) | Negativo com hospedeiro e bactéria saía como `DETECTED` |
+| Leitura isolada | Uma leitura não montada bastava | Só leituras sem suporte por remapeamento ficam em `REVIEW` | Index hopping e carry-over |
+| Templates | 2 no código do laudo graduado, 3 no perfil | 2 no perfil (`open-analysis` 3.1), lido pelo veredito e pelo laudo graduado (`desktop_graded_evidence_v3`) | Um valor só |
+| `CONTROL_NOT_APPLICABLE` | Contava como controle aprovado | Não conta | Não é controle aprovado |
+
+- O laudo e o relatório trazem no topo: uso em pesquisa e triagem, não diagnóstico; competição não testada; leituras não montadas acima do limite.
+- Montagem com fallback: o nome do TSV, a linha `Montador:` e o `assembly_method` registram o montador que de fato rodou.
+- Documentos e execuções da 0.1.8 continuam legíveis: o documento da revisão anterior é aceito com a identidade do perfil 3.0; o painel mostra a execução antiga como legado e pede para reexecutar.
+- Convenções iguais às do motor 2.1.0: sem referência elegível, a cobertura principal é 0 pb com `reference_coverage_status` `NO_ELIGIBLE_REFERENCE` (antes `null`); bitscore a favor do alvo com o competidor cobrindo mais da consulta fica `NOT_EVALUATED` com `SCORE_COVERAGE_CRITERIA_NOT_MET`, e um não-alvo só um pouco à frente é empate (`AMBIGUOUS`), regras que o motor adotou do Desktop. Coordenadas ausentes ficam `null` (não medido) nos dois; o motor também passou a gravar assim.
+- Builder embutido 1.0.2 (`fd3436f`): recusa criar um índice que não cabe na memória, antes de criar a pasta. O adaptador aceita também 1.0.1, 1.0.0 e 3.0.0b1 já instalados.
+- `pyproject.toml` muda de versão, e ele entra na identidade do ambiente: a próxima preparação reinstala o ambiente uma vez.
+- Regressões novas em `make e2e`: amostra suja (positiva `REVIEW` com locus `TARGET_SPECIFIC`; negativa `NO_SIGNAL`) e fallback de montador.
+
 ## 2026-12-02 — organização da fonte
 
 - O Histórico mostra o recibo individual de cada análise, e o desinstalador avisa que os dados e o ambiente ficam preservados (PR #16).

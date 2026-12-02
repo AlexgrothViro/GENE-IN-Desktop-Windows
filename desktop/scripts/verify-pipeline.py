@@ -36,7 +36,8 @@ fixtures = list(ARTIFACTS.glob('genein-e4-e2e.*'))
 assert len(fixtures) == 1, fixtures
 fixture = fixtures[0]
 summary = []
-for suffix, expected in [('R', 'EVIDENCE_RECOVERED'), ('N', 'NO_EVIDENCE_RECOVERED')]:
+# Amostras avulsas: sem controle negativo aprovado, a positiva fica em revisão (2.1.0).
+for suffix, expected in [('R', 'CANDIDATES_FOR_REVIEW'), ('N', 'NO_EVIDENCE_RECOVERED')]:
     sample = 'e4canon'+suffix
     run_id = 'desktop017cli'+suffix
     output = ARTIFACTS/('public-cli-'+suffix)

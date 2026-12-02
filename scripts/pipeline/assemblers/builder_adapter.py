@@ -34,15 +34,15 @@ from pathlib import Path
 
 MIN_PUBLISHED_BP = 20
 EXPECTED_DISTRIBUTION = "genein-builder"
-# 1.0.1 is the vendored Builder (third_party/genein-builder); 1.0.0 and its release candidate 3.0.0b1
-# share the same command line and stay accepted for installations made before the update.
-EXPECTED_VERSION = "1.0.1"
-PREVIOUS_VERSION = "1.0.0"
+# 1.0.2 is the vendored Builder (third_party/genein-builder); 1.0.1, 1.0.0 and the release candidate
+# 3.0.0b1 share the same command line and stay accepted for installations made before the update.
+EXPECTED_VERSION = "1.0.2"
+PREVIOUS_VERSIONS = ("1.0.1", "1.0.0")
 BETA_VERSION = "3.0.0b1"
 LEGACY_VERSION = "0.4.0"
-SUPPORTED_VERSIONS = (EXPECTED_VERSION, PREVIOUS_VERSION, BETA_VERSION, LEGACY_VERSION)
-MODERN_VERSIONS = (EXPECTED_VERSION, PREVIOUS_VERSION, BETA_VERSION)
-PINNED_BUILDER_COMMIT = "27f6e6881a3a22e472a99aa77822d8360efdb8ce"
+MODERN_VERSIONS = (EXPECTED_VERSION, *PREVIOUS_VERSIONS, BETA_VERSION)
+SUPPORTED_VERSIONS = (*MODERN_VERSIONS, LEGACY_VERSION)
+PINNED_BUILDER_COMMIT = "fd3436fa9399744a09b16602222516def8cd9600"
 MOTORS = ("v1", "megahit")
 # O adaptador não passa -k: o v1 monta com k = 31. O MEGAHIT (padrão da 1.0.0) usa a própria lista de k.
 BUILDER_K = {"v1": "31", "megahit": "NA"}
@@ -514,7 +514,7 @@ def run_builder(
         write_atomic(provenance_path, provenance_text("FAILED", version=version, motor=motor))
         print(
             f"genein-builder instalado: {version}. Este adaptador segue o contrato da "
-            f"{EXPECTED_VERSION} (-1/-2/-o), aceita a {BETA_VERSION} e o contrato legado da "
+            f"{EXPECTED_VERSION} (-1/-2/-o), aceita {', '.join(PREVIOUS_VERSIONS)} e {BETA_VERSION} e o contrato legado da "
             f"{LEGACY_VERSION}. Nenhum outro montador sera acionado.\n"
             "  bash bundle/install_builder.sh",
             file=sys.stderr,

@@ -1,4 +1,4 @@
-# Gene-In Builder 1.0.1
+# Gene-In Builder 1.0.2
 
 Recebe leituras Illumina **pareadas** de uma amostra, tira as que vêm do hospedeiro e de
 contaminantes, monta o que sobra (com o MEGAHIT) e entrega os contigs, os fragmentos curtos e os
@@ -11,11 +11,12 @@ corta adaptadores nem filtra qualidade: faça isso antes, com o fastp, por exemp
 
 ## Requisitos
 
-- Linux x86_64 ou Windows com WSL2. No WSL, a máquina Linux recebe por padrão metade da RAM do
+- Linux x86_64 ou Windows com WSL2 (execute os comandos no terminal Linux do WSL2; o Python nativo do Windows exibe o aviso de plataforma). No WSL, a máquina Linux recebe por padrão metade da RAM do
   Windows (`memory=` no `.wslconfig` muda isso).
 - Memória: a montagem exige pelo menos **1,25 GB disponíveis** (o mínimo operacional do MEGAHIT é
-  1 GB e 20% ficam reservados); o filtro precisa de cerca de 1,4 × o tamanho do índice + 2 GB. Os
-  portões recusam antes de começar quando não cabe.
+  1 GB e 20% ficam reservados); o filtro precisa de cerca de 1,4 × o tamanho do índice + 2 GB; o
+  `indice` precisa de cerca de 7 bytes por base da maior parte + 200 MB (um genoma de 3 Gb numa parte
+  só pede ~21 GB; com `--partes 4`, ~5,5 GB). Os portões recusam antes de começar quando não cabe.
 - Disco: prefira o disco do Linux a `/mnt/c`. O `run` confere o espaço antes de criar a saída. O
   [teste de 20 milhões de pares](exemplos/teste_20M.md) traz estimativas **não medidas** (cerca de
   100–120 GB de saída) e não é para um PC comum.
@@ -27,12 +28,12 @@ corta adaptadores nem filtra qualidade: faça isso antes, com o fastp, por exemp
 ## Instalação
 
 ```bash
-git clone --branch genein-builder-1.0.1 https://github.com/AlexgrothViro/genein-builder.git
+git clone --branch genein-builder-1.0.2 https://github.com/AlexgrothViro/genein-builder.git
 cd genein-builder
 conda env create -f environment.yml      # ou: mamba env create -f environment.yml
 conda activate genein-builder
 python -m pip install -e .                 # -e: o manifesto registra o commit usado
-genein-builder --version                 # deve mostrar: genein-builder 1.0.1
+genein-builder --version                 # deve mostrar: genein-builder 1.0.2
 ```
 
 Um `venv` sozinho não basta, porque o minimap2 e o MEGAHIT precisam estar no `PATH`. Se você
@@ -117,23 +118,20 @@ O `STATUS` pode ser `ok` (há contigs), `so_fragmentos` (só sequências menores
 - **Gene-In Desktop 0.1.8:** o Builder é um montador opcional do aplicativo; escolha
   **Gene-In Builder (opcional)** na configuração da análise. Os `fragmentos_restritos` ficam de
   fora das consultas por padrão.
-- **Motor Gene-In 2.0.2** ([repositório](https://github.com/AlexgrothViro/Gene-In)): não há
-  integração automática. Junte os arquivos num FASTA de consultas e analise-o como contigs, de
-  dentro da pasta do Gene-In:
+- **Motor Gene-In 2.0.2** ([repositório](https://github.com/AlexgrothViro/Gene-In)): passe a pasta de
+  saída inteira com `--builder-dir`, de dentro da pasta do Gene-In:
 
 ```bash
-S=/caminho/da/saida_do_builder
-python3 scripts/pipeline/collect_candidate_queries.py \
-  --contigs $S/contigs.fasta --short-fasta $S/fragmentos/fragmentos.fasta \
-  --fastq $S/nao_montadas_R1.fq.gz --fastq $S/nao_montadas_R2.fq.gz \
-  --out /dados/consultas.fasta --manifest /dados/consultas.json
-bash bundle/run.sh genein run --sample AMOSTRA --contigs /dados/consultas.fasta \
+bash bundle/run.sh genein run --sample AMOSTRA --builder-dir /caminho/da/saida_do_builder \
   --blast-db /bancos/painel --output-root /resultados/amostra_builder --evidence-v2 --threads 2
 ```
 
-O coletor do motor 2.0.2 só aproveita leituras não montadas de 20 a 100 pb; as mais longas ficam
-de fora. Esse caminho foi conferido mecanicamente (o exemplo `pcv2_pequeno` vira 24 consultas e
-a análise termina), sem dados reais. Pela entrada `--contigs` não há remapeamento de leituras.
+O motor 2.1.0 aceita saídas das versões 1.0.0, 1.0.1 e 1.0.2, confere os produtos e os hashes declarados e grava um
+recibo da importação. Contigs, fragmentos e leituras não montadas entram como consultas; as não
+montadas entram inteiras a partir de 20 pb, como no Desktop, e acima de 250.000 nenhuma é coletada
+(aviso `UNASSEMBLED_READS_ABOVE_LIMIT`). Os `fragmentos_restritos` são contados, não buscados.
+Conferido com o `pcv2_pequeno` (14 contigs com hit) e com ele mais 10 pares que o MEGAHIT não monta
+(as 20 leituras de 150 pb entram e alinham); não houve teste com dados reais.
 Se o Gene-In identifica mais com a saída do Builder do que sem ela não foi medido.
 
 ## Erros comuns

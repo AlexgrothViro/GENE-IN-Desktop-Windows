@@ -1,5 +1,19 @@
 # Mudanças
 
+## 1.0.2 — 02/12/2026
+
+Limiares, filtro e montagem não mudam: com as mesmas entradas, os produtos são os mesmos da 1.0.1.
+
+- `indice`: antes de criar a pasta, confere se o `minimap2 -d` da maior parte cabe na memória disponível (o menor entre
+  `MemAvailable` e o limite do cgroup) e, se não couber, recusa dizendo o menor `--partes` que cabe. Antes, um genoma
+  grande num WSL de 8–16 GB fazia o kernel matar o minimap2 sem explicação. A estimativa (7 bytes por base + 200 MB)
+  vem de cinco medidas em genomas aleatórios de 25 a 400 Mb (pico de 6,6 a 8,4 bytes por base; 2,76 GB para 400 Mb),
+  numa máquina; é envoltória, não teto garantido.
+- No Windows sem WSL, o `genein-builder` sai com código 2 e diz para rodar pelo WSL2, em vez de falhar ao importar
+  módulos de Linux (PR #59).
+- README: a entrega ao motor Gene-In 2.0.2 passa a ser `genein run --builder-dir` (o motor ganhou essa entrada), no
+  lugar do coletor chamado à mão; as leituras não montadas entram inteiras a partir de 20 pb, como no Desktop. Duas sobras de código (uma f-string sem campo, um import) removidas.
+
 ## 1.0.1 — 01/12/2026
 
 Correções da revisão de QA de 01/12/2026, antes da publicação. Limiares, filtro e montagem não mudam: com as mesmas

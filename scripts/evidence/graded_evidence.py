@@ -2,13 +2,34 @@
 """Reporting interpretation over recorded evidence and optional batch controls."""
 from __future__ import annotations
 
+from functools import lru_cache
+
+try:
+    from .activation_policy import load_public_activation_policy
+except ImportError:
+    from activation_policy import load_public_activation_policy
+
 LEVELS = ('SINAL_POR_SIMILARIDADE', 'ATRIBUIDO_A_REFERENCIA',
           'SUPORTADO_POR_READS', 'CONFIRMACAO_EXTERNA_REGISTRADA')
-REVISION = 'desktop_graded_evidence_v2'
+REVISION = 'desktop_graded_evidence_v3'
 SHORT_NOTE = ('o modo curto recupera similaridade casual; amostras sem alvo deste '
               'ensaio produziram centenas de sinais deste nível')
-SUPPORT_NOTE = ('2 templates e 2 inícios distintos são uma convenção interna '
-                'de suporte, não um limiar de presença.')
+
+
+@lru_cache(maxsize=1)
+def support_thresholds() -> tuple[int, int]:
+    """Templates and distinct starts from the active profile, the same ones the engine verdict uses."""
+    support = load_public_activation_policy()["thresholds"]["support"]
+    return int(support["minimum_unique_templates"]), int(support["minimum_distinct_starts_shotgun"])
+
+
+def support_note(thresholds: tuple[int, int] | None = None) -> str:
+    templates, starts = thresholds or support_thresholds()
+    return (f'{templates} templates e {starts} inícios distintos (perfil ativo) são uma '
+            'convenção interna de suporte, não um limiar de presença.')
+
+
+SUPPORT_NOTE = support_note()
 CONTROL_NOTE = ('O numerador do RPM é o máximo de templates por locus do alvo. '
                 'Ele não quantifica o total viral. Sem correspondência por accession '
                 'ou rótulo exato, o suporte do alvo fica como NA.')
@@ -34,7 +55,9 @@ def negative_reference_support(samples) -> dict | None:
     return references
 
 
-def grade(candidate: dict, confirmation: dict | None = None, *, negative_support=None) -> dict:
+def grade(candidate: dict, confirmation: dict | None = None, *, negative_support=None,
+          thresholds: tuple[int, int] | None = None) -> dict:
+    minimum_templates, minimum_starts = thresholds or support_thresholds()
     specificity = candidate.get('specificity_status', 'NOT_EVALUATED')
     taxonomy = candidate.get('taxonomic_status', 'NOT_EVALUATED')
     tie = (None if specificity == 'NOT_EVALUATED' and taxonomy == 'NOT_EVALUATED'
@@ -49,9 +72,11 @@ def grade(candidate: dict, confirmation: dict | None = None, *, negative_support
         level = LEVELS[1]
         reasons.append('Referência preferida na comparação competitiva rotulada.')
         if (support.get('status') == 'SUPPORT_AVAILABLE'
-                and templates is not None and starts is not None and templates >= 2 and starts >= 2):
+                and templates is not None and starts is not None
+                and templates >= minimum_templates and starts >= minimum_starts):
             level = LEVELS[2]
-            reasons.append('Pelo menos 2 templates e 2 inícios distintos medidos por remapeamento.')
+            reasons.append(f'Pelo menos {minimum_templates} templates e {minimum_starts} inícios '
+                           'distintos medidos por remapeamento.')
     read_supported = level == LEVELS[2]
     external = None
     if confirmation is not None:
@@ -98,16 +123,19 @@ def _percent(value):
 
 
 def render_grades(data: dict, confirmations: list[dict] | None = None, *,
-                  negative_support=None, control_metrics=None) -> str:
+                  negative_support=None, control_metrics=None,
+                  thresholds: tuple[int, int] | None = None) -> str:
+    thresholds = thresholds or support_thresholds()
     lines = ['## Evidência graduada', '',
              'Escopo: similaridade → atribuição no painel → suporte por reads → registro externo. Não é diagnóstico clínico.',
-             '', SUPPORT_NOTE, '', CONTROL_NOTE]
+             '', support_note(thresholds), '', CONTROL_NOTE]
     header = ['| Referência | Nível | Templates | Inícios distintos | Cobertura 1× | Cobertura 3× | Empate | Negativo do lote | Motivo |',
               '|---|---|---|---|---|---|---|---|---|']
     primary, similarity = [], []
     for candidate in data.get('candidates', []):
         matches = [c for c in confirmations or [] if c.get('reference_id') == candidate.get('reference_id')]
-        result = grade(candidate, matches[-1] if matches else None, negative_support=negative_support)
+        result = grade(candidate, matches[-1] if matches else None, negative_support=negative_support,
+                       thresholds=thresholds)
         rows = similarity if result['similarity_only'] else primary
         tie = ('SIM — atribuição ambígua' if result['tie'] else
                'Não avaliado' if result['tie'] is None else 'Não observado no painel')
@@ -131,7 +159,7 @@ def render_grades(data: dict, confirmations: list[dict] | None = None, *,
     if note := control_missing_note(data, control_metrics):
         lines += ['', _cell(note)]
     lines += ['', 'Regra: ' + REVISION + '. Ausência de medição permanece nula/não avaliada.', '',
-              'Origem dos critérios: código versionado scripts/evidence/graded_evidence.py. Atribuição exige TARGET_SPECIFIC e PANEL_TAXON_PREFERRED.', '',
+              'Origem dos critérios: scripts/evidence/graded_evidence.py; templates e inícios distintos vêm do perfil ativo (support). Atribuição exige TARGET_SPECIFIC e PANEL_TAXON_PREFERRED.', '',
               LEVELS[3] + ' exige registro explícito de PCR ou sequenciamento pelo usuário. O Gene-In não verifica o ensaio.', '']
     for confirmation in confirmations or []:
         lines.append('Registro externo: ' + _cell(confirmation))
