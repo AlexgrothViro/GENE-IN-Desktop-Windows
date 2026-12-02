@@ -101,7 +101,7 @@ class ScientificCorrectionsTests(unittest.TestCase):
 
     def test_missing_coordinates_are_not_invented_from_covered_count(self):
         value = run([locus(intervals="")], [])
-        self.assertIsNone(value["metrics"]["total_nonredundant_reference_bp"])  # Desktop: coordenadas ausentes = não medido (null)
+        self.assertIsNone(value["metrics"]["total_nonredundant_reference_bp"])  # coordenadas ausentes = não medido (null)
         self.assertEqual(value["metrics"]["reference_coverage_status"], "NOT_EVALUATED")
         self.assertEqual(value["reference_coverage"]["by_reference"][0]["status"], "NOT_EVALUATED")
 
