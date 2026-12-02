@@ -4,7 +4,7 @@ Objetivo: aceitar (ou recusar) o instalador gerado deste código num Windows. Ca
 
 ## 0. Obter e conferir o instalador
 
-1. No GitHub: *Actions → Desktop Windows → Run workflow*, na branch do PR #10 (ou na `main` depois do merge).
+1. No GitHub: *Actions → Desktop Windows → Run workflow*, na `main`, conferindo se o SHA corresponde à candidata que se pretende testar.
 2. Ao terminar, baixe o artefato `Gene-In-Desktop-Windows-candidate` (guardado por 3 dias). Confira se o job `artifacts` terminou com sucesso: ele tem `continue-on-error`, então um artefato faltando não deixa o workflow vermelho.
 3. No PowerShell, confira o hash:
 
@@ -24,7 +24,7 @@ Objetivo: aceitar (ou recusar) o instalador gerado deste código num Windows. Ca
 | 1.4 | **Abrir Gene-In**. | Painel abre dentro do aplicativo. |
 | 1.5 | *Ambiente e importação*: diagnóstico. | Mostra memória utilizável e espaço livre; avisos coerentes com a máquina. |
 | 1.6 | **Nova análise → Banco viral**: preparar `ptv`. | Banco pronto com manifesto. |
-| 1.7 | Análise positiva (FASTQ sintético do alvo) com MULTI. | `CANDIDATOS_PARA_REVISAO` (`CANDIDATES_FOR_REVIEW`, pois a análise é avulsa); laudo com evidência graduada e, no topo, o aviso de uso em pesquisa; versão `2.1.0+desktop.0.2.0` e commit do Desktop no laudo. |
+| 1.7 | Análise positiva (FASTQ sintético do alvo) com MULTI. | `CANDIDATOS_PARA_REVISAO` (`CANDIDATES_FOR_REVIEW`, pois a análise é avulsa); laudo com evidência graduada e, no topo, o aviso de uso em pesquisa; versão `2.1.0+desktop.0.2.0` e commit do Desktop no laudo. Com apenas um táxon viral rotulado no painel, `SINAL_POR_SIMILARIDADE` é esperado. `PANEL_TAXON_PREFERRED` exige competição entre táxons virais rotulados distintos. |
 | 1.8 | Análise negativa (leituras aleatórias). | `SEM_CANDIDATOS_PARA_REVISAO`. |
 | 1.9 | Importar um arquivo que não é FASTQ (um `.zip`). | Recusado com mensagem; nada é analisado. |
 | 1.10 | Lote com positiva e negativa. | Lote concluído, laudo disponível. |

@@ -2,6 +2,10 @@
 
 A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
 
+## 02/12/2026 — conferência do CI da candidata 0.2.0
+
+No [workflow Windows 46903338081](https://github.com/AlexgrothViro/GENE-IN-Desktop-Windows/actions/runs/46903338081), o job Windows de `57aad2327b8e370a7b431d06f3603402c2c12e24` concluiu o empacotamento e abriu o executável. O job `artifacts` foi pulado e a listagem de artefatos dessa execução estava vazia. O SHA-256 do instalador e o aceite manual das seções 1 e 2 seguem pendentes. A nota do passo 1.7 descreve o resultado esperado em painel com um só táxon viral rotulado.
+
 ## 01/12/2026 — coletor de qualquer tamanho levado à `main`
 
 O PR #9 foi fundido na branch do PR #8 (`claude/builder-montador`), que já estava na `main`; o coletor não tinha chegado à `main`. Ele entra agora sobre a `main` com o PR #10, com dois ajustes de compatibilidade e sem mudar a rota curta:
