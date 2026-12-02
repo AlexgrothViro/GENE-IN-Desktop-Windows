@@ -569,6 +569,7 @@ def snapshot_run_artifacts(metadata):
                 (work / "results/blast" / f"{sample}_adj_identity.tsv", "adj_identity.tsv"),
                 (work / "data/assemblies" / f"{sample}_assembly/contigs.fa", "assembly_contigs.fa"),
                 (work / "results/reports" / f"{sample}_summary.md", "report.md"),
+                (work / "results/reports" / f"{sample}_execution.json", "execution_receipt.json"),
                 (work / "data/assemblies" / f"{sample}_assembly/assembly_summary.json", "assembly_summary.json"),
                 (find_log_path(metadata), "run.log"),
             ]
@@ -626,6 +627,7 @@ def snapshot_run_artifacts(metadata):
 def history_artifact_paths(run_dir):
     filenames = {
         "run_report": "report.md",
+        "run_execution_receipt": "execution_receipt.json",
         "run_log": "run.log",
         "run_blast_tsv": "blast.tsv",
         "run_labeled_hits_tsv": "labeled_hits.tsv",
@@ -1504,6 +1506,7 @@ def resolve_history_file(run_dir, file_type):
         "run_advanced_summary": "advanced_summary.tsv",
         "assembly_summary": "assembly_summary.json",
         "sample_evidence": "sample_evidence.json",
+        "execution_receipt": "execution_receipt.json",
         "qc_html": "qc.html", "qc_json": "qc.json",
         "cleaned_r1": "cleaned_R1.fastq.gz", "cleaned_r2": "cleaned_R2.fastq.gz",
     }
