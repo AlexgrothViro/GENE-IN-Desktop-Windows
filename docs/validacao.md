@@ -10,7 +10,7 @@ O domínio da validação científica (uso pretendido, resolução taxonômica, 
 
 Leitura permitida, quando o dado existe: candidato de alinhamento no catálogo X versão Y; suporte observado; não avaliado; fora do envelope; requer revisão humana e confirmação ortogonal. O Gene-In não estabelece táxon novo e não estima completude de genoma.
 
-Este texto não alega uso clínico, conformidade regulatória nem quantificação de carga. O [contrato de saídas](CONTRATO_SAIDAS.md) separa candidato, atribuição, suporte observado e confirmação externa. O programa não emite a confirmação externa.
+Este texto não alega uso clínico, conformidade regulatória nem quantificação de carga. O [contrato de saídas](contrato-saidas.md) separa candidato, atribuição, suporte observado e confirmação externa. O programa não emite a confirmação externa.
 
 ## O que os registros sustentam, por camada
 
@@ -42,6 +42,6 @@ As correções de 05/10 separaram disponibilidade e qualificação, corrigiram a
 
 Permanecem pendentes uma avaliação da recuperação por comprimento, quantidade de fragmentos, divergência e erros, depois que o domínio existir; a contagem de candidatos indesejados e da triagem; a comparação pareada dos componentes; e reprodução independente em ambiente novo. O desenho e os critérios devem ser definidos antes da avaliação final. Fundo de hospedeiro só entra se o domínio o incluir.
 
-A [integração 2.0.2](integracao-memoria-22out.md) altera como determinadas etapas guardam e percorrem os dados. Equivalência de saídas, testes de falha, medições sintéticas de recursos e execução do pacote são verificações de engenharia. Não são uma repetição do piloto, não acrescentam métricas de sensibilidade/especificidade e não reclassificam G0.8 ou SAT4–6. O Gene-In Builder entra nesta distribuição como montador opcional (`third_party/genein-builder/`); os resultados de desenvolvimento do Builder não são transferidos para o Desktop, e a integração de ponta a ponta não tem avaliação científica.
+A [integração 2.0.2](memoria-e-disco.md) altera como determinadas etapas guardam e percorrem os dados. Equivalência de saídas, testes de falha, medições sintéticas de recursos e execução do pacote são verificações de engenharia. Não são uma repetição do piloto, não acrescentam métricas de sensibilidade/especificidade e não reclassificam G0.8 ou SAT4–6. O Gene-In Builder entra nesta distribuição como montador opcional (`third_party/genein-builder/`); os resultados de desenvolvimento do Builder não são transferidos para o Desktop, e a integração de ponta a ponta não tem avaliação científica.
 
 Publicar esta fonte no GitHub registra a entrega de software. Esse ato não representa aprovação dos portões históricos nem confirmação biológica.

@@ -1,6 +1,6 @@
 # Uso e bancos de referência
 
-Quem analisa escolhe o índice do hospedeiro e o FASTA ou o perfil do banco. Perfis de picornavírus e o exemplo opcional Sus scrofa são registro histórico de estudos já feitos. Não são o domínio atual e não foram invalidados. Outro organismo e outro banco usam os mesmos comandos, com os arquivos correspondentes. O domínio de validação está pendente; veja [validação](validacao.md) e o [contrato de saídas](CONTRATO_SAIDAS.md).
+Quem analisa escolhe o índice do hospedeiro e o FASTA ou o perfil do banco. Perfis de picornavírus e o exemplo opcional Sus scrofa são registro histórico de estudos já feitos. Não são o domínio atual e não foram invalidados. Outro organismo e outro banco usam os mesmos comandos, com os arquivos correspondentes. O domínio de validação está pendente; veja [validação](validacao.md) e o [contrato de saídas](contrato-saidas.md).
 
 | Campo do domínio | Estado |
 |---|---|
@@ -125,7 +125,7 @@ Sem essa variável, o painel grava em `~/.gene-in/config/picornavirus.env`. `GEN
 
 ## Filtro do hospedeiro
 
-O filtro é opcional. Prepare o índice separadamente com a referência correta e veja o [guia de hospedeiro](HOSPEDEIRO_BETA.md). Para habilitá-lo na CLI, acrescente ao comando:
+O filtro é opcional. Prepare o índice separadamente com a referência correta e veja o [guia de hospedeiro](hospedeiro.md). Para habilitá-lo na CLI, acrescente ao comando:
 
 ```text
 --host-index /bancos/hospedeiro_bt2 --host-name NOME_DO_HOSPEDEIRO
@@ -179,7 +179,7 @@ Na execução individual pela CLI, o recibo fica em `<output-root>/execution.jso
 | `run_state.json` / `artifact_manifest.json` | Estado final e integridade dos artefatos Evidence |
 | `execution.json` | Recibo do lançador da CLI; `completed` indica término técnico |
 
-Na 2.0.2, a tabela completa é gravada em fluxo e o resumo acumula somente o melhor hit e os contadores por candidato. A validação do resumo também percorre a tabela em fluxo. A ordenação dos candidatos e a ordem da tabela completa permanecem as anteriores; o desempate do resumo usa maior bitscore, menor e-value, maior identidade, identificador da referência e tarefa. Um empate completo conserva a primeira linha correspondente. O catálogo procura descrições no FASTA informado e no banco BLAST quando disponível. Cabeçalhos sem descrição ou organismo não permitem inventar esses metadados. Esses campos auxiliam a leitura, sem transformar o resumo em identificação taxonômica definitiva. Veja a [integração de memória](integracao-memoria-22out.md).
+Na 2.0.2, a tabela completa é gravada em fluxo e o resumo acumula somente o melhor hit e os contadores por candidato. A validação do resumo também percorre a tabela em fluxo. A ordenação dos candidatos e a ordem da tabela completa permanecem as anteriores; o desempate do resumo usa maior bitscore, menor e-value, maior identidade, identificador da referência e tarefa. Um empate completo conserva a primeira linha correspondente. O catálogo procura descrições no FASTA informado e no banco BLAST quando disponível. Cabeçalhos sem descrição ou organismo não permitem inventar esses metadados. Esses campos auxiliam a leitura, sem transformar o resumo em identificação taxonômica definitiva. Veja a [integração de memória](memoria-e-disco.md).
 
 `SUCCESS.json` é um marcador de finalização. No caminho legado `results/runs/<id>/SUCCESS.json`, o contrato histórico permite `status=failed`: leia os campos e os logs, não deduza sucesso pelo nome do arquivo. Resultado incompleto ou falha técnica não é ausência biológica.
 
@@ -201,11 +201,11 @@ Preserve entradas e hashes, configuração resolvida, manifestos dos bancos, log
 
 ## Recursos e limites
 
-Não há um requisito universal de RAM, tempo ou disco validado para toda biblioteca. Comece com uma amostra pequena e controles conhecidos. Escolha threads e memória conforme o montador e a capacidade disponível; os parâmetros não são ajustados automaticamente para garantir o término.
+Não há um requisito universal de RAM, tempo ou disco validado para toda biblioteca. Comece com uma amostra pequena e controles conhecidos. Escolha threads conforme o montador e a capacidade disponível. Só a memória do SPAdes e do metaSPAdes é ajustada automaticamente: `-m` recebe a memória utilizável (a menor entre a memória disponível e o limite do cgroup, menos 1 GiB), um valor maior pedido é reduzido com aviso e, abaixo de 2 GiB, a montagem é recusada. Isso não garante o término.
 
 Uma amostra de 300.000 pares produziu cerca de 30 milhões de HSPs. O diagnóstico usa **45 GB livres no mesmo sistema de arquivos** como aviso para dados desse porte. As etapas pesadas também conferem suas estimativas de espaço antes de iniciar e durante a escrita. Esse valor vem de medições de engenharia guardadas em `docs/desenvolvimento/` no repositório Git; não é garantia de capacidade para qualquer amostra.
 
-Na 2.0.2, a deduplicação do BLAST do resgate usa SQLite em disco, e exportação e validação do resumo percorrem as linhas sem manter uma lista de todos os hits. O filtro preserva as duas passagens e os hashes em fluxo da 2.0.1; suas alterações melhoram o tratamento de falhas, sem atribuir a ele uma nova redução de RAM. O contrato da entrada permanece: raw ausente encerra com erro; arquivo existente vazio produz somente cabeçalhos. Ainda ficam em memória sequências, metadados, identificadores e o melhor hit de cada candidato. Garanta espaço e permissão de escrita tanto para a saída quanto para o diretório temporário efetivo (`TMPDIR`, quando definido). Falha no banco temporário não aciona uma cópia integral da tabela em memória. O custo de disco e a RAM total continuam dependendo da entrada e das demais ferramentas; veja a [nota da integração](integracao-memoria-22out.md).
+Na 2.0.2, a deduplicação do BLAST do resgate usa SQLite em disco, e exportação e validação do resumo percorrem as linhas sem manter uma lista de todos os hits. O filtro preserva as duas passagens e os hashes em fluxo da 2.0.1; suas alterações melhoram o tratamento de falhas, sem atribuir a ele uma nova redução de RAM. O contrato da entrada permanece: raw ausente encerra com erro; arquivo existente vazio produz somente cabeçalhos. Ainda ficam em memória sequências, metadados, identificadores e o melhor hit de cada candidato. Garanta espaço e permissão de escrita tanto para a saída quanto para o diretório temporário efetivo (`TMPDIR`, quando definido). Falha no banco temporário não aciona uma cópia integral da tabela em memória. O custo de disco e a RAM total continuam dependendo da entrada e das demais ferramentas; veja a [nota da integração](memoria-e-disco.md).
 
 O metaSPAdes preserva o parâmetro `-m 64`; quando ele excede a memória disponível, o programa avisa. A redução automática não foi implementada. O BLAST convencional continua sem divisão em blocos; o bloco de 256 queries pertence à busca curta. O Velvet pode produzir montagens diferentes com as mesmas entradas e configuração. Os limites preservados estão em `docs/desenvolvimento/` no repositório Git.
 
