@@ -18,7 +18,7 @@ Motor embutido `2.1.0+desktop.0.2.0`. Leva ao Desktop as correções do motor 2.
 - Documentos e execuções da 0.1.8 continuam legíveis: o documento da revisão anterior é aceito com a identidade do perfil 3.0; o painel mostra a execução antiga como legado e pede para reexecutar.
 - Convenções iguais às do motor 2.1.0: sem referência elegível, a cobertura principal é 0 pb com `reference_coverage_status` `NO_ELIGIBLE_REFERENCE` (antes `null`); bitscore a favor do alvo com o competidor cobrindo mais da consulta fica `NOT_EVALUATED` com `SCORE_COVERAGE_CRITERIA_NOT_MET`, e um não-alvo só um pouco à frente é empate (`AMBIGUOUS`), regras que o motor adotou do Desktop. Coordenadas ausentes ficam `null` (não medido) nos dois; o motor também passou a gravar assim.
 - Builder embutido 1.0.2 (`fd3436f`): recusa criar um índice que não cabe na memória, antes de criar a pasta. O adaptador aceita também 1.0.1, 1.0.0 e 3.0.0b1 já instalados.
-- `pyproject.toml` muda de versão, e ele entra na identidade do ambiente: a próxima preparação reinstala o ambiente uma vez.
+- Base pública: `desktop/BASE.json` passa de `8f8891e` (2.0.2) a `c4da44a` (motor 2.1.0 na `main`). A base e o `pyproject.toml` entram na identidade do ambiente: a próxima preparação reinstala o ambiente uma vez.
 - Regressões novas em `make e2e`: amostra suja (positiva `REVIEW` com locus `TARGET_SPECIFIC`; negativa `NO_SIGNAL`) e fallback de montador.
 
 ## 2026-12-02 — organização da fonte
