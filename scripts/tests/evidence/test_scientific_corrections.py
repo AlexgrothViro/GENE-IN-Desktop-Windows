@@ -51,7 +51,8 @@ class ScientificCorrectionsTests(unittest.TestCase):
         self.assertEqual(value["evidence_level"], "NO_SIGNAL")
         self.assertEqual(value["evidence_label"], "Nenhum candidato recuperado")
         self.assertEqual(value["candidates"], [])
-        self.assertIsNone(value["metrics"]["total_nonredundant_reference_bp"])  # Desktop: sem referência elegível = null
+        self.assertEqual(value["metrics"]["total_nonredundant_reference_bp"], 0)
+        self.assertEqual(value["metrics"]["reference_coverage_status"], "NO_ELIGIBLE_REFERENCE")
         self.assertEqual(value["metrics"]["qualification_status"], "NOT_QUALIFIED")
         [kept] = value["exploratory_candidates"]
         self.assertEqual(kept["exploratory_reason"], "NON_TARGET_BEST")
@@ -100,7 +101,7 @@ class ScientificCorrectionsTests(unittest.TestCase):
 
     def test_missing_coordinates_are_not_invented_from_covered_count(self):
         value = run([locus(intervals="")], [])
-        self.assertIsNone(value["metrics"]["total_nonredundant_reference_bp"])  # Desktop: sem referência elegível = null
+        self.assertIsNone(value["metrics"]["total_nonredundant_reference_bp"])  # Desktop: coordenadas ausentes = não medido (null)
         self.assertEqual(value["metrics"]["reference_coverage_status"], "NOT_EVALUATED")
         self.assertEqual(value["reference_coverage"]["by_reference"][0]["status"], "NOT_EVALUATED")
 

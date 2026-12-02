@@ -127,9 +127,8 @@ def main() -> int:
     require(positive["metrics"]["total_nonredundant_reference_bp"] > 0, "positive main coverage must be above zero")
     require(negative["evidence_level"] == "NO_SIGNAL", "negative must be NO_SIGNAL")
     require(negative["candidates"] == [], "negative must have no candidates")
-    # Desktop: with no eligible reference the main coverage is not measured and stays null.
-    require(negative["metrics"]["total_nonredundant_reference_bp"] in (0, None), "negative main coverage must be zero")
-    print("[PASS] Amostra suja: positiva REVIEW com locus TARGET_SPECIFIC; negativa NO_SIGNAL sem cobertura principal.", flush=True)
+    require(negative["metrics"]["total_nonredundant_reference_bp"] == 0, "negative main coverage must be zero")
+    print("[PASS] Amostra suja: positiva REVIEW com locus TARGET_SPECIFIC; negativa NO_SIGNAL com 0 pb.", flush=True)
     return 0
 
 

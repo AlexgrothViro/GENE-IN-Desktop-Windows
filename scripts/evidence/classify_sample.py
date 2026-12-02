@@ -498,7 +498,8 @@ def classify(sample: str, loci: list[dict[str, str]], competitive: list[dict[str
         return max(present) if present else None
 
     reference_coverage_status = (
-        "NOT_EVALUATED" if not aligned_references or all(r["status"] == "NOT_EVALUATED" for r in aligned_references)
+        "NO_ELIGIBLE_REFERENCE" if not aligned_references
+        else "NOT_EVALUATED" if all(r["status"] == "NOT_EVALUATED" for r in aligned_references)
         else "AVAILABLE" if all(r["status"] == "AVAILABLE" for r in aligned_references)
         else "PARTIAL"
     )

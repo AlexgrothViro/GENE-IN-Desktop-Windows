@@ -165,7 +165,11 @@ def evaluate(
         competitor_qcov = as_float(competitor.get("query_coverage")) if competitor else 0.0
         delta = target_score - competitor_score
         fraction = delta / target_score if target_score else 0.0
-        # Allow a small coverage deficit without penalizing a coverage lead.
+        # The configured criterion limits how much MORE of the query a
+        # competitor may cover than the target (2.1.0). The absolute
+        # difference stays in the table for audit only: a target covering far
+        # more of the query than a short accidental competitor is not a reason
+        # to doubt it.
         qcov_diff_pp = (target_qcov - competitor_qcov) * 100.0
         qcov_difference_abs_pp = abs(qcov_diff_pp)
         if target is not None and known_competitor is None and unknown_blocker is None:
@@ -181,6 +185,8 @@ def evaluate(
                 as_float(known_competitor.get("best_bitscore"))
                 if known_competitor else 0.0
             )
+            # A competitor slightly ahead (within the bitscore margin and the
+            # coverage tolerance) is a tie, not a better non-target hit.
             if known_competitor is not None and known_score > target_score and not (
                 known_competitor is competitor and abs(delta) < min_delta
                 and qcov_difference_abs_pp <= max_qcov_difference_pp
@@ -204,6 +210,7 @@ def evaluate(
             elif abs(delta) < min_delta and qcov_difference_abs_pp <= max_qcov_difference_pp:
                 status = "AMBIGUOUS"
             else:
+                # The bitscore favours one side and the query coverage the other.
                 status = "NOT_EVALUATED"
                 flags.append("SCORE_COVERAGE_CRITERIA_NOT_MET")
         if not search_complete and status == "TARGET_SPECIFIC":
