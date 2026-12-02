@@ -26,9 +26,15 @@ As threads escolhidas no Gene-In chegam ao MEGAHIT do Builder. As saídas origin
 
 O FASTA publicado ao Gene-In sai das tabelas de fragmentos, uma vez por registro, com cabeçalhos que trazem a faixa de tamanho e a restrição de cada sequência. Os fragmentos restritos (< 50 pb, especificidade não validada) ficam de fora por padrão, como pede o README do Builder, e a proveniência conta quantos (`BUILDER_RESTRICTED_EXCLUDED`); para incluí-los, defina `GENEIN_BUILDER_INCLUDE_RESTRICTED=1`. Sequências com menos de 20 pb não são publicadas e ficam contadas na proveniência.
 
-## Limites conhecidos
+## Leituras não montadas
 
-Os **pares não montados** que o Builder entrega ainda não são aproveitados pelo Gene-In: o coletor desta versão lê as leituras de 20 a 100 pb e as sequências montadas, e os pares não montados de 150 pb ficam de fora. Aceitar qualquer tamanho é trabalho em andamento no motor, fora desta entrega.
+As leituras que o Builder **não conseguiu montar** entram na busca inteiras, a partir de 20 pb; as acima de 100 pb vão pela busca convencional (blastn, word size 11), sem fatiar nem aparar. Elas se somam às sequências montadas, às leituras curtas e ao resgate do próprio Gene-In: nenhum desses braços é desligado quando o Builder é escolhido. O balanço da coleta, no fim do relatório, mostra quantas sequências entraram por cada caminho.
+
+Se houver mais de 250.000 leituras não montadas, nenhuma delas é coletada e o relatório registra o aviso `UNASSEMBLED_READS_ABOVE_LIMIT`. É um limite de engenharia, não científico: evita mandar uma amostra inteira para o BLAST quando quase nada foi montado, o que costuma indicar leituras do hospedeiro. Ative o filtro de hospedeiro ou defina outro valor em `UNASSEMBLED_MAX_READS=` no arquivo `config/picornavirus.env` da pasta de dados (**Abrir pasta de dados e resultados**).
+
+Repetir a mesma leitura não cria suporte: ocorrências são proveniência, e o suporte continua vindo do remapeamento, que exige templates independentes.
+
+## Limites conhecidos
 
 O filtro de hospedeiro e contaminantes do próprio Builder (`--hospedeiro`, `--contaminantes`) não é acionado por esta integração. O filtro de hospedeiro do Gene-In continua sendo o da própria análise.
 

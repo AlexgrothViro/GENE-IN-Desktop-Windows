@@ -273,6 +273,15 @@ def render(
                            control_metrics=control_metrics)
     if details:
         details = '<details>\n<summary>Tabelas técnicas de evidência</summary>\n\n' + details + '\n</details>'
+    collection_summary = ""
+    if run_dir is not None:
+        manifest_path = Path(run_dir) / "candidate_queries.json"
+        if manifest_path.is_file():
+            try:
+                from .query_accounting import render_collection_summary
+            except ImportError:
+                from query_accounting import render_collection_summary
+            collection_summary = render_collection_summary(json.loads(manifest_path.read_text(encoding="utf-8")))
     return f"""# Gene-In 2.0 — relatório de evidência — {data['sample_id']}
 
 ## Domínio de validação
@@ -328,6 +337,7 @@ Leitura em camadas: candidato, atribuição no catálogo informado, suporte obse
 
 {render_provenance(data.get('provenance', {}))}
 
+{collection_summary}
 """
 
 
