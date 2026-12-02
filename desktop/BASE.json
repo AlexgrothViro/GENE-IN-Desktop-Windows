@@ -1,8 +1,8 @@
 {
   "upstream": "https://github.com/AlexgrothViro/Gene-In",
-  "commit": "8f8891efc243a2d7ac778fe30a6b4660e2a30706",
-  "softwareVersion": "2.0.2",
+  "commit": "c4da44a796dd8da983497a41910dbda1d8698bce",
+  "softwareVersion": "2.1.0",
   "desktopVersion": "0.2.0",
-  "date": "2026-11-20",
-  "note": "Base pública verificada em 01/12/2026: módulos de banco idênticos aos do motor em 8f8891e (PR #13). A 0.2.0 leva à mão as regras de evidência do motor 2.1.0 (branch trabalho/correcoes-auditoria-2.1.0, commit 5ba3759, ainda sem merge). Trocar este commit pelo da 2.1.0 na main muda o environment_id e reinstala o ambiente uma vez."
+  "date": "2026-12-02",
+  "note": "Base pública: motor Gene-In 2.1.0 na main (c4da44a, merge do PR #22). As regras de evidência da 2.1.0 foram levadas à mão; o Desktop mantém o próprio armazenamento compactado, métricas não medidas como null e o laudo graduado. Módulos de banco conferidos em 02/12/2026: custom_database.py, verify_blast_database_manifest.py e db_manager.sh iguais aos da base; promote_blast_database.py difere de propósito (o Desktop preserva as gerações anteriores do banco, d031063). Base anterior: 8f8891e (2.0.2)."
 }
