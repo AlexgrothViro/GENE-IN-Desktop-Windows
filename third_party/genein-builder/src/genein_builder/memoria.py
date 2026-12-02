@@ -44,6 +44,12 @@ MARGEM_MONTAGEM = 1.25
 FATOR_INDICE_FILTRO = 1.4
 SOBRECARGA_FILTRO = 2_000_000_000
 
+# Construção do índice (`minimap2 -x sr -d`): pico de RSS medido em genomas aleatórios de 25, 50, 100, 200 e 400 Mb
+# (02/12/2026, minimap2 2.28, `-t 2`) entre 6,6 e 8,4 bytes por base (2,76 GB para 400 Mb). Sequência aleatória tem
+# mais minimizadores distintos que um genoma real, então a envoltória abaixo tende a sobrar. Uma máquina, cinco medidas.
+BYTES_POR_BASE_INDICE = 7.0
+SOBRECARGA_INDICE = 200_000_000
+
 O_QUE_FAZER = (
     "O que fazer: (1) reduza o fundo que sobra do filtro — num fundo bacteriano, passe um índice de bactérias "
     "mascarado contra genomas virais e de fago em --contaminantes (crie com `genein-builder indice --preservar`); "
@@ -180,6 +186,11 @@ def conferir_filtro(indices, livre=None):
     elif portao["estimado_bytes"] > livre:
         portao["estado"] = "aviso"
     return portao
+
+
+def bytes_indice(bases):
+    """Memória prevista para o `minimap2 -d` de uma parte com `bases` bases."""
+    return int(SOBRECARGA_INDICE + BYTES_POR_BASE_INDICE * max(0, int(bases)))
 
 
 def bytes_montagem(bases):

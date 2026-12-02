@@ -41,7 +41,7 @@ test('product copy presents metagenomic analysis as the product and short fragme
   assert.match(guide,/Nova análise → Banco viral/);
   assert.match(guide,/Preparar banco selecionado/);
   assert.match(guide,/não importa um arquivo FASTA local/);
-  assert.match(guide,/candidata de engenharia 0\.1\.8/);
+  assert.match(guide,/candidata de engenharia 0\.2\.0/);
 });
 
 test('every element id on the setup screen is unique',()=>{

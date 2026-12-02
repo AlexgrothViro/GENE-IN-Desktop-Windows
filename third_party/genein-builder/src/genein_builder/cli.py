@@ -13,8 +13,11 @@ import signal
 import sys
 from pathlib import Path
 
-from . import __version__, ferramentas, indice, pipeline
+from . import __version__
 from .erros import ErroDeExecucao, ErroDeUso
+
+if sys.platform != "win32":
+    from . import ferramentas, indice, pipeline
 
 
 class ArgumentosPT(argparse.ArgumentParser):
@@ -132,6 +135,10 @@ def _sinal_como_interrupcao(signum, _frame):
 
 
 def main(argv=None):
+    if sys.platform == "win32":
+        print("erro: o Gene-In Builder requer Linux. No Windows, execute pelo WSL2.", file=sys.stderr)
+        return 2
+
     argv = sys.argv[1:] if argv is None else list(argv)
     a = _argumentos().parse_args(argv)
     # SIGTERM (cancelamento de um job) e SIGHUP (terminal fechado) seguem o mesmo caminho do Ctrl+C.

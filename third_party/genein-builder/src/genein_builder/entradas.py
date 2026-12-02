@@ -150,7 +150,7 @@ def _indices_da_pasta(pasta):
     têm a conferência; eles seguem com um aviso.
     """
     lista = pasta / "indices.json"
-    recriar = f"Recrie com `genein-builder indice --fasta GENOMA.fna -o PASTA_NOVA`."
+    recriar = "Recrie com `genein-builder indice --fasta GENOMA.fna -o PASTA_NOVA`."
     if not lista.is_file():
         raise ErroDeUso(f"{pasta} não tem indices.json: a pasta foi criada pelo `genein-builder indice`?")
     try:

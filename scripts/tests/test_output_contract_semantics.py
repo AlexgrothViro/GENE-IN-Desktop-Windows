@@ -35,7 +35,8 @@ class UnavailableMetricTests(unittest.TestCase):
         self.assertIsNone(value["metrics"]["unique_templates"])
         self.assertIsNone(value["metrics"]["promotion_eligible_candidate_count"])
         self.assertEqual(value["validation_domain"], "PENDENTE DE DECISÃO DO AUTOR")
-        self.assertEqual(value["analysis_outcome"], "EVIDENCE_RECOVERED")
+        # 2.1.0: amostra sem controle negativo aprovado fica em revisão.
+        self.assertEqual(value["analysis_outcome"], "CANDIDATES_FOR_REVIEW")
         self.assertEqual(value["candidates"][0]["candidate_class"], "EXPLORATORY_FRAGMENT")
         self.assertEqual(value["candidates"][0]["reference_id"], "virus")
         measured = classify(

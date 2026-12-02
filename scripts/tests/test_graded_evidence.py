@@ -51,3 +51,17 @@ def test_report_collapses_similarity_and_uses_measured_support_from_the_same_ref
     assert 'também no controle negativo' in collapsed
     assert 'NA (sem correspondência do alvo por accession ou rótulo)' in report
     assert 'suporte sem controle negativo no lote' in render_grades({'candidates': [supported]})
+
+
+def test_support_thresholds_come_from_the_active_profile():
+    from scripts.evidence.activation_policy import load_public_activation_policy
+    from scripts.evidence.graded_evidence import support_note, support_thresholds
+    support = load_public_activation_policy()['thresholds']['support']
+    assert support_thresholds() == (support['minimum_unique_templates'], support['minimum_distinct_starts_shotgun'])
+    candidate = {'reference_id': 'r', 'specificity_status': 'TARGET_SPECIFIC',
+                 'taxonomic_status': 'PANEL_TAXON_PREFERRED',
+                 'support': {'status': 'SUPPORT_AVAILABLE', 'unique_templates': 2, 'distinct_starts': 2}}
+    assert grade(candidate, thresholds=(2, 2))['level'] == 'SUPORTADO_POR_READS'
+    assert grade(candidate, thresholds=(3, 2))['level'] == 'ATRIBUIDO_A_REFERENCIA'
+    assert '3 templates e 4 inícios distintos' in support_note((3, 4))
+    assert '3 templates e 4 inícios distintos' in render_grades({'candidates': [candidate]}, thresholds=(3, 4))

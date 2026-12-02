@@ -7,7 +7,7 @@ import json
 from contextlib import ExitStack
 from pathlib import Path
 
-from . import ferramentas, mascara, seguranca
+from . import ferramentas, mascara, memoria, seguranca
 from .erros import ErroDeUso
 from .fastq import abrir
 from .filtro import PRESET
@@ -73,6 +73,25 @@ def _partes_que_cabem(tamanhos):
             return f"Use --partes {partes} ou mais."
 
 
+def conferir_memoria(tamanhos, partes, livre=None):
+    """Recusa, antes de criar a pasta, quando o `minimap2 -d` da maior parte não cabe na memória disponível.
+
+    Sem como medir a memória (fora do Linux), não recusa. A mensagem diz o menor `--partes` que cabe.
+    """
+    livre = memoria.disponivel() if livre is None else livre
+    necessario = memoria.bytes_indice(max(distribuir(tamanhos, partes)[1]))
+    if livre is None or necessario <= livre:
+        return necessario
+    sugestao = next((p for p in range(partes + 1, len(tamanhos) + 1)
+                     if memoria.bytes_indice(max(distribuir(tamanhos, p)[1])) <= livre), None)
+    o_que_fazer = (f"Use --partes {sugestao} (cada parte é indexada sozinha)" if sugestao else
+                   "Nem uma sequência sozinha cabe: rode numa máquina com mais memória livre ou feche outros jobs")
+    raise ErroDeUso(
+        f"criar o índice com --partes {partes} precisa de cerca de {memoria.gb(necessario)} de memória (maior parte: "
+        f"{max(distribuir(tamanhos, partes)[1])} bases) e só há {memoria.gb(livre)} disponíveis. {o_que_fazer}. "
+        "No WSL, a memória é metade da RAM do Windows por padrão (`memory=` no .wslconfig).")
+
+
 def dividir_fasta(fasta, destino, partes):
     """Divide o FASTA em `partes` arquivos de tamanho parecido, sem quebrar sequência (a maior primeiro, na parte mais
     vazia). Devolve os caminhos. Recusa se alguma parte ficaria vazia ou grande demais."""
@@ -101,7 +120,7 @@ def construir(minimap2, fasta, destino, partes=1, threads=1, preservar=()):
     """
     fasta = Path(fasta).resolve()
     preservar = [Path(p).resolve() for p in preservar]
-    conferir_fasta(fasta, partes)
+    conferir_memoria(conferir_fasta(fasta, partes), partes)
     if preservar:
         mascara.conferir_recursos(fasta, preservar, destino)
     destino = seguranca.criar_diretorio(destino)

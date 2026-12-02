@@ -7,7 +7,7 @@
 
 ## O que é
 
-O Gene-In Desktop é o instalador Windows do [Gene-In](https://github.com/AlexgrothViro/Gene-In). O Gene-In recupera sequências virais candidatas a partir de leituras de sequenciamento e as organiza para revisão humana. O aplicativo abre pelo menu Iniciar, em janela própria. Por baixo, o motor do Gene-In roda numa distribuição WSL2 criada e administrada pelo próprio aplicativo. Esse motor é um build próprio, **2.0.2+desktop.0.1.8**: parte do motor público 2.0.2 e acrescenta as funções abaixo, por isso não é o mesmo código do repositório do motor. Ubuntu, Debian e outros ambientes WSL que já existam no computador não são alterados.
+O Gene-In Desktop é o instalador Windows do [Gene-In](https://github.com/AlexgrothViro/Gene-In). O Gene-In recupera sequências virais candidatas a partir de leituras de sequenciamento e as organiza para revisão humana. O aplicativo abre pelo menu Iniciar, em janela própria. Por baixo, o motor do Gene-In roda numa distribuição WSL2 criada e administrada pelo próprio aplicativo. Esse motor é um build próprio, **2.1.0+desktop.0.2.0**: segue as regras de evidência do motor público 2.1.0 e acrescenta as funções abaixo, por isso não é o mesmo código do repositório do motor. Ubuntu, Debian e outros ambientes WSL que já existam no computador não são alterados.
 
 Resumo do fluxo: controle de qualidade (fastp) → filtro opcional do hospedeiro (Bowtie2) → montagem (Velvet, SPAdes, metaSPAdes, MULTI ou o montador opcional Gene-In Builder) → fragmentos de 20–100 pb e resgate de leituras → BLAST contra o banco escolhido → relatório de evidência. Cada etapa está explicada em [Como funciona](https://github.com/AlexgrothViro/Gene-In#how-it-works). A recuperação de fragmentos de **20–100 pb** é complementar à montagem.
 
@@ -17,10 +17,12 @@ O Desktop acrescenta ao motor uma **evidência graduada** por candidato, em quat
 |---|---|
 | `SINAL_POR_SIMILARIDADE` | Há alinhamento a uma referência do banco. No modo curto, isso também acontece por acaso: amostras sem o alvo produziram centenas de sinais neste nível |
 | `ATRIBUIDO_A_REFERENCIA` | No painel competitivo rotulado, a referência do alvo foi a preferida, sem empate |
-| `SUPORTADO_POR_READS` | Além do anterior, o remapeamento achou pelo menos 2 templates e 2 inícios distintos no locus (convenção interna, não limiar de presença) |
+| `SUPORTADO_POR_READS` | Além do anterior, o remapeamento achou pelo menos 2 templates e 2 inícios distintos no locus (valores do perfil ativo, `support`; convenção interna, não limiar de presença) |
 | `CONFIRMACAO_EXTERNA_REGISTRADA` | O usuário registrou um ensaio externo (PCR ou sequenciamento). O Gene-In não verifica esse ensaio |
 
 Sem painel competitivo e remapeamento, os candidatos ficam no primeiro nível. Similaridade, sozinha, não confirma origem, espécie ou diagnóstico clínico.
+
+No nível da amostra, uma análise avulsa (sem controle negativo aprovado no lote) com candidatos fica **para revisão** (`CANDIDATES_FOR_REVIEW`). Um candidato é um locus de pelo menos 20 pb cujo melhor alinhamento é do alvo. Melhor alinhamento de hospedeiro ou contaminante fica num bloco exploratório, fora do resultado. Mudanças da 0.2.0 no [histórico](CHANGELOG.md).
 
 ## Instalação
 
@@ -30,10 +32,10 @@ Requisitos:
 - **Disco:** a preparação recusa menos de 4 GB livres e avisa abaixo de 12 GB; bancos e análises precisam de espaço extra (para uma amostra de 300.000 pares de leituras, deixe cerca de 45 GB livres).
 - **Memória:** o WSL2 recebe por padrão metade da RAM do Windows, e a montagem precisa de pelo menos 2 GiB livres dentro dele. Sugerimos 16 GB de RAM no computador (8 GB funciona para amostras pequenas). Para mudar o limite do WSL, use `memory=` no arquivo `%UserProfile%\.wslconfig`; o aplicativo não altera esse arquivo.
 
-**Onde obter o instalador.** Ainda não há instalador publicado. Enquanto a candidata 0.1.8 não for aceita, ele é gerado pelo workflow **Desktop Windows** do GitHub Actions deste repositório (artefato `Gene-In-Desktop-Windows-candidate`, guardado por 3 dias, com `SHA256SUMS.txt`). O instalador **não é assinado** (Authenticode): o Windows pode avisar "editor desconhecido". Antes de executar, confira o hash no PowerShell e compare com o `SHA256SUMS.txt` do mesmo artefato ou release:
+**Onde obter o instalador.** Ainda não há instalador publicado. Enquanto a candidata 0.2.0 não for aceita, ele é gerado pelo workflow **Desktop Windows** do GitHub Actions deste repositório (artefato `Gene-In-Desktop-Windows-candidate`, guardado por 3 dias, com `SHA256SUMS.txt`). O instalador **não é assinado** (Authenticode): o Windows pode avisar "editor desconhecido". Antes de executar, confira o hash no PowerShell e compare com o `SHA256SUMS.txt` do mesmo artefato ou release:
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\Gene-In-Desktop-0.1.8-Windows-x64.exe
+Get-FileHash -Algorithm SHA256 .\Gene-In-Desktop-0.2.0-Windows-x64.exe
 ```
 
 1. Execute o instalador `Gene-In-Desktop-<versão>-Windows-x64.exe`.
@@ -59,7 +61,7 @@ As saídas são as mesmas do motor: `candidate_sequences.fa`, `candidate_summary
 
 ## Estado desta versão
 
-Esta é a **candidata de engenharia 0.1.8**. O instalador é gerado e conferido no CI (a cada commit; o artefato sai por *Actions → Desktop Windows → Run workflow*). A instalação e as análises positiva, negativa e em lote foram testadas numa VM Windows com WSL2 na **candidata 0.1.7** (commit `09ae582`); **este código ainda não foi instalado num Windows** (roteiro em [docs/desenvolvimento/desktop/ROTEIRO_TESTE_WINDOWS.md](docs/desenvolvimento/desktop/ROTEIRO_TESTE_WINDOWS.md)). No Linux, o motor e o servidor do aplicativo foram conferidos de ponta a ponta em 01/12/2026. **Ainda faltam:** o teste deste instalador e o aceite em Windows realmente limpo (sem WSL), a rede com proxy institucional e o ensaio completo de cada percurso acessório. Os limites científicos são os mesmos do motor: até agora só há testes em dados sintéticos, e sensibilidade e especificidade em amostras reais ainda não foram medidas ([validação](docs/validacao.md)).
+Esta é a **candidata de engenharia 0.2.0**. O instalador é gerado e conferido no CI (a cada commit; o artefato sai por *Actions → Desktop Windows → Run workflow*). A instalação e as análises positiva, negativa e em lote foram testadas numa VM Windows com WSL2 na **candidata 0.1.7** (commit `09ae582`); **este código ainda não foi instalado num Windows** (roteiro em [docs/desenvolvimento/desktop/ROTEIRO_TESTE_WINDOWS.md](docs/desenvolvimento/desktop/ROTEIRO_TESTE_WINDOWS.md)). No Linux, o motor e o servidor do aplicativo foram conferidos de ponta a ponta em 01/12/2026. **Ainda faltam:** o teste deste instalador e o aceite em Windows realmente limpo (sem WSL), a rede com proxy institucional e o ensaio completo de cada percurso acessório. Os limites científicos são os mesmos do motor: até agora só há testes em dados sintéticos, e sensibilidade e especificidade em amostras reais ainda não foram medidas ([validação](docs/validacao.md)).
 
 O registro técnico está em [docs/desenvolvimento/desktop/](docs/desenvolvimento/desktop/RESULTADOS.md).
 

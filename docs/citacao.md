@@ -2,7 +2,7 @@
 
 O autor e titular dos direitos do Gene-In e do Gene-In Desktop é **Alexsander Groth** ([ORCID 0009-0000-3766-6293](https://orcid.org/0009-0000-3766-6293)). Quando houver trabalho acadêmico associado, cite-o junto com o software.
 
-**Gene-In Desktop:** cite a versão do Desktop (por exemplo 0.1.8) e o commit deste repositório, que o laudo registra em `build_identity.desktop`. O motor embutido tem versão própria, `2.0.2+desktop.0.1.8`: não é o mesmo código do motor público 2.0.2, então o commit do motor público não identifica uma análise feita no Desktop.
+**Gene-In Desktop:** cite a versão do Desktop (por exemplo 0.2.0) e o commit deste repositório, que o laudo registra em `build_identity.desktop`. O motor embutido tem versão própria, `2.1.0+desktop.0.2.0`: não é o mesmo código do motor público 2.1.0, então o commit do motor público não identifica uma análise feita no Desktop.
 
 ## Referência do software
 
@@ -22,7 +22,7 @@ Ainda não há DOI nem referência bibliográfica acadêmica. Se o autor fornece
 |---|---|
 | Software | Gene-In `2.0.2`, commit exato e origem da fonte/pacote |
 | Contrato de resultado | Evidence `2.0.0-alpha.2` |
-| Políticas | `fragment_recovery_20_100_v1` e `scientific_review_20261005_v1` |
+| Políticas | `fragment_recovery_20_100_v1` e a revisão científica gravada no documento (`scientific_review_20261202_v1` na 0.2.0; `scientific_review_20261005_v1` antes) |
 | Ambiente | Plataforma, locks e versões das ferramentas efetivamente usadas |
 | Entradas | Identificadores, tipo da biblioteca, comprimento dos reads e hashes dos arquivos |
 | Pré-processamento | QC, adaptadores, filtro do hospedeiro, referência/accession e índice |
@@ -34,7 +34,7 @@ Cite separadamente as ferramentas e os dados de terceiros conforme suas própria
 
 ## Texto de método a adaptar
 
-> As sequências candidatas foram recuperadas e organizadas para triagem humana com Gene-In 2.0.2 (Groth, 2026), usando a identidade de build e os parâmetros registrados na proveniência da execução. `provenance.json` e `execution.json` mantêm `software_version` e `source_commit` por compatibilidade; `build_identity.engine` identifica a versão e o commit exato da fonte executada, e `build_identity.desktop` identifica a versão e o commit do candidato Gene-In Desktop. `build_identity.engine.upstream_base_commit` registra separadamente a revisão histórica de base. O campo `pipeline_version` continua sendo o contrato Evidence `2.0.0-alpha.2`, não a versão do programa. O fluxo empregou o contrato Evidence 2.0.0-alpha.2, a política fragment_recovery_20_100_v1 e a revisão scientific_review_20261005_v1. Bancos, controles, pré-processamento e montadores foram documentados por execução. Similaridade, disponibilidade de candidatos e bases alinhadas foram interpretadas separadamente de confirmação de origem viral e atribuição definitiva de espécie.
+> As sequências candidatas foram recuperadas e organizadas para triagem humana com Gene-In 2.0.2 (Groth, 2026), usando a identidade de build e os parâmetros registrados na proveniência da execução. `provenance.json` e `execution.json` mantêm `software_version` e `source_commit` por compatibilidade; `build_identity.engine` identifica a versão e o commit exato da fonte executada, e `build_identity.desktop` identifica a versão e o commit do candidato Gene-In Desktop. `build_identity.engine.upstream_base_commit` registra separadamente a revisão histórica de base. O campo `pipeline_version` continua sendo o contrato Evidence `2.0.0-alpha.2`, não a versão do programa. O fluxo empregou o contrato Evidence 2.0.0-alpha.2, a política fragment_recovery_20_100_v1 e a revisão scientific_review_20261202_v1. Bancos, controles, pré-processamento e montadores foram documentados por execução. Similaridade, disponibilidade de candidatos e bases alinhadas foram interpretadas separadamente de confirmação de origem viral e atribuição definitiva de espécie.
 
 Complete esse texto com os dados reais do experimento. Não declare etapas que não foram executadas, como filtro de hospedeiro, suporte por reads ou competição. A [validação científica](validacao.md) explica os limites das afirmações sustentadas pela entrega.
 
