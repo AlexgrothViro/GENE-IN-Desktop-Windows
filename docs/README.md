@@ -13,7 +13,7 @@
 | Selecionar decoy e remapeamento na análise individual | [Manual das opções](decoy-e-remapeamento.md) |
 | Conhecer as ferramentas reunidas no painel | [Painel e opções](painel-e-opcoes.md) |
 | Instalar e usar o montador opcional Builder | [Montador Builder](desktop/MONTADOR-BUILDER.md) |
-| Preparar e informar índice do hospedeiro | [Hospedeiro](HOSPEDEIRO_BETA.md) |
+| Preparar e informar índice do hospedeiro | [Hospedeiro](hospedeiro.md) |
 | Resolver erros | [Solução de problemas](solucao-de-problemas.md) |
 | Entender portas e servidor local | [Portas do painel](dashboard-portas.md) |
 | Citar software, bancos e execução | [Citação e atribuição](citacao.md) |
@@ -27,15 +27,15 @@
 | Entender o alcance científico demonstrado | [Estado da validação](validacao.md) |
 | Entender componentes e diretórios | [Arquitetura](arquitetura.md) |
 | Instalar a fonte editável e executar testes | [Desenvolvimento e testes](guia-de-desenvolvimento.md) |
-| Processamento em disco, resumo e limites da 2.0.2 | [Integração de memória](integracao-memoria-22out.md) |
+| Processamento em disco, resumo e limites da 2.0.2 | [Integração de memória](memoria-e-disco.md) |
 | Consultar mudanças | [CHANGELOG](../CHANGELOG.md) |
 | Localizar repositórios e contribuições anteriores | [Repositórios e histórico](repositorios-e-historico.md) |
 
-O contrato Evidence continua `2.0.0-alpha.2`. O nome `fragment_recovery_20_100_v1` é política declarada, não prova de que o braço curto executou. A revisão científica registrada é `scientific_review_20261005_v1`. A versão do software não altera retrospectivamente resultados ou portões científicos. O [contrato de saídas](CONTRATO_SAIDAS.md) e o [domínio de validação](validacao.md) descrevem a leitura atual.
+O contrato Evidence continua `2.0.0-alpha.2`. O nome `fragment_recovery_20_100_v1` é política declarada, não prova de que o braço curto executou. A revisão científica registrada é `scientific_review_20261005_v1`. A versão do software não altera retrospectivamente resultados ou portões científicos. O [contrato de saídas](contrato-saidas.md) e o [domínio de validação](validacao.md) descrevem a leitura atual.
 
 ## Registros de desenvolvimento
 
-Os registros de desenvolvimento e `PROBLEMAS_GENEIN.md` estão em `docs/desenvolvimento/` no repositório Git. Essa pasta não entra no pacote distribuído. Esses registros documentam suas próprias versões e ambientes. Não substituem a verificação identificada do pacote nem a referência oficial das análises mantida pelo autor.
+Os registros de desenvolvimento e `problemas.md` estão em `docs/desenvolvimento/` no repositório Git. Essa pasta não entra no pacote distribuído. Esses registros documentam suas próprias versões e ambientes. Não substituem a verificação identificada do pacote nem a referência oficial das análises mantida pelo autor.
 
 | Entrega ainda neste pacote | Registro |
 |---|---|

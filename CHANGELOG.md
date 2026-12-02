@@ -1,5 +1,10 @@
 # Histórico de entregas
 
+## 2026-12-02 — organização da fonte
+
+- O Histórico mostra o recibo individual de cada análise, e o desinstalador avisa que os dados e o ambiente ficam preservados (PR #16).
+- Organização, como no motor: removidos arquivos e funções sem uso (`descarte/`, scripts antigos de alinhamento e árvore PTV, `build_viral_db.sh`, `validate_host_index.sh`, `freeze_validation_snapshot.py`, `route_queries.py`, dois roteiros de teste avulsos, `genein_dark.ico` e imports mortos). O ícone do instalador vai para `desktop/genein.ico`; `config.env.example` vai para `config/`; documentos com nomes simples (`hospedeiro.md`, `memoria-e-disco.md`, `contrato-saidas.md`) e registros antigos em `docs/desenvolvimento/historico/` e `docs/desenvolvimento/desktop/historico/`. O guia de uso dizia que a memória não era ajustada; agora descreve o `-m` do SPAdes e do metaSPAdes. Os arquivos que definem a identidade do ambiente (`pyproject.toml`, locks e as fontes da receita) não mudam, então a próxima preparação não reinstala o ambiente.
+
 ## 2026-12-01 — coletor de qualquer tamanho na `main`
 
 - As leituras que o montador declara não montadas entram na busca inteiras a partir de 20 pb (até 250.000; acima disso, aviso `UNASSEMBLED_READS_ABOVE_LIMIT` e nenhuma é coletada). A rota curta de 20–100 pb não muda. As leituras da amostra acima de 100 pb continuam fora, agora contadas no balanço da coleta, que vai para o fim do relatório. Registro e medições em `docs/desenvolvimento/desktop/RESULTADOS.md`.
@@ -55,7 +60,7 @@
 - Preserva byte a byte os quatro módulos de disco da b3: `aggregate_hsps.py`, `build_loci.py`, `build_hsp_evidence.py` e `competitive_hits.py`.
 - Retira atribuições de configuração sem uso e documenta os globais consumidos pelos helpers, sem mudar a resolução da configuração.
 - Mantém autoria/licença, VERSION/contrato Evidence `2.0.0-alpha.2`, parâmetros, perfis, locks e resultados históricos. Builder continua separado.
-- A identificação 2.0.2 distingue o pacote da 2.0.1; não anuncia teto universal de RAM, solução geral de disco ou nova avaliação biológica. A integração de memória está na main (PR #2). Verificações e limites em [integração de memória](docs/integracao-memoria-22out.md).
+- A identificação 2.0.2 distingue o pacote da 2.0.1; não anuncia teto universal de RAM, solução geral de disco ou nova avaliação biológica. A integração de memória está na main (PR #2). Verificações e limites em [integração de memória](docs/memoria-e-disco.md).
 
 ## 2026-10-20 — 2.0.1, correção de distribuição
 

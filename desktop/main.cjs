@@ -22,7 +22,7 @@ const setupUrl='genein-ui://setup/setup.html';
 protocol.registerSchemesAsPrivileged([{scheme:'genein-ui',privileges:{standard:true,secure:true}}]);
 app.setName('Gene-In Desktop');
 app.setPath('userData',userDataDir());
-const appIcon=()=>app.isPackaged?path.join(process.resourcesPath,'genein.ico'):path.join(__dirname,'../genein.ico');
+const appIcon=()=>app.isPackaged?path.join(process.resourcesPath,'genein.ico'):path.join(__dirname,'genein.ico');
 function log(text) {
   mainLog.write('diagnostic',{message:String(text)});
   logBuffer=(logBuffer+text).slice(-120000);

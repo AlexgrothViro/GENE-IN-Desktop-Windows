@@ -2,7 +2,6 @@
 """User annotations stay outside signed run artifacts; records are append only."""
 import json
 from datetime import datetime, timezone
-from pathlib import Path
 import uuid
 from scripts.evidence.common import read_tsv
 from scripts.evidence.graded_evidence import (CONTROL_NOTE, SHORT_NOTE, SUPPORT_NOTE, canonical_level,

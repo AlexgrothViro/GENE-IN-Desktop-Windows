@@ -1023,4 +1023,4 @@ Do teste externo (resumo): instalação pelo lock idêntica ao ambiente travado;
 ### U-47-b2 — Preset "Sus scrofa" sem índice (Baixa · corrigido — 2666dbc0acf3)
 
 **Reteste b3:** Rótulo Sus scrofa explicita que exige índice preparado separadamente; ausência continua recusada com segurança. Commit `2666dbc0acf3e1e7a5c5ff6f39368b74f7c3e703`.
-- `host_filter_mode: sus_scrofa` → HTTP 400 "Índice Bowtie2 incompleto em …/ref/host/sus_scrofa_bt2 … veja docs/HOSPEDEIRO_BETA.md" (`logs/api.log`). Comportamento seguro; o rótulo da lista sugere algo pronto.
+- `host_filter_mode: sus_scrofa` → HTTP 400 "Índice Bowtie2 incompleto em …/ref/host/sus_scrofa_bt2 … veja docs/hospedeiro.md" (`logs/api.log`). Comportamento seguro; o rótulo da lista sugere algo pronto.
