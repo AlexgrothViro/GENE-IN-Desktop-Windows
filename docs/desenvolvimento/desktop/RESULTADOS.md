@@ -2,6 +2,13 @@
 
 A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
 
+## Desktop 0.2.0: aceite do instalador pendente
+
+- A [CI Windows da base](https://github.com/AlexgrothViro/GENE-IN-Desktop-Windows/actions/runs/46903338081/job/143538636206) gerou o pacote e abriu o executável empacotado. Não executou o instalador NSIS numa VM limpa. O artefato dessa execução não foi publicado pelo workflow.
+- Para preparar uma candidata interna, executar **Desktop Windows** manualmente com **Somente empacotamento e testes do aplicativo Windows** habilitado. O artefato `Gene-In-Desktop-Windows-candidate` é coletado no mesmo job que compilou, verificou e abriu a aplicação, sem recompilar o instalador em outro job. A compilação e o aceite da candidata atual ainda não foram verificados.
+- Conferir se o commit solicitado coincide com `desktop_commit` de `CANDIDATO.json` e de `build.json`. Conferir o SHA-256 do `.exe` com `Get-FileHash -Algorithm SHA256 <caminho-do-exe>` e comparar com `SHA256SUMS.txt`. Guardar os três arquivos com o instalador.
+- Na VM Windows 11 x64, seguir **instalador → menu Iniciar → Preparar o Windows → reiniciar quando solicitado → abrir painel**. Em outro snapshot com WSL disponível e a versão anterior instalada, verificar upgrade, reabertura e preservação de dados de demonstração. Não usar a máquina de produção nem dados reais para o aceite. Registrar build do Windows, commit, SHA-256 e resultado de cada cenário antes de publicar.
+
 ## 01/12/2026 — coletor de qualquer tamanho levado à `main`
 
 O PR #9 foi fundido na branch do PR #8 (`claude/builder-montador`), que já estava na `main`; o coletor não tinha chegado à `main`. Ele entra agora sobre a `main` com o PR #10, com dois ajustes de compatibilidade e sem mudar a rota curta:

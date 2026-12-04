@@ -30,11 +30,17 @@ on:
       - 'Makefile'
       - '.github/workflows/desktop.yml'
   workflow_dispatch:
+    inputs:
+      packaging_only:
+        description: 'Somente empacotamento e testes do aplicativo Windows'
+        type: boolean
+        default: true
 permissions:
   contents: read
 
 jobs:
   pipeline:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.packaging_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -99,30 +105,30 @@ jobs:
       - name: Open actual production executable and verify setup assets
         run: node scripts/verify-production-setup.cjs
         working-directory: desktop
-  artifacts:
-    if: github.event_name == 'workflow_dispatch'
-    needs: windows
-    runs-on: windows-latest
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: desktop/package-lock.json
-      - run: npm ci
+      - name: Verify candidate receipt and installer hash
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
         working-directory: desktop
-      - run: npm run dist
-        working-directory: desktop
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          $receipt = Get-Content -Raw dist/CANDIDATO.json | ConvertFrom-Json
+          $build = Get-Content -Raw generated/build.json | ConvertFrom-Json
+          $sha = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $sha -cne $env:GITHUB_SHA -or $sha -cne $receipt.desktop_commit -or $sha -cne $build.desktop_commit) {
+            throw 'Candidate receipt does not match the checked out commit.'
+          }
+          $name = "Gene-In-Desktop-$($build.desktop_version)-Windows-x64.exe"
+          if ($receipt.installer -cne $name) { throw 'Unexpected candidate installer name.' }
+          $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path dist $name)).Hash.ToLowerInvariant()
+          $sums = (Get-Content -Raw dist/SHA256SUMS.txt).Trim()
+          if ($digest -cne $receipt.installer_sha256 -or $sums -cne "$digest  $name") {
+            throw 'Installer SHA-256 does not match the candidate receipt.'
+          }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: Gene-In-Desktop-Windows-candidate
           retention-days: 3
+          if-no-files-found: error
           path: |
             desktop/dist/*.exe
             desktop/dist/CANDIDATO.json
