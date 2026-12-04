@@ -123,6 +123,34 @@ jobs:
           if ($digest -cne $receipt.installer_sha256 -or $sums -cne "$digest  $name") {
             throw 'Installer SHA-256 does not match the candidate receipt.'
           }
+      - name: Install and open the exact candidate in Windows
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        working-directory: desktop
+        timeout-minutes: 6
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $receipt = Get-Content -Raw dist/CANDIDATO.json | ConvertFrom-Json
+          $installer = (Resolve-Path -LiteralPath (Join-Path 'dist' $receipt.installer)).Path
+          $target = Join-Path $env:RUNNER_TEMP 'Gene-In Desktop clean install'
+          if (Test-Path -LiteralPath $target) { throw 'Install test requires a fresh directory.' }
+          # NSIS consumes everything after /D= as the install path. Do not quote it.
+          $process = Start-Process -FilePath $installer -ArgumentList "/S /D=$target" -PassThru
+          if (-not $process.WaitForExit(120000)) {
+            $process.Kill()
+            throw 'NSIS installer exceeded the two-minute timeout.'
+          }
+          if ($process.ExitCode -ne 0) { throw "NSIS installer exited with code $($process.ExitCode)." }
+          $app = (Resolve-Path -LiteralPath (Join-Path $target 'Gene-In Desktop.exe')).Path
+          $installed = Get-Content -Raw -LiteralPath (Join-Path $target 'resources/build.json') | ConvertFrom-Json
+          if ($installed.desktop_commit -cne $receipt.desktop_commit -or $installed.desktop_version -cne $receipt.desktop_version) {
+            throw 'Installed application does not match the candidate receipt.'
+          }
+          $asar = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $target 'resources/app.asar')).Hash.ToLowerInvariant()
+          if ($asar -cne $receipt.app_asar_sha256) { throw 'Installed app.asar differs from the tested package.' }
+          node scripts/verify-production-setup.cjs "$app"
+          if ($LASTEXITCODE -ne 0) { throw 'Installed application did not pass the startup check.' }
+          Copy-Item -LiteralPath generated/production-setup-latest.json -Destination generated/installed-setup-result.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'workflow_dispatch'
         with:
@@ -133,6 +161,7 @@ jobs:
             desktop/dist/*.exe
             desktop/dist/CANDIDATO.json
             desktop/generated/build.json
+            desktop/generated/installed-setup-result.json
             desktop/dist/ASSETS.json
             desktop/dist/SHA256SUMS.txt
             desktop/dist/*.blockmap
