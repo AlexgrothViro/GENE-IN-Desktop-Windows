@@ -8,6 +8,7 @@ Esta pasta não entra no pacote do instalador: `desktop/scripts/package-source.c
 | [desktop/ROTEIRO_TESTE_WINDOWS.md](desktop/ROTEIRO_TESTE_WINDOWS.md) | Roteiro do teste do instalador no Windows |
 | [desktop/MUDANCAS_CIENTIFICAS.md](desktop/MUDANCAS_CIENTIFICAS.md) | Mudanças científicas do Desktop em relação ao motor |
 | `desktop/CANDIDATO.json` | Identidade da candidata, lida pelo workflow do instalador |
+| [lancamento-publico/](lancamento-publico/ESTRUTURA.md) | Rascunho do repositório público: README de entrada, CHANGELOG de usuário, estrutura e pendências antes de publicar |
 | [desktop/historico/](desktop/historico/) | Revisões, retestes, provas e evidências das candidatas 0.1.1 a 0.1.8 |
 | [problemas.md](problemas.md) | Registro de problemas dos retestes b2/b3 do motor e o estado de cada um |
 | [projeto-validacao-decoy-remap.md](projeto-validacao-decoy-remap.md) | Proposta de pré-registro da validação com decoys e remapeamento (não executada) |
