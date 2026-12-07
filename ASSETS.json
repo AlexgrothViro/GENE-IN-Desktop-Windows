@@ -1,0 +1,172 @@
+{
+  "desktop_commit": "27d7be30639b58edb9cbcf19753ffe2c82b55a54",
+  "app_asar_bytes": 156649,
+  "app_asar_sha256": "6ead86c1c3d985f62e8e4dd75e7c7ee607c252490becc7ec51974757514ef2b4",
+  "files": [
+    {
+      "path": "BASE.json",
+      "bytes": 764,
+      "sha256": "95252f3ddb1a6f389d47a5b532a74c2bb256c7a1d989396281329ef45833f84c"
+    },
+    {
+      "path": "build-identity.cjs",
+      "bytes": 1160,
+      "sha256": "00da221c94ed1af1b685af96b203b10cebe78c358e332a9dd3df52d27851a97c"
+    },
+    {
+      "path": "dashboard-preload.cjs",
+      "bytes": 249,
+      "sha256": "458dd17721bce258e4ab2af9aeab270b9cb157a651ef70bfc51771c3ce88a60b"
+    },
+    {
+      "path": "environment-recipe.json",
+      "bytes": 693,
+      "sha256": "3ab4c3f206f0220c798b55ead387f053e923a9529f41f7687a39c147b1797b47"
+    },
+    {
+      "path": "linux/artifact_viewer.py",
+      "bytes": 1189,
+      "sha256": "609fcc3a13258bcf152c5c62c390fbf7f72b64ddf7b4a15b4209d5f1543492eb"
+    },
+    {
+      "path": "linux/backup.sh",
+      "bytes": 1427,
+      "sha256": "5720c0ad6370e743021c2a9b08c10802644218c00d3c3206c70ba47dda3cc863"
+    },
+    {
+      "path": "linux/cancel-prepare.sh",
+      "bytes": 575,
+      "sha256": "88e37ef5792dba9a61a6c2b700dfc830f698ac01b03dd9f4eb0f87ac7af8fc8d"
+    },
+    {
+      "path": "linux/cleanup.sh",
+      "bytes": 1385,
+      "sha256": "25954499f490b99bb39d67916411070fc1d392c705612d5dffbe921c815c7c79"
+    },
+    {
+      "path": "linux/graded_records.py",
+      "bytes": 5215,
+      "sha256": "1a23eb62a2d80213674c02fcb5150ee9f1cb8d013ee3b388d4df115cf1831d78"
+    },
+    {
+      "path": "linux/import_job.py",
+      "bytes": 11190,
+      "sha256": "d8c898394c963d2a4492772a1ca3974f95094c80a7f74d049569d978d84a1e70"
+    },
+    {
+      "path": "linux/install-builder.sh",
+      "bytes": 2151,
+      "sha256": "18608d9eb47c6711c32536e58168021f2192ff07a9697c907f818a74c0703641"
+    },
+    {
+      "path": "linux/launch.sh",
+      "bytes": 927,
+      "sha256": "fb27a32cd1270cb7efdbb14d9955c04f0c7fbd0c4ee663d88b8da49a5d18f45e"
+    },
+    {
+      "path": "linux/mount-data.sh",
+      "bytes": 360,
+      "sha256": "17345620537aa2ab44a303a9cb0faa4d5a3d300fdbecbf6b2ca33e50abe21614"
+    },
+    {
+      "path": "linux/preflight.py",
+      "bytes": 3807,
+      "sha256": "3991095c920ca5b3f3b1bbe9d72177d37bd9a43a43dbaa1a3b2d38ebbc823668"
+    },
+    {
+      "path": "linux/prepare.sh",
+      "bytes": 4141,
+      "sha256": "cdcef0ad41afeacfa40330bb1b84eb04da4d789a6ca26017c59bcd1ac404fdb2"
+    },
+    {
+      "path": "linux/registry.py",
+      "bytes": 5295,
+      "sha256": "7ff49621947f8b94f2e400fe545a3592e321e686dae29150d856cbf7a3b1e711"
+    },
+    {
+      "path": "linux/server.py",
+      "bytes": 26027,
+      "sha256": "6324dbce0342466c6dd3a7dfc6f85738644bcea1823cc604ec366da159d4496a"
+    },
+    {
+      "path": "locations.cjs",
+      "bytes": 853,
+      "sha256": "181702f62e56f6e8ce5a33981abb584ee4dd3afc09d7fdca8c767e2bbd0a7cfb"
+    },
+    {
+      "path": "main-log.cjs",
+      "bytes": 656,
+      "sha256": "50c1b210e44bfe0a04d4709aa9db675dc0dd5b6aebd696295419df0f61a54ced"
+    },
+    {
+      "path": "main.cjs",
+      "bytes": 23301,
+      "sha256": "e8a402d18ab08198f86b18547e26c31f0cf8fae37e48787d6183390a7e834ad7"
+    },
+    {
+      "path": "package.json",
+      "bytes": 243,
+      "sha256": "339bd492f34f418add5f0818cedab51406691667fb3ea1e78de8a6f489d004e1"
+    },
+    {
+      "path": "policy.cjs",
+      "bytes": 1792,
+      "sha256": "a8788ad10a7cee5d900798ed50ce01058165cf9cee5b8003460d4fd3b7171566"
+    },
+    {
+      "path": "preload.cjs",
+      "bytes": 1022,
+      "sha256": "f5c2278e7d6e01d70f91782cacf4a046d25a1b2aef57bac7cd34add25065d88c"
+    },
+    {
+      "path": "rootfs.json",
+      "bytes": 283,
+      "sha256": "c3b9564184a2d58461ce11569573f162a2258cffd5c35a83a5d16d4790138400"
+    },
+    {
+      "path": "session-api.cjs",
+      "bytes": 2524,
+      "sha256": "43c7422621381e43dc21dbd64d1548da1d04cf400ad971dc1d5834fc8a4dce27"
+    },
+    {
+      "path": "sleep-guard.cjs",
+      "bytes": 835,
+      "sha256": "279c6b3e0a172d3b917a2e5fabcce64cb1d915834e81f5f76ac25c21975763eb"
+    },
+    {
+      "path": "space.cjs",
+      "bytes": 3253,
+      "sha256": "65d5eddaac316298aabca342d9d32d9d9aa3b3294fd2589638f694f6e6a6b333"
+    },
+    {
+      "path": "tar-utils.cjs",
+      "bytes": 1298,
+      "sha256": "dda061255e52c1dd50b12946d7920bd04ebfa9a607f6a30b0fd5a503a0507242"
+    },
+    {
+      "path": "ui/setup.css",
+      "bytes": 1174,
+      "sha256": "97bd31f34112335669df831da2fa35293b75bb915f0a584e0be1617345c3887c"
+    },
+    {
+      "path": "ui/setup.html",
+      "bytes": 3422,
+      "sha256": "893fe6ce143e8b342047b4a11b6ee8188cd3617b6a561db17ae60f581d402cc2"
+    },
+    {
+      "path": "ui/setup.js",
+      "bytes": 6433,
+      "sha256": "027fac4998e7e64235b18b005269a1057c5fc87d1fac5ea19cc1f238cc8fc323"
+    },
+    {
+      "path": "windows/enable-wsl.ps1",
+      "bytes": 3690,
+      "sha256": "466a881d903b71343521db41c7afa3c82963499d98b4556d5363a22064feef1c"
+    },
+    {
+      "path": "wsl.cjs",
+      "bytes": 30875,
+      "sha256": "f03a2b2e31cd7ddcfaad6919c557b3abd7e5edd0d5c0a574f1851213794e34f0"
+    }
+  ]
+}

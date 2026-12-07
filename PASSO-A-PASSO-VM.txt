@@ -1,0 +1,25 @@
+Gene-In Desktop 0.2.0 — conferência na VM Windows
+
+Commit do instalador: 27d7be30639b58edb9cbcf19753ffe2c82b55a54
+SHA-256 do .exe: 26468ac28e9c6c62031c5f3891b1b23c37b587c735dfe5edf5e04ccf96d9e51e
+O instalador é uma candidata local sem assinatura Authenticode. No computador de origem, o .exe, CANDIDATO.json e SHA256SUMS.txt foram conferidos. O aceite na VM está pendente.
+
+1. Copie a pasta para a VM. Na Sessão Avançada do Hyper-V, use copiar e colar pelo Explorador. Se a conexão precisar compartilhar uma unidade, esse ajuste fica em Mostrar opções > Recursos locais > Mais > Unidades.
+
+2. No PowerShell da VM, abra a pasta copiada e confira o .exe antes de executar:
+
+   Get-FileHash -Algorithm SHA256 -LiteralPath .\Gene-In-Desktop-0.2.0-Windows-x64.exe
+
+   Compare com o SHA-256 acima e com SHA256SUMS.txt. Se o hash divergir, interrompa o teste e recopie os arquivos.
+
+3. Execute o .exe pela interface do Windows e anote a pasta escolhida. Abra Gene-In Desktop pelo menu Iniciar e confirme a tela Gene-In — Preparação. Registre a versão e o estado do WSL. Nesta etapa, basta conferir a abertura do aplicativo.
+
+4. Para conferir a cópia instalada, use o verificador na pasta copiada com a pasta que contém Gene-In Desktop.exe. Exemplo para uma instalação por usuário no caminho padrão:
+
+   .\Conferir-Desktop.ps1 -PastaInstalada "$env:LOCALAPPDATA\Programs\Gene-In Desktop"
+
+   A saída esperada inclui pacote OK, instalacao OK, o commit e os hashes. Se o local escolhido foi outro, use o caminho exibido pelo instalador. O script só lê os arquivos.
+
+5. Para verificar preservação, compare o SHA-256 do mesmo arquivo fictício na área persistente de dados do Gene-In antes e depois da instalação. Se a VM começar sem dados, primeiro instale, prepare o ambiente e crie um arquivo de teste. Depois repita a instalação com o mesmo .exe e compare os hashes. Essa segunda passagem verifica a reinstalação da mesma versão. Um aceite de atualização exige uma versão anterior e dados preexistentes.
+
+6. Para retomar o acompanhamento, copie para o ChatGPT na VM o resultado do verificador e informe se a tela de preparação abriu e quais foram os hashes antes e depois. Este arquivo contém o contexto mínimo para retomar a conferência mesmo se o chat local do computador de origem não aparecer na VM.
