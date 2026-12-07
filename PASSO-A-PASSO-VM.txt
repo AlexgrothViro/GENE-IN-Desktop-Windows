@@ -4,7 +4,11 @@ Commit do instalador: 27d7be30639b58edb9cbcf19753ffe2c82b55a54
 SHA-256 do .exe: 26468ac28e9c6c62031c5f3891b1b23c37b587c735dfe5edf5e04ccf96d9e51e
 O instalador é uma candidata local sem assinatura Authenticode. No computador de origem, o .exe, CANDIDATO.json e SHA256SUMS.txt foram conferidos. O aceite na VM está pendente.
 
-1. Copie a pasta para a VM. Na Sessão Avançada do Hyper-V, use copiar e colar pelo Explorador. Se a conexão precisar compartilhar uma unidade, esse ajuste fica em Mostrar opções > Recursos locais > Mais > Unidades.
+1. Na VM, baixe o instalador deste endereço direto, que entrega o .exe de 116,9 MiB:
+
+   https://media.githubusercontent.com/media/AlexgrothViro/GENE-IN-Desktop-Windows/763009d6dfd80def11d29e21ac68ed391d2b5f36/Gene-In-Desktop-0.2.0-Windows-x64.exe
+
+   Em Code > Download ZIP, o arquivo de 134 bytes com extensão .exe é um ponteiro Git LFS. Baixe CANDIDATO.json, SHA256SUMS.txt e Conferir-Desktop.ps1 na branch e salve os três na mesma pasta do instalador completo.
 
 2. No PowerShell da VM, abra a pasta copiada e confira o .exe antes de executar:
 
