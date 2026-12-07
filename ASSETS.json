@@ -1,7 +1,7 @@
 {
-  "desktop_commit": "27d7be30639b58edb9cbcf19753ffe2c82b55a54",
-  "app_asar_bytes": 156649,
-  "app_asar_sha256": "6ead86c1c3d985f62e8e4dd75e7c7ee607c252490becc7ec51974757514ef2b4",
+  "desktop_commit": "3fad551ad61224145113dc7e3461199b6d840fb6",
+  "app_asar_bytes": 156648,
+  "app_asar_sha256": "9c478c1bc3c080b417b662468da269e76a326381342769e419b684bf6cb6bc99",
   "files": [
     {
       "path": "BASE.json",
@@ -55,8 +55,8 @@
     },
     {
       "path": "linux/install-builder.sh",
-      "bytes": 2151,
-      "sha256": "18608d9eb47c6711c32536e58168021f2192ff07a9697c907f818a74c0703641"
+      "bytes": 2150,
+      "sha256": "fd500ab9af967f3691ba874fac4970024e2da7d4b66b88788da2b037ec918b42"
     },
     {
       "path": "linux/launch.sh",

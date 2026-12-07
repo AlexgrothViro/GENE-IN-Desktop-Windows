@@ -5,8 +5,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$shaEsperado = '27d7be30639b58edb9cbcf19753ffe2c82b55a54'
-$hashEsperado = '26468ac28e9c6c62031c5f3891b1b23c37b587c735dfe5edf5e04ccf96d9e51e'
+$shaEsperado = '3fad551ad61224145113dc7e3461199b6d840fb6'
+$hashEsperado = 'e3d33c7865b8cef6c2483f0ee183f5d674210ef269beb75ef7f496100cd99d59'
 $nomeInstalador = 'Gene-In-Desktop-0.2.0-Windows-x64.exe'
 
 function Get-Sha256([string]$Caminho) {
@@ -27,14 +27,16 @@ $evidencia = [ordered]@{ pacote = 'OK'; commit = $shaEsperado; sha256Instalador 
 if ($PastaInstalada) {
     $recursos = Join-Path $PastaInstalada 'resources'
     $build = Get-Content -LiteralPath (Join-Path $recursos 'build.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $hashBuild = Get-Sha256 (Join-Path $recursos 'build.json')
     $asar = Get-Sha256 (Join-Path $recursos 'app.asar')
     $fonte = Get-Sha256 (Join-Path $recursos 'source.tar')
     if ($build.desktop_commit -cne $shaEsperado -or $build.desktop_version -cne '0.2.0' -or
-        $asar -cne $recibo.app_asar_sha256 -or $fonte -cne $recibo.source_archive_sha256 -or
+        $hashBuild -cne $recibo.build_json_sha256 -or $asar -cne $recibo.app_asar_sha256 -or $fonte -cne $recibo.source_archive_sha256 -or
         $fonte -cne $build.source_archive_sha256) {
         throw 'Os recursos instalados divergem do recibo da candidata.'
     }
     $evidencia.instalacao = 'OK'
+    $evidencia.sha256BuildJson = $hashBuild
     $evidencia.sha256AppAsar = $asar
     $evidencia.sha256Fonte = $fonte
 }
