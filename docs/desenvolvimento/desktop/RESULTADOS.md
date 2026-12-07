@@ -2,6 +2,13 @@
 
 A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
 
+## Reteste da candidata 0.2.0 após a VM Windows
+
+- No build anterior, o instalador opcional do Builder procurava o `micromamba` em `~/.local/bin`. Ele agora usa `bin/micromamba` do runtime ativo. Um teste com ferramentas simuladas verifica a instalação e a reutilização do ambiente do Builder.
+- A preparação de bancos e a referência legada da demonstração comparam o número de registros do FASTA com a contagem da mesma consulta e recusam tentativas com erro de transferência mesmo quando o comando sai com zero. No fluxo do painel, uma divergência no índice temporário impede sua promoção. Os testes cobrem perda de registros, erro com saída zero, reaproveitamento do cache somente após conferência do hash e preservação após falha de ativação. O primeiro teste na VM com o cache antigo precisa validar o download antes de substituí-lo.
+- `CANDIDATO.json` agora inclui `build_json_sha256` calculado a partir de `resources/build.json` no pacote. A geração do recibo exige igualdade entre esse arquivo empacotado e o arquivo original do build.
+- Verificações locais: 12 testes no Ubuntu WSL usando ferramentas simuladas e 58 testes Node aprovados no Windows, com 1 omitido pela plataforma. Permanecem pendentes o reteste desta candidata na VM e a confirmação do download real pelo ambiente da VM. A rodada não executou análises biológicas.
+
 ## Desktop 0.2.0: aceite do instalador pendente
 
 - A [CI Windows da base](https://github.com/AlexgrothViro/GENE-IN-Desktop-Windows/actions/runs/46903338081/job/143538636206) gerou o pacote e abriu o executável empacotado. Não executou o instalador NSIS numa VM limpa. O artefato dessa execução não foi publicado pelo workflow.

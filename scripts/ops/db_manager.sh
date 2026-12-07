@@ -86,7 +86,19 @@ fi
 # Interrupted builds leave nothing behind: temporary FASTA, BLAST staging and Bowtie2
 # files are removed on exit, and INT/TERM become exits so this trap runs.
 db_manager_cleanup() {
-  rm -f "${REF_TMP:-}" "${NORMALIZED_FASTA:-}"
+  if [[ "${REFERENCE_ACTIVATING:-0}" == 1 ]]; then
+    if [[ -n "${PREVIOUS_FASTA:-}" ]]; then
+      mv -f -- "$PREVIOUS_FASTA" "$REF_FASTA"
+    else
+      rm -f -- "$REF_FASTA"
+    fi
+    if [[ -n "${PREVIOUS_RECEIPT:-}" ]]; then
+      mv -f -- "$PREVIOUS_RECEIPT" "${REF_FASTA}.ncbi.json"
+    else
+      rm -f -- "${REF_FASTA}.ncbi.json"
+    fi
+  fi
+  rm -f -- "${PREVIOUS_FASTA:-}" "${PREVIOUS_RECEIPT:-}" "${REF_TMP:-}" "${REF_TMP:+${REF_TMP}.ncbi.json}" "${NORMALIZED_FASTA:-}"
   if [[ -n "${BLAST_BUILD_DIR:-}" && -d "${BLAST_BUILD_DIR}" ]]; then
     rm -rf -- "${BLAST_BUILD_DIR}"
   fi
@@ -330,6 +342,16 @@ INDEX_MANIFEST="${BLAST_DB}.index-manifest.json"
 BLAST_GENERATION_MANIFEST="${BLAST_DB}.db-manifest.json"
 INDEX_CACHE_HELPER="${SCRIPTS_ROOT}/evidence/index_cache.py"
 BLAST_PROMOTION_HELPER="${SCRIPTS_ROOT}/evidence/promote_blast_database.py"
+NCBI_REFERENCE_HELPER="${SCRIPTS_ROOT}/lib/ncbi_reference.py"
+DB_RETMAX="${DB_RETMAX:-}"
+DB_MAX_SEQUENCES="${DB_MAX_SEQUENCES:-20000}"
+REFERENCE_FOR_BUILD="$REF_FASTA"
+NCBI_RECORDS=""
+MANAGED_REFERENCE=0
+if [[ "$LOCAL_REFERENCE" -eq 0 && -n "$DB_QUERY" ]]; then
+  MANAGED_REFERENCE=1
+  NCBI_RECORDS="$(python3 "$NCBI_REFERENCE_HELPER" cached "$REF_FASTA" "$NCBI_DB" "$DB_QUERY" "$DB_RETMAX" || true)"
+fi
 
 blast_database_complete() {
   command -v blastdbcmd >/dev/null 2>&1 || return 1
@@ -341,7 +363,7 @@ if [[ "$LOCAL_REFERENCE" -eq 0 && "$DB" == "custom" ]]; then
   METADATA_FILE="${METADATA_DIR}/metadata.json"
 
   cache_valid=1
-  if [[ -s "$REF_FASTA" && -f "$METADATA_FILE" ]] && \
+  if [[ -s "$REF_FASTA" && -f "$METADATA_FILE" && ( "$MANAGED_REFERENCE" -eq 0 || -n "$NCBI_RECORDS" ) ]] && \
       blast_database_complete && bowtie2_index_complete "$BOWTIE2_INDEX"; then
 
     if METADATA_FILE="$METADATA_FILE" GENERATION_MANIFEST="$BLAST_GENERATION_MANIFEST" \
@@ -395,45 +417,31 @@ for space_dir in "$(dirname "$REF_FASTA")" "$(dirname "$BLAST_DB")" "$(dirname "
   genein_require_free_gib "$space_dir" "$DB_MIN_FREE_GIB" "o banco ${DB} (FASTA e índices)" || exit 1
 done
 
-if [[ "$LOCAL_REFERENCE" -eq 0 && ( ! -s "$REF_FASTA" || "$REFRESH_CUSTOM" -eq 1 ) ]]; then
+if [[ "$MANAGED_REFERENCE" -eq 1 && ( -z "$NCBI_RECORDS" || "$REFRESH_CUSTOM" -eq 1 ) ]]; then
   if ! command -v esearch >/dev/null 2>&1 || ! command -v efetch >/dev/null 2>&1; then
-    log_error "EDirect não encontrado (esearch/efetch). No ambiente Gene-In ele acompanha o prefixo (bash bundle/run.sh db ...). Para usar um arquivo seu, sem download: DB=meu_banco REF_FASTA=/dados/referencia.fa bash scripts/ops/db_manager.sh setup"
+    log_error "EDirect não encontrado (esearch/efetch). Prepare o ambiente Gene-In antes de baixar a referência."
   fi
-  # A broad query (for example the "[gigante]" profiles) can mean hundreds of thousands
-  # of sequences. Count first and stop above DB_MAX_SEQUENCES unless the user caps the
-  # download with DB_RETMAX or confirms with DB_ALLOW_LARGE=1.
-  DB_MAX_SEQUENCES="${DB_MAX_SEQUENCES:-20000}"
-  DB_RETMAX="${DB_RETMAX:-}"
-  [[ -z "$DB_RETMAX" || "$DB_RETMAX" =~ ^[1-9][0-9]*$ ]] || log_error "DB_RETMAX deve ser um inteiro positivo: $DB_RETMAX"
-  if [[ -z "$DB_RETMAX" && "${DB_ALLOW_LARGE:-0}" != "1" ]] && command -v xtract >/dev/null 2>&1; then
-    QUERY_COUNT="$(esearch -db "$NCBI_DB" -query "$DB_QUERY" 2>/dev/null | xtract -pattern ENTREZ_DIRECT -element Count 2>/dev/null || true)"
-    if [[ "$QUERY_COUNT" =~ ^[0-9]+$ ]]; then
-      log_info "A consulta encontrou ${QUERY_COUNT} sequências no NCBI."
-      if (( QUERY_COUNT > DB_MAX_SEQUENCES )); then
-        log_error "A consulta tem ${QUERY_COUNT} sequências (limite ${DB_MAX_SEQUENCES}). Isso pode ocupar muitos GB e horas. Para limitar: DB_RETMAX=<n>. Para baixar tudo mesmo assim: DB_ALLOW_LARGE=1."
-      fi
-    else
-      log_warning "Não foi possível contar as sequências da consulta antes do download; seguindo."
-    fi
+  LIMIT=""
+  if [[ -z "$DB_RETMAX" && "${DB_ALLOW_LARGE:-0}" != "1" ]]; then
+    LIMIT="$DB_MAX_SEQUENCES"
+  fi
+  if [[ -s "$REF_FASTA" && -z "$NCBI_RECORDS" ]]; then
+    log_info "FASTA sem recibo de download válido. A referência anterior será preservada até validar a substituição."
   fi
   log_info "Baixando FASTA (NCBI_DB=${NCBI_DB}; DB_QUERY=${DB_QUERY}${DB_RETMAX:+; DB_RETMAX=${DB_RETMAX}})..."
-  REF_TMP="${REF_FASTA}.download.$$"
-  rm -f "$REF_TMP"
-  if ! fetch_ncbi_fasta "$REF_TMP" "$NCBI_DB" "$DB_QUERY" "$DB_RETMAX"; then
-    log_error "Download NCBI falhou apos ${EDIRECT_RETRIES:-3} tentativa(s). O FASTA anterior foi preservado; revise a conectividade TLS, a query e tente novamente. Alternativa sem download: DB=meu_banco REF_FASTA=/dados/referencia.fa"
+  REF_TMP="$(mktemp "${REF_FASTA}.download.XXXXXX")"
+  if ! fetch_ncbi_fasta "$REF_TMP" "$NCBI_DB" "$DB_QUERY" "$DB_RETMAX" "$LIMIT"; then
+    log_error "Download NCBI não validado. O FASTA e o banco anteriores foram preservados; veja o diagnóstico acima."
   fi
-  python3 "${SCRIPTS_ROOT}/lib/input_validation.py" fasta "$REF_TMP"
-  mv -f "$REF_TMP" "$REF_FASTA"
-  if [[ ! -s "$REF_FASTA" ]]; then
-    log_error "Download falhou, FASTA vazio: $REF_FASTA"
-  fi
+  NCBI_RECORDS="$(python3 "$NCBI_REFERENCE_HELPER" cached "$REF_TMP" "$NCBI_DB" "$DB_QUERY" "$DB_RETMAX")"
+  REFERENCE_FOR_BUILD="$REF_TMP"
 else
   log_info "FASTA já existe: $REF_FASTA"
 fi
 
 blast_missing=0
 blast_database_complete || blast_missing=1
-if [[ "$REFRESH_CUSTOM" -eq 1 ]]; then
+if [[ "$REFERENCE_FOR_BUILD" != "$REF_FASTA" ]]; then
   blast_missing=1
 fi
 if [[ $blast_missing -eq 0 ]] && ! python3 "$INDEX_CACHE_HELPER" \
@@ -441,17 +449,20 @@ if [[ $blast_missing -eq 0 ]] && ! python3 "$INDEX_CACHE_HELPER" \
   blast_missing=1
 fi
 
+if [[ $blast_missing -eq 0 && -n "$NCBI_RECORDS" ]] && ! check_blast_record_count "$BLAST_DB" "$NCBI_RECORDS"; then
+  blast_missing=1
+fi
 if [[ $blast_missing -eq 1 ]]; then
   command -v makeblastdb >/dev/null 2>&1 || log_error "makeblastdb não encontrado (blast+)."
   command -v blastdbcmd >/dev/null 2>&1 || log_error "blastdbcmd não encontrado (blast+)."
   command -v blastdb_aliastool >/dev/null 2>&1 || log_error "blastdb_aliastool não encontrado (blast+)."
   log_info "Gerando BLAST DB em $BLAST_DB"
   # Remove taxid info from headers to prevent "taxid2offset error for tax id 0"
-  DB_INPUT_FASTA="$REF_FASTA"
+  DB_INPUT_FASTA="$REFERENCE_FOR_BUILD"
   NORMALIZED_FASTA=""
-  if grep -q '|taxid|[0-9]' "$REF_FASTA"; then
-    NORMALIZED_FASTA="${REF_FASTA}.normalized.$$"
-    sed 's/|taxid|[0-9]*//g' "$REF_FASTA" > "$NORMALIZED_FASTA"
+  if grep -q '|taxid|[0-9]' "$REFERENCE_FOR_BUILD"; then
+    NORMALIZED_FASTA="$(mktemp "${REF_FASTA}.normalized.XXXXXX")"
+    sed 's/|taxid|[0-9]*//g' "$REFERENCE_FOR_BUILD" > "$NORMALIZED_FASTA"
     python3 "${SCRIPTS_ROOT}/lib/input_validation.py" fasta "$NORMALIZED_FASTA"
     DB_INPUT_FASTA="$NORMALIZED_FASTA"
   fi
@@ -483,9 +494,11 @@ if [[ $blast_missing -eq 1 ]]; then
   }
   run_interruptible build_blast_outside_project
   validate_blast_database "$BLAST_TMP_PREFIX"
+  if [[ -n "$NCBI_RECORDS" ]]; then
+    check_blast_record_count "$BLAST_TMP_PREFIX" "$NCBI_RECORDS" || \
+      log_error "O índice BLAST temporário diverge do FASTA validado. O banco anterior foi preservado."
+  fi
   BLAST_INDEX_MANIFEST_TMP="${BLAST_BUILD_DIR}/index-cache.json"
-  python3 "$INDEX_CACHE_HELPER" --write --manifest "$BLAST_INDEX_MANIFEST_TMP" \
-    --reference "$REF_FASTA" --builder makeblastdb
   BLAST_QUERY_SOURCE=()
   if [[ "$LOCAL_REFERENCE" -eq 0 && "$DB" == "custom" && -n "$DB_QUERY" ]]; then
     BLAST_QUERY_SOURCE=(--source-query="$DB_QUERY" --source-ncbi-db="$NCBI_DB")
@@ -501,10 +514,27 @@ fi
 
 promote_pending_blast() {
   if [[ "${BLAST_PROMOTION_PENDING:-0}" == "1" ]]; then
+    if [[ -n "${REF_TMP:-}" ]]; then
+      # Keep previous files until the staged index and its alias are activated.
+      if [[ -e "$REF_FASTA" ]]; then
+        PREVIOUS_FASTA="$(mktemp "${REF_FASTA}.prev.XXXXXX")"
+        cp -p -- "$REF_FASTA" "$PREVIOUS_FASTA"
+      fi
+      if [[ -e "${REF_FASTA}.ncbi.json" ]]; then
+        PREVIOUS_RECEIPT="$(mktemp "${REF_FASTA}.ncbi.prev.XXXXXX")"
+        cp -p -- "${REF_FASTA}.ncbi.json" "$PREVIOUS_RECEIPT"
+      fi
+      REFERENCE_ACTIVATING=1
+      mv -f -- "$REF_TMP" "$REF_FASTA"
+      mv -f -- "${REF_TMP}.ncbi.json" "${REF_FASTA}.ncbi.json"
+    fi
+    python3 "$INDEX_CACHE_HELPER" --write --manifest "$BLAST_INDEX_MANIFEST_TMP" \
+      --reference "$REF_FASTA" --builder makeblastdb
     python3 "$BLAST_PROMOTION_HELPER" --build-dir "$BLAST_BUILD_DIR" \
       --build-name database \
       --destination "$BLAST_DB" --reference "$REF_FASTA" --manifest "$BLAST_GENERATION_MANIFEST" \
       --index-manifest-source "$BLAST_INDEX_MANIFEST_TMP" "${BLAST_QUERY_SOURCE[@]}"
+    REFERENCE_ACTIVATING=0
     BLAST_BUILD_DIR=""
     BLAST_PROMOTION_PENDING=0
   fi
@@ -536,6 +566,9 @@ for file in "${bt2_files[@]}"; do
     bt2_missing=1
   fi
 done
+if [[ "$REFERENCE_FOR_BUILD" != "$REF_FASTA" ]]; then
+  bt2_missing=1
+fi
 if [[ $bt2_missing -eq 0 ]] && ! python3 "$INDEX_CACHE_HELPER" \
     --manifest "$INDEX_MANIFEST" --reference "$REF_FASTA" \
     --builder makeblastdb --builder bowtie2-build; then
@@ -547,7 +580,7 @@ if [[ $bt2_missing -eq 1 ]]; then
   log_info "Gerando índice Bowtie2 em $BOWTIE2_INDEX"
   BT2_TMP_PREFIX="${BOWTIE2_INDEX}.tmp.$$"
   rm -f "${BT2_TMP_PREFIX}"*.bt2 "${BT2_TMP_PREFIX}"*.bt2l
-  run_interruptible bowtie2-build "$REF_FASTA" "$BT2_TMP_PREFIX"
+  run_interruptible bowtie2-build "$REFERENCE_FOR_BUILD" "$BT2_TMP_PREFIX"
   BUILD_EXT=""
   if [[ -s "${BT2_TMP_PREFIX}.1.bt2l" && -s "${BT2_TMP_PREFIX}.2.bt2l" &&
         -s "${BT2_TMP_PREFIX}.3.bt2l" && -s "${BT2_TMP_PREFIX}.4.bt2l" &&

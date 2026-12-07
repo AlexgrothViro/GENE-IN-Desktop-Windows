@@ -227,7 +227,7 @@ test-env-advanced:
 	$(SCRIPTS_DIR)/ops/check_env.sh --advanced
 
 ptv-fasta: setup_dirs
-	$(SCRIPTS_DIR)/legacy/ptv/fetch_fasta.sh "$(REF_FASTA)"
+	$(PASS_REF_FASTA) $(SCRIPTS_DIR)/legacy/ptv/fetch_fasta.sh "$(REF_FASTA)"
 
 ptv-fasta-legacy: ptv-fasta
 	mkdir -p data

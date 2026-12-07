@@ -9,7 +9,7 @@
   <img alt="Candidata · ainda não publicada" src="docs/assets/status-candidata-light.svg" width="240" height="24">
 </picture>
 
-Aplicativo Windows que executa o motor embutido do Gene-In (`2.1.0+desktop.0.2.0`) em um ambiente WSL2 próprio. Organiza sequências candidatas para revisão humana e inclui uma rota de busca de fragmentos de 20–100 pb complementar à montagem.
+Aplicativo Windows para triagem metagenômica viral que executa o motor embutido do Gene-In (`2.1.0+desktop.0.2.0`) em um ambiente WSL2 próprio. Organiza sequências candidatas para revisão humana e inclui uma rota de busca de fragmentos de 20–100 pb complementar à montagem.
 
 ## Status da versão
 

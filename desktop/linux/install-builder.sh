@@ -12,7 +12,7 @@ bundle_dir="$2"
 builder_source="$source_dir/third_party/genein-builder"
 lock="$source_dir/third_party/builder-env.linux-64.explicit.txt"
 target="$bundle_dir/builder-env"
-micromamba="$HOME/.local/bin/micromamba"
+micromamba="$bundle_dir/bin/micromamba"
 [[ -s "$lock" && -d "$builder_source/src" ]] || { echo 'Pacote do Builder ausente nesta instalação.' >&2; exit 2; }
 [[ -x "$micromamba" ]] || { echo "micromamba não encontrado em $micromamba. Repare o ambiente do Gene-In." >&2; exit 2; }
 

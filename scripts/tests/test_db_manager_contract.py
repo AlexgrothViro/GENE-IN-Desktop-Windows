@@ -28,9 +28,10 @@ class DbManagerContractTests(unittest.TestCase):
         manager = (ROOT / "scripts" / "ops" / "db_manager.sh").read_text(encoding="utf-8")
         self.assertIn("fetch_ncbi_fasta()", common)
         self.assertIn("EDIRECT_RETRIES", common)
-        self.assertIn("grep -q '^>'", common)
+        self.assertIn('count "$scratch/search.xml"', common)
+        self.assertIn('record "$output"', common)
         self.assertIn('fetch_ncbi_fasta "$REF_TMP"', manager)
-        self.assertIn('input_validation.py" fasta "$REF_TMP', manager)
+        self.assertIn('check_blast_record_count "$BLAST_TMP_PREFIX" "$NCBI_RECORDS"', manager)
 
     def test_all_runtime_preflights_accept_blast_v5_aliases(self):
         common = (ROOT / "scripts" / "lib" / "common.sh").read_text(encoding="utf-8")

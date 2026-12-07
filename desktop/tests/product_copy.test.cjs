@@ -30,9 +30,10 @@ test('product copy presents metagenomic analysis as the product and short fragme
   assert.match(dashboard,/não importa arquivos FASTA locais/);
   assert.doesNotMatch(dashboard,/Recuperação de sequências candidatas para revisão/);
 
-  assert.match(readme,/^# Gene-In Desktop — análise metagenômica viral no Windows$/m);
-  assert.match(readme,/recuperação de fragmentos de \*\*20–100 pb\*\* é complementar/);
-  assert.match(readme,/não confirma origem, espécie ou diagnóstico clínico/);
+  assert.match(readme,/^# Gene-In Desktop$/m);
+  assert.match(readme,/Aplicativo Windows para triagem metagenômica viral/);
+  assert.match(readme,/fragmentos de 20–100 pb complementar à montagem/);
+  assert.match(readme,/não estabelece origem, espécie ou diagnóstico/);
 
   assert.match(guide,/análise metagenômica viral/);
   assert.doesNotMatch(guide,/identificação viral/);
