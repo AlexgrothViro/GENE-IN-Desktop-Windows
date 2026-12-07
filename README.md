@@ -1,17 +1,13 @@
-# Gene-In Desktop 0.2.0 para teste em VM
+# Gene-In Desktop 0.2.0 para reteste em VM
 
-**[Baixar instalador completo (.exe, 116,9 MiB)](https://media.githubusercontent.com/media/AlexgrothViro/GENE-IN-Desktop-Windows/763009d6dfd80def11d29e21ac68ed391d2b5f36/Gene-In-Desktop-0.2.0-Windows-x64.exe)**
+**[Baixar instalador completo (.exe, 116,9 MiB)](https://media.githubusercontent.com/media/AlexgrothViro/GENE-IN-Desktop-Windows/89f176899543e346b3c5031d4a0cb7098e64afdc/Gene-In-Desktop-0.2.0-Windows-x64.exe)**
 
-O botão **Code → Download ZIP** do GitHub entrega um ponteiro Git LFS de 134 bytes com extensão `.exe`. Use o link acima para obter o instalador que o Windows pode abrir.
+Use esse download direto. O botão **Code → Download ZIP** entrega um ponteiro Git LFS com extensão `.exe`.
 
-Build do commit `27d7be30639b58edb9cbcf19753ffe2c82b55a54`. Candidata de engenharia para Windows x64, sem assinatura Authenticode.
+Build `3fad551ad61224145113dc7e3461199b6d840fb6`. A candidata corrige o caminho do `micromamba` usado pelo Builder, verifica a transferência e a contagem de registros do banco e inclui o SHA-256 de `resources/build.json` no recibo.
 
-Confira o SHA-256 antes de executar:
+Confira o arquivo antes de executar `Get-FileHash -Algorithm SHA256 -LiteralPath .\Gene-In-Desktop-0.2.0-Windows-x64.exe`.
 
-```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\Gene-In-Desktop-0.2.0-Windows-x64.exe
-```
+SHA-256 esperado `e3d33c7865b8cef6c2483f0ee183f5d674210ef269beb75ef7f496100cd99d59`.
 
-Valor esperado: `26468ac28e9c6c62031c5f3891b1b23c37b587c735dfe5edf5e04ccf96d9e51e`.
-
-[Passo a passo para a VM](PASSO-A-PASSO-VM.txt) · [Recibo](CANDIDATO.json) · [Manifesto SHA-256](SHA256SUMS.txt) · [Verificador](Conferir-Desktop.ps1)
+[Passo a passo na VM](PASSO-A-PASSO-VM.txt) · [Recibo](CANDIDATO.json) · [Manifesto SHA-256](SHA256SUMS.txt) · [Verificador](Conferir-Desktop.ps1)

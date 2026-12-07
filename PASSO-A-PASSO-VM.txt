@@ -1,29 +1,15 @@
-Gene-In Desktop 0.2.0 — conferência na VM Windows
+Gene-In Desktop 0.2.0 — reteste na VM Windows
 
-Commit do instalador: 27d7be30639b58edb9cbcf19753ffe2c82b55a54
-SHA-256 do .exe: 26468ac28e9c6c62031c5f3891b1b23c37b587c735dfe5edf5e04ccf96d9e51e
-O instalador é uma candidata local sem assinatura Authenticode. No computador de origem, o .exe, CANDIDATO.json e SHA256SUMS.txt foram conferidos. O aceite na VM está pendente.
+Commit do instalador: 3fad551ad61224145113dc7e3461199b6d840fb6
+SHA-256 do .exe: e3d33c7865b8cef6c2483f0ee183f5d674210ef269beb75ef7f496100cd99d59
+SHA-256 de resources/build.json: 0e2001ab0d9cd7fe51ee688f0e458cdc7acefcb5fb8e521532a83b308527eea1
 
-1. Na VM, baixe o instalador deste endereço direto, que entrega o .exe de 116,9 MiB:
-
-   https://media.githubusercontent.com/media/AlexgrothViro/GENE-IN-Desktop-Windows/763009d6dfd80def11d29e21ac68ed391d2b5f36/Gene-In-Desktop-0.2.0-Windows-x64.exe
-
-   Em Code > Download ZIP, o arquivo de 134 bytes com extensão .exe é um ponteiro Git LFS. Baixe CANDIDATO.json, SHA256SUMS.txt e Conferir-Desktop.ps1 na branch e salve os três na mesma pasta do instalador completo.
-
-2. No PowerShell da VM, abra a pasta copiada e confira o .exe antes de executar:
-
-   Get-FileHash -Algorithm SHA256 -LiteralPath .\Gene-In-Desktop-0.2.0-Windows-x64.exe
-
-   Compare com o SHA-256 acima e com SHA256SUMS.txt. Se o hash divergir, interrompa o teste e recopie os arquivos.
-
-3. Execute o .exe pela interface do Windows e anote a pasta escolhida. Abra Gene-In Desktop pelo menu Iniciar e confirme a tela Gene-In — Preparação. Registre a versão e o estado do WSL. Nesta etapa, basta conferir a abertura do aplicativo.
-
-4. Para conferir a cópia instalada, use o verificador na pasta copiada com a pasta que contém Gene-In Desktop.exe. Exemplo para uma instalação por usuário no caminho padrão:
+1. Use Baixar instalador completo no README da branch de artefatos ou abra https://media.githubusercontent.com/media/AlexgrothViro/GENE-IN-Desktop-Windows/89f176899543e346b3c5031d4a0cb7098e64afdc/Gene-In-Desktop-0.2.0-Windows-x64.exe. O ZIP do GitHub contém o ponteiro LFS. Salve os arquivos em uma pasta nova para distinguir o build da candidata anterior.
+2. Na VM, execute Get-FileHash -Algorithm SHA256 -LiteralPath .\Gene-In-Desktop-0.2.0-Windows-x64.exe e compare com o hash acima. Depois instale o executável e abra Gene-In Desktop pelo menu Iniciar.
+3. Coloque CANDIDATO.json, SHA256SUMS.txt e Conferir-Desktop.ps1 junto do executável. No PowerShell dessa pasta, confira a instalação com:
 
    .\Conferir-Desktop.ps1 -PastaInstalada "$env:LOCALAPPDATA\Programs\Gene-In Desktop"
 
-   A saída esperada inclui pacote OK, instalacao OK, o commit e os hashes. Se o local escolhido foi outro, use o caminho exibido pelo instalador. O script só lê os arquivos.
-
-5. Para verificar preservação, compare o SHA-256 do mesmo arquivo fictício na área persistente de dados do Gene-In antes e depois da instalação. Se a VM começar sem dados, primeiro instale, prepare o ambiente e crie um arquivo de teste. Depois repita a instalação com o mesmo .exe e compare os hashes. Essa segunda passagem verifica a reinstalação da mesma versão. Um aceite de atualização exige uma versão anterior e dados preexistentes.
-
-6. Para retomar o acompanhamento, copie para o ChatGPT na VM o resultado do verificador e informe se a tela de preparação abriu e quais foram os hashes antes e depois. Este arquivo contém o contexto mínimo para retomar a conferência mesmo se o chat local do computador de origem não aparecer na VM.
+   Se escolheu outra pasta no instalador, informe o caminho que contém Gene-In Desktop.exe. O verificador compara build.json, app.asar e source.tar com o recibo.
+4. Com o ambiente preparado e o painel encerrado, teste Instalar montador Builder. O instalador usa o micromamba do runtime ativo. Confira também a abertura do painel.
+5. Ao retestar a preparação de um banco, confira no log as contagens esperada, recebida e indexada. O cache antigo sem recibo de download válido exige nova verificação. Uma falha de transferência ou de contagem deve impedir a publicação da nova geração. A preservação de dados pode ser conferida comparando o SHA-256 de um arquivo fictício antes e depois da reinstalação.
