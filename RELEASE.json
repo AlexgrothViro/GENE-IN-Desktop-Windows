@@ -6,7 +6,7 @@
   "distribution_note": "Gene-In Desktop 0.2.0 (candidata de engenharia). Motor próprio 2.1.0+desktop.0.2.0: leva ao Desktop as regras do motor 2.1.0 (revisão pré-lançamento de 02/12/2026) e o Gene-In Builder 1.0.2 como montador opcional. Sem validação biológica integral.",
   "distribution_channel": "research-release",
   "candidate_version": "2.0.0rc1",
-  "candidate_version_note": "Nome histórico da rc1 do Motor. Não é a versão do Desktop nem a versão do Motor embutido.",
+  "candidate_version_note": "Nome histórico da rc1 do Motor (o commit em que foi preparada ficou na cópia local do autor e não está neste repositório público). Não é a versão do Desktop nem a versão do Motor embutido.",
   "closure_commit": "42a2c135666337b025b9cd1cdde5b8ae208831f6",
   "closure_commit_note": "Commit histórico do Motor: https://github.com/AlexgrothViro/GENE-IN-2.0.0/commit/42a2c135666337b025b9cd1cdde5b8ae208831f6. O commit da fonte do Desktop empacotada é gravado separadamente em SOURCE_COMMIT.",
   "source_commit_file": "SOURCE_COMMIT",
@@ -21,6 +21,6 @@
   "source_archive_sha256": "pending",
   "source_archive_sha256_note": "O hash do arquivo de fonte da compilação é gravado em build.json. Para o instalador Windows, a etapa de empacotamento gera CANDIDATO.json e SHA256SUMS.txt, com o hash do .exe efetivamente gerado.",
   "integration_base_commit": "96f0932884ae2e8ebe6b580b0c33fbaffc048266",
-  "software_version_note": "Motor embutido no Gene-In Desktop 0.2.0: regras do motor 2.1.0 da base histórica com funções próprias do Desktop (evidência graduada, montador Builder, coletor, métricas não medidas como null). Não é o mesmo código do Motor 2.1.0 distribuído separadamente; cite a versão e o commit do Desktop.",
+  "software_version_note": "Motor embutido no Gene-In Desktop 0.2.0: regras do motor 2.1.0 da base histórica com funções próprias do Desktop (evidência graduada, montador Builder, coletor, métricas não medidas como null). Não é o mesmo código do Motor 2.1.0 distribuído separadamente (https://github.com/AlexgrothViro/Gene-In); cite a versão e o commit do Desktop.",
   "engine_repository": "https://github.com/AlexgrothViro/GENE-IN-2.0.0"
 }

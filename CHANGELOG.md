@@ -28,7 +28,7 @@ Motor embutido `2.1.0+desktop.0.2.0`. Leva ao Desktop as correções do motor 2.
 
 ## 2026-12-01 — coletor de qualquer tamanho na `main`
 
-- As leituras que o montador declara não montadas entram na busca inteiras a partir de 20 pb (até 250.000; acima disso, aviso `UNASSEMBLED_READS_ABOVE_LIMIT` e nenhuma é coletada). A rota curta de 20–100 pb não muda. As leituras da amostra acima de 100 pb continuam fora, agora contadas no balanço da coleta, que vai para o fim do relatório. Registro e medições em `docs/desenvolvimento/desktop/RESULTADOS.md`.
+- As leituras que o montador declara não montadas entram na busca inteiras a partir de 20 pb (até 250.000; acima disso, aviso `UNASSEMBLED_READS_ABOVE_LIMIT` e nenhuma é coletada). A rota curta de 20–100 pb não muda. As leituras da amostra acima de 100 pb continuam fora, agora contadas no balanço da coleta, que vai para o fim do relatório.
 - Esse trabalho (PR #9) tinha sido fundido numa branch que já estava na `main` e não tinha chegado a ela. Ao trazê-lo, os fragmentos restritos do Builder ficam fora também pelo manifesto, salvo `GENEIN_BUILDER_INCLUDE_RESTRICTED=1`, e o manifesto do Builder 1.0.1 é aceito.
 
 ## 2026-12-01 — itens da execução de ponta a ponta
@@ -36,7 +36,7 @@ Motor embutido `2.1.0+desktop.0.2.0`. Leva ao Desktop as correções do motor 2.
 - O Builder embutido passa a ser o 1.0.1 (`27f6e68`): conferência do índice `.mmi`, interrupção limpa, cgroup, README público. O adaptador ainda aceita 1.0.0 e 3.0.0b1 já instalados.
 - SPAdes e metaSPAdes recebem o `--phred-offset` lido das primeiras leituras; com qualidade constante o painel não cai mais no metaSPAdes por "Failed to determine offset".
 - `/api/desktop/graded` responde 409 ("conferência em andamento") em vez de 400 enquanto a validação da análise roda.
-- README e `docs/validacao.md` dizem que o teste na VM Windows foi da candidata 0.1.7 e que este código ainda não foi instalado num Windows; roteiro do teste em `docs/desenvolvimento/desktop/ROTEIRO_TESTE_WINDOWS.md`.
+- README e `docs/validacao.md` explicitam que o teste em VM Windows anterior ocorreu na candidata 0.1.7 e que o pacote 0.2.0 aguarda aceite em VM.
 
 ## 2026-12-01 — correções da revisão de QA antes da release
 
@@ -50,7 +50,7 @@ Motor embutido `2.1.0+desktop.0.2.0`. Leva ao Desktop as correções do motor 2.
 
 - Licença alterada de Gene-In Limited Public Use License v1.0 para **GNU GPL v3.0 ou posterior**. As versões anteriores continuam com a licença em que foram distribuídas.
 - README reescrito: um só documento, com o que o aplicativo faz, os níveis de evidência graduada conforme o código, a instalação, a primeira análise e o estado da candidata. O Builder aparece como montador opcional. O espelho em inglês segue a mesma estrutura.
-- `RELATORIO_PRONTO.md` e `PEDIDOS_AO_AVALIADOR.md` foram movidos para `docs/desenvolvimento/desktop/`. Código, parâmetros e contrato Evidence não mudam.
+- Documentos internos de revisão do pacote anterior permanecem apenas no histórico privado do Git (fora da distribuição). Código, parâmetros e contrato Evidence não mudam.
 
 ## 2026-11-03 — fechamento de engenharia e identidade dos pacotes
 

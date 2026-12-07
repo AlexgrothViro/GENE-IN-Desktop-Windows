@@ -67,11 +67,11 @@ Para repetir a preparação, clique em Encerrar painel e em Preparar / reparar G
 
 Em desktop/: npm ci, npm test, npm run dist. O instalador NSIS é gerado em desktop/dist/ com o recibo CANDIDATO.json, o manifesto ASSETS.json e o arquivo SHA256SUMS.txt para conferência independente do instalador. npm start usa o arquivo preparado por npm run prepare:source.
 
-O arquivo fonte do motor inclui apenas diretórios e arquivos explicitamente enumerados. Não inclui .git, amostras, resultados, ambientes ou os registros de desenvolvimento de docs/desenvolvimento. Licença original e avisos de terceiros permanecem na árvore. O pacote baixa as ferramentas de suas fontes configuradas; não inclui bancos biológicos.
+O arquivo fonte do motor inclui apenas diretórios e arquivos explicitamente enumerados. Não inclui `.git`, amostras, resultados, ambientes ou registros internos de desenvolvimento. Licença original e avisos de terceiros permanecem na árvore. O pacote baixa as ferramentas de suas fontes configuradas; não inclui bancos biológicos.
 
 ## Alcance da candidata
 
-Esta é uma candidata de engenharia 0.2.0. A existência do instalador não comprova instalação em Windows sem WSL, compatibilidade universal, todos os percursos científicos, equivalência biológica, recuperação de falhas de sistema ou verificação completa de segurança. Consulte [os resultados](../desenvolvimento/desktop/RESULTADOS.md). Qualificação científica e testes de instalação são dimensões distintas; os limites originais do Gene-In continuam vigentes.
+Esta é uma candidata de engenharia 0.2.0 (`Candidata · ainda não publicada`). A existência de código ou empacotamento não comprova instalação em Windows sem WSL, compatibilidade universal, todos os percursos científicos, equivalência biológica, recuperação de falhas de sistema ou verificação completa de segurança. Qualificação científica e testes de instalação são dimensões distintas; os limites originais do Gene-In continuam vigentes. O aceite desta candidata em máquina virtual Windows ainda está pendente.
 
 Pendências: instalação em Windows realmente limpo/reboot, política completa de rollback e backup e ensaio integral de cada percurso acessório. A rota desktop de arquivos estáticos/resultados transmite em blocos; endpoints JSON de relatórios ainda precisam de ensaio de volume. Downloads Ubuntu retomam quando o servidor aceita Range, e a integridade é verificada antes da importação.
 
