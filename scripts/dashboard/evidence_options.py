@@ -84,9 +84,8 @@ def local_path(value, root, label):
             or any(ord(character) < 32 for character in raw)
             or any(part == ".." or part.startswith("~") for part in segments)):
         raise ValueError(f"Informe um caminho local válido para {label}.")
-    windows = re.match(r"^([A-Za-z]):[\\/](.*)$", raw)
-    if windows and os.name != "nt":
-        raw = f"/mnt/{windows.group(1).lower()}/{windows.group(2).replace(chr(92), '/')}"
+    if os.name != "nt":
+        raw = config.windows_to_wsl_path(raw)
     path = Path(raw)
     if not path.is_absolute():
         path = root / path

@@ -47,7 +47,7 @@ from contig_comparison import (
 )
 from dashboard.config import (
     LOG_DIR, RUNS_DIR, REPO_ROOT, iso_now, _DB_ALIAS, host_env_from_params,
-    runtime_environment,
+    host_index_prefix, runtime_environment, windows_to_wsl_path,
     load_config_env, validate_config_updates, save_config_env,
     get_repo_root, get_runs_dir, user_config_env_path, get_config_env_path,
 )
@@ -694,9 +694,9 @@ def resolve_dashboard_fastq_path(value):
         )
     if not any(raw.lower().endswith(suffix) for suffix in FASTQ_SUFFIXES):
         raise ValueError("FASTQ deve terminar em .fastq, .fq, .fastq.gz ou .fq.gz")
-    windows = re.match(r"^([A-Za-z]):[\\/](.*)$", raw)
-    if windows:
-        staged = f"/mnt/{windows.group(1).lower()}/{windows.group(2).replace(chr(92), '/')}"
+    converted = windows_to_wsl_path(raw)
+    if converted != raw:
+        staged = converted
         candidates = (Path(raw), Path(staged))
     else:
         staged = raw.replace("\\", "/")
@@ -750,20 +750,20 @@ def build_command(action, params, *, custom_database_prefix=None):
             env["HOST_FILTER_ENABLED"] = "true"
             env["HOST_NAME"] = "Sus scrofa"
             env["HOST_INDEX_PREFIX"] = (
-                str(params.get("host_index_prefix") or "").strip()
-                or (saved.get("HOST_INDEX_PREFIX", "") if saved.get("HOST_NAME", "").strip().lower() == "sus scrofa" else "")
+                host_index_prefix(params.get("host_index_prefix"))
+                or host_index_prefix(saved.get("HOST_INDEX_PREFIX", "") if saved.get("HOST_NAME", "").strip().lower() == "sus scrofa" else "")
                 or str(REPO_ROOT / "ref" / "host" / "sus_scrofa_bt2")
             )
         elif host_mode == "custom":
             host_name = str(params.get("host_name") or "").strip()
-            host_index_prefix = str(params.get("host_index_prefix") or "").strip()
-            if not host_name or not host_index_prefix:
+            custom_prefix = host_index_prefix(params.get("host_index_prefix"))
+            if not host_name or not custom_prefix:
                 raise ValueError(
                     "Filtro customizado exige nome e prefixo do indice Bowtie2 do hospedeiro"
                 )
             env["HOST_FILTER_ENABLED"] = "true"
             env["HOST_NAME"] = host_name
-            env["HOST_INDEX_PREFIX"] = host_index_prefix
+            env["HOST_INDEX_PREFIX"] = custom_prefix
         else:
             raise ValueError(
                 "Modo de filtro de hospedeiro invalido; use none, sus_scrofa ou custom"
