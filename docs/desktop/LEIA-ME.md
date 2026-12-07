@@ -1,6 +1,6 @@
 # Gene-In Desktop — Windows e WSL2
 
-Aplicação desktop em desenvolvimento 0.2.0, com motor próprio 2.1.0+desktop.0.2.0 (base pública c4da44a796dd8da983497a41910dbda1d8698bce do Gene-In 2.1.0). O Gene-In apoia a análise metagenômica viral: organiza sequências candidatas para revisão humana, com relatório de evidência graduada; a recuperação de fragmentos curtos é complementar. Similaridade não identifica a origem nem a espécie. Os resultados apoiam revisão especializada e não constituem diagnóstico clínico. Interface Electron 45.2.3 e motor original Linux. REA/Bancada/Geneious não integram este produto. O Gene-In Builder entra apenas como montador opcional, instalado sob demanda.
+**Candidata · ainda não publicada** (`0.2.0`), com motor próprio `2.1.0+desktop.0.2.0`. O instalador final verificável está indisponível. O [guia Começar](../COMECAR.md) descreve o percurso previsto. O Gene-In apoia a análise metagenômica viral: organiza sequências candidatas para revisão humana, com relatório de evidência graduada; a recuperação de fragmentos curtos é complementar. Similaridade não identifica a origem nem a espécie. Os resultados apoiam revisão especializada e não constituem diagnóstico clínico. Interface Electron 45.2.3 e motor original Linux. REA/Bancada/Geneious não integram este produto. O Gene-In Builder entra apenas como montador opcional, instalado sob demanda.
 
 Alvo técnico desta candidata: Windows 11 x64, build 22000 ou posterior. Windows 10 e ARM não foram validados e ficam fora da promessa de suporte atual. Essa restrição é uma decisão técnica registrada, não uma afirmação de incompatibilidade universal do WSL com Windows 10.
 
@@ -57,9 +57,9 @@ Uma janela de preparação reaberta durante uma importação volta a acompanhar 
 
 ## Atualização, reparo e remoção
 
-Instalar uma nova versão do aplicativo preserva seus dados de usuário e a distribuição. A preparação confere o novo pacote antes de adotar a versão e mantém a versão anterior disponível se falhar ou se a rede estiver indisponível. **Rollback automático de schemas ainda não está implementado**. Uma futura mudança de schema exige backup verificado; atualizações comuns do aplicativo sem migração não exigem copiar todos os bancos.
+O instalador foi projetado para preservar os dados e a distribuição WSL na atualização. A preservação ainda exige aceite em VM Windows com o instalador final da `0.2.0`. A preparação confere o novo pacote antes de adotar a versão e mantém a versão anterior disponível se falhar ou se a rede estiver indisponível. **Rollback automático de schemas ainda não está implementado**. Uma futura mudança de schema exige backup verificado; atualizações comuns do aplicativo sem migração não exigem copiar todos os bancos.
 
-Para repetir a preparação, clique em Encerrar painel e em Preparar / reparar Gene-In Desktop. A janela oferece cancelamento da preparação e exportação do diagnóstico. Exportar backup permite escolher projetos/resultados/configuração/logs ou incluir bancos também. Referências próprias sem outra cópia devem ser incluídas. O destino é validado antes de encerrar o painel. Arquivos referenciados por links são copiados para o TAR; links quebrados ou inacessíveis impedem a exportação. A desinstalação Windows remove o aplicativo, preservando ambiente/dados; não executa unregister da distribuição.
+Para repetir a preparação, clique em Encerrar painel e em Preparar / reparar Gene-In Desktop. A janela oferece cancelamento da preparação e exportação do diagnóstico. Exportar backup permite escolher projetos/resultados/configuração/logs ou incluir bancos também. Referências próprias sem outra cópia devem ser incluídas. O destino é validado antes de encerrar o painel. Arquivos referenciados por links são copiados para o TAR; links quebrados ou inacessíveis impedem a exportação. O desinstalador Windows foi projetado para preservar o ambiente e os dados, sem remover a distribuição WSL.
 
 **Liberar espaço** remove somente instalações de dependências que não chegaram ao fim (runtimes/<id>/env.interrupted.*), depois de mostrar o tamanho e pedir confirmação, com o painel encerrado. O tamanho mostrado é um teto: parte dele pode continuar ocupada pelo cache de pacotes, que é mantido. Versões anteriores de código e dependências, amostras, bancos e resultados não são removidos. O arquivo de disco virtual no Windows não diminui automaticamente depois da remoção.
 
@@ -67,7 +67,7 @@ Para repetir a preparação, clique em Encerrar painel e em Preparar / reparar G
 
 Em desktop/: npm ci, npm test, npm run dist. O instalador NSIS é gerado em desktop/dist/ com o recibo CANDIDATO.json, o manifesto ASSETS.json e o arquivo SHA256SUMS.txt para conferência independente do instalador. npm start usa o arquivo preparado por npm run prepare:source.
 
-O arquivo fonte do motor inclui apenas diretórios e arquivos explicitamente enumerados. Não inclui `.git`, amostras, resultados, ambientes ou registros internos de desenvolvimento. Licença original e avisos de terceiros permanecem na árvore. O pacote baixa as ferramentas de suas fontes configuradas; não inclui bancos biológicos.
+O arquivo fonte do motor inclui diretórios e arquivos explicitamente enumerados. O `CITATION.cff`, o `CHANGELOG.md` e o `README.en.md` da raiz estão disponíveis na fonte Git, fora do arquivo fonte embutido. Não inclui `.git`, amostras, resultados, ambientes ou registros internos de desenvolvimento. Licença original e avisos de terceiros permanecem na árvore. O pacote baixa as ferramentas de suas fontes configuradas; não inclui bancos biológicos.
 
 ## Alcance da candidata
 

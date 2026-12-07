@@ -1,34 +1,8 @@
-# Gene-In: repositório principal e histórico
+# Gene-In — fonte e histórico
 
-O motor público está em [AlexgrothViro/Gene-In](https://github.com/AlexgrothViro/Gene-In) (antes `GENE-IN-2.0.0`); este repositório é o Gene-In Desktop, cujo motor é um build próprio (`2.0.2+desktop.0.1.8`). O nome anterior `gene-in-estabilizado` não é este repositório. Esta árvore identifica a versão de software **2.0.2**, com memória em disco, painel e fechamento de engenharia incorporados à main; consulte a [nota da integração](memoria-e-disco.md), o [histórico](../CHANGELOG.md), o [guia de uso](../README.md) e os [limites científicos](validacao.md). A rc1 e seus registros permanecem preservados como etapa anterior.
+Esta fonte acompanha o Gene-In Desktop `0.2.0`, com motor embutido `2.1.0+desktop.0.2.0`. O motor independente tem sua própria identidade. Use o [guia do Desktop](desktop/LEIA-ME.md) para conferir o aplicativo e o [guia de citação](citacao.md) para identificar a revisão efetivamente executada.
 
-## Escolha da distribuição — consulta de 03/11/2026
-
-A linha principal do motor é a `main` do repositório `Gene-In`. A base desta revisão é o commit `42fa5177a6c5f11d4ea3a6bf0f842104c6a7a5d7`, cujas verificações de engenharia, integridade, testes de ponta a ponta de software e análise estática ShellCheck passaram na origem. A instalação independente documentada na revisão do motor refere-se apenas ao pacote e ambiente ali ensaiados; não é uma instalação repetida a cada commit.
-
-| Linha examinada | Decisão de engenharia |
-|---|---|
-| `Gene-In/main` (antes `GENE-IN-2.0.0/main`) | Base da distribuição: reúne painel, memória, instalação, contratos e CI atual. Fixar o commit usado. |
-| `gene-in-estabilizado/main` | Histórico de desenvolvimento; a main de 22/10 antecede as correções posteriores da distribuição. |
-| Linhas 1.0/1.1 e Alpha | Histórico de maio–julho; não substituem a distribuição atual. |
-| Proposta separada histórica de montador em rascunho | Proposta divergente da main em estágio anterior, não integrada em bloco. |
-| `genein-builder` e `REA_GENE-IN_Geneious` | Produtos complementares, com escopo próprio; não são versões completas do Gene-In. |
-
-Dessa comparação foram aproveitadas apenas melhorias independentes de identidade e empacotamento: commit nos arquivos gerados por Git, fallback de identificação pelo `RELEASE.json` e tratamento de metadados que não são objetos JSON. O empacotador grava a identidade dentro dos arquivos ZIP/TAR sem alterar a fonte. As demais mudanças das branches não estão implicitamente aprovadas ou incluídas.
-
-O número **2.0.2** identifica o software; `VERSION=2.0.0-alpha.2` identifica o contrato Evidence congelado. Para distinguir revisões, registre o commit de `genein --version`/`SOURCE_COMMIT` e o hash do pacote. A conferência de engenharia não altera o status da validação científica.
-
-## Endereços atuais
-
-| Necessidade | Endereço |
-|---|---|
-| Código e histórico da fonte | [Repositório](https://github.com/AlexgrothViro/Gene-In) |
-| Versões publicadas | [Releases](https://github.com/AlexgrothViro/Gene-In/releases) |
-| Propostas de alteração | [Pull requests](https://github.com/AlexgrothViro/Gene-In/pulls) |
-| Relatar ou consultar problemas | [Issues](https://github.com/AlexgrothViro/Gene-In/issues) |
-| Instalar e usar esta cópia | [Documentação](README.md) |
-
-A atualização 2.0.2 (integração de memória) foi incorporada à linha principal do motor antes da candidata 2.1.0. Um ZIP local, uma release no GitHub e o commit de uma análise continuam estados distintos: cite o commit realmente usado. O Builder permanece separado. Propostas históricas não integram automaticamente a versão atual. Mudanças aproveitadas precisam ser verificadas contra a arquitetura, os contratos e os testes da fonte distribuída. A existência de uma release identifica software e não aprova resultados científicos.
+As candidatas estão em revisão com acesso restrito. Consulte o [histórico na fonte Git](../CHANGELOG.md) e o [estado da validação](validacao.md) para distinguir mudanças de software e evidência por versão.
 
 ## Repositórios históricos
 

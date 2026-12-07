@@ -1,6 +1,10 @@
 # Histórico de entregas
 
-## 2026-12-02 — candidata 0.2.0: regras do motor 2.1.0 e Builder 1.0.2
+## 0.2.0 — candidata ainda não publicada
+
+O instalador final verificável está indisponível. A abertura do executável empacotado no CI da base e a instalação histórica da `0.1.7` em VM são verificações distintas. A `0.2.0` aguarda aceite em VM Windows com o instalador final, em instalação limpa e atualização com preservação de dados.
+
+### Regras do motor 2.1.0 e Builder 1.0.2 (revisão de 02/12/2026)
 
 Motor embutido `2.1.0+desktop.0.2.0`. Leva ao Desktop as correções do motor 2.1.0, feitas depois da revisão pré-lançamento de 02/12/2026 (amostra sintética suja e controle negativo). Nenhum dado real novo foi medido.
 
@@ -155,4 +159,3 @@ Disponibilidade de candidatos separada de qualificação; união de bases alinha
 Queries unificadas de contigs, fragmentos montados e reads; preservação de curtos na presença de longos; busca e proveniência; exportação de sequências; integração de MULTI/adaptadores na interface; verificações funcionais com ferramentas reais. O registro histórico está em `docs/desenvolvimento/` no repositório Git, fora do pacote distribuído.
 
 O desenvolvimento anterior permanece no histórico Git e na branch de preservação da versão anterior. Resultados de campanhas anteriores não foram recalculados para esta publicação.
-

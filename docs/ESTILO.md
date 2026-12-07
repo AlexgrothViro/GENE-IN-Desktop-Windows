@@ -1,13 +1,13 @@
 # Guia de estilo visual e editorial (vitrine Gene-In)
 
-Padrão visual único dos três repositórios públicos da família **Gene-In**, tendo o [GitHub Primer — Color usage](https://primer.style/product/getting-started/foundations/color-usage/) como referência de contraste, tokens funcionais e legibilidade nos modos claro e escuro.
+Padrão visual comum dos três produtos da família **Gene-In**, tendo o [GitHub Primer — Color usage](https://primer.style/product/getting-started/foundations/color-usage/) como referência de contraste, tokens funcionais e legibilidade nos modos claro e escuro.
 
 ## 1. Princípios de layout e tipografia
 
 - **Markdown nativo em uma coluna:** sem HTML estrutural complexo, sem tabelas de grade decorativa, sem banners largos e sem excesso de badges externos (`shields.io` ou status de CI).
 - **Cabeçalho compacto:** título H1 em texto puro com `"Gene-In"` e o nome do produto.
   - Os arquivos binários antigos do painel web (`dashboard/gene-in-logo.png`, traço branco sólido, e `dashboard/gene-in-symbol.png`, traço `#051d29`) não atendem contraste simultâneo no claro (`#ffffff`) e no escuro (`#0d1117`) do GitHub e não existem no Gene-In Builder. Portanto, os `README.md` adotam apenas **cabeçalho em texto** sem inventar marca nova.
-- **Janela estreita:** linhas de chips e tabelas mantêm largura enxuta (`assets/*.svg` com `width <= 260 px`) para leitura limpa em telas estreitas ou celular sem rolagem horizontal excessiva.
+- **Janela estreita:** mantenha os selos em suas dimensões de origem e deixe que quebrem em duas linhas. Prefira listas a tabelas largas nos guias de entrada.
 
 ## 2. Cores por produto e acessibilidade
 
@@ -38,5 +38,5 @@ Quem visita um repositório pela primeira vez deve entender em menos de um minut
 ## 4. Capturas de tela e o que fica fora da vitrine
 
 - **Capturas de tela:** só usar imagens confirmadas da **versão exata documentada**, com dados fictícios e sem informações pessoais ou caminhos locais. Se não houver captura confirmada dessa versão, **não usar imagem substituta**.
-- **Fora da navegação pública:** logs e runs de CI, recibos internos de conferência ou ensaios, planos de trabalho, nomes de branches temporárias, caminhos locais de máquina, protocolos executáveis de pesquisa e notas internas de bancada.
+- **Fora da navegação de lançamento:** logs e runs de CI, recibos internos de conferência ou ensaios, planos de trabalho, nomes de branches temporárias, caminhos locais de máquina, protocolos executáveis de pesquisa e notas internas de bancada.
 - **Textos em português direto:** preservar exatamente os nomes dos botões da interface (`Abrir Gene-In`, `Preparar / reparar Gene-In Desktop`, `Salvar diagnóstico`, etc.) e os nomes reais dos arquivos e comandos.

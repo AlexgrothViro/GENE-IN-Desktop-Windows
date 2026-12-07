@@ -1,6 +1,6 @@
 # Documentação do Gene-In Desktop
 
-**Gene-In Desktop `0.2.0` (candidata · ainda não publicada) sobre o motor embutido `2.1.0+desktop.0.2.0`.** Comece pelo [README](../README.md) ou vá direto para [Começar](COMECAR.md). O [histórico](../CHANGELOG.md) preserva as mudanças por versão.
+**Gene-In Desktop `0.2.0` (candidata · ainda não publicada) sobre o motor embutido `2.1.0+desktop.0.2.0`.** Comece pelo [README](../README.md) ou vá direto para [Começar](COMECAR.md). O [histórico na fonte Git](../CHANGELOG.md) preserva as mudanças por versão.
 
 ## Usar o programa
 
@@ -24,7 +24,7 @@
 
 | Necessidade | Documento |
 |---|---|
-| Identidade, escopo e histórico da distribuição | [Citação](citacao.md), [validação](validacao.md) e [CHANGELOG](../CHANGELOG.md) |
+| Identidade, escopo e histórico da distribuição | [Citação](citacao.md), [validação](validacao.md) e [CHANGELOG na fonte Git](../CHANGELOG.md) |
 | Entender o alcance científico demonstrado | [Estado da validação](validacao.md) |
 | Entender componentes e diretórios | [Arquitetura](arquitetura.md) |
 | Instalar a fonte editável e executar testes | [Desenvolvimento e testes](guia-de-desenvolvimento.md) |

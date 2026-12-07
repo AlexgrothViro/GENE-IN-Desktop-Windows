@@ -1,20 +1,18 @@
 # Citação e atribuição
 
-O autor e titular dos direitos do Gene-In e do Gene-In Desktop é **Alexsander Groth** ([ORCID 0009-0000-3766-6293](https://orcid.org/0009-0000-3766-6293)). Quando houver trabalho acadêmico associado, cite-o junto com o software.
+O autor e titular dos direitos do Gene-In e do Gene-In Desktop é **Alexsander Groth** (ORCID 0009-0000-3766-6293). Quando houver trabalho acadêmico associado, cite-o junto com o software.
 
 **Gene-In Desktop:** cite a versão do Desktop (por exemplo 0.2.0) e o commit deste repositório, que o laudo registra em `build_identity.desktop`. O motor embutido tem versão própria, `2.1.0+desktop.0.2.0`: não é o mesmo código do motor público 2.1.0, então o commit do motor público não identifica uma análise feita no Desktop.
 
 ## Referência do software
 
-Para esta distribuição, use:
+Para esta candidata, use:
 
-> Groth, Alexsander. *Gene-In Desktop: Windows application for Gene-In*. Versão 0.2.0 (candidata; motor embutido `2.1.0+desktop.0.2.0`). 2026. Repositório do Desktop: https://github.com/AlexgrothViro/GENE-IN-Desktop-Windows · Repositório do motor: https://github.com/AlexgrothViro/Gene-In.
+> Groth, Alexsander. *Gene-In Desktop: Windows application for Gene-In*. Versão 0.2.0 (candidata ainda não publicada). Commit: informe o SHA da cópia efetivamente usada.
 
-Acrescente o commit exato e a data de acesso usados na análise. Em um checkout Git, o commit é `git rev-parse HEAD`. Em um pacote sem a pasta `.git`, o mesmo valor está na primeira linha de `SOURCE_COMMIT` e em `genein --version`. O arquivo [CITATION.cff](../CITATION.cff) contém os metadados estruturados.
+Use `build_identity.desktop` no laudo para identificar o aplicativo. O motor embutido é `2.1.0+desktop.0.2.0` e tem identidade própria em `build_identity.engine`. Em um checkout, `git rev-parse HEAD` identifica a revisão da fonte. `VERSION` (`2.0.0-alpha.2`) identifica o contrato Evidence. A candidata histórica `2.0.0rc1` em `RELEASE.json` pertence à história do Motor.
 
-A versão desta distribuição é **Gene-In Desktop `0.2.0`** (candidata ainda não publicada, com motor embutido `2.1.0+desktop.0.2.0`). O arquivo `VERSION` continua `2.0.0-alpha.2` porque identifica o contrato Evidence, não o programa; esse conteúdo está congelado no contrato científico. `candidate_version` `2.0.0rc1` em `RELEASE.json` nomeia a candidata histórica do motor. O commit em que essa candidata foi preparada ficou na cópia local do autor e não está neste repositório público. O fechamento da fonte 2.0.0 publicado no GitHub está em `closure_commit` (`42a2c135666337b025b9cd1cdde5b8ae208831f6`). Cite a versão realmente usada: análises feitas na rc1 continuam identificadas como `2.0.0rc1`, no pacote fechado de 20/10/2026 como `2.0.0`, na `2.0.1` como `2.0.1`, e na `2.0.2` / Desktop `0.1.8` pelos respectivos identificadores. Esta candidata `0.2.0` ainda não foi instalada em VM Windows nem possui aprovação científica independente. O commit da memória está na main do motor (`572a827`); cite o commit realmente usado (`git rev-parse HEAD` ou a primeira linha de `SOURCE_COMMIT` no pacote).
-
-Ainda não há DOI nem referência bibliográfica acadêmica. Se o autor fornecer um trabalho associado, cite-o além do software e confira a referência na fonte original.
+Os metadados estão no [CITATION.cff da fonte Git](../CITATION.cff). Acrescente a data de acesso quando for relevante. A candidata ainda está sem data de publicação confirmada e sem DOI. Cite separadamente trabalhos associados e ferramentas de terceiros com referências verificadas.
 
 ## O que registrar no método
 

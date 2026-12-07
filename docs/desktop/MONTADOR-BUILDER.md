@@ -8,7 +8,7 @@ O Gene-In Desktop traz Velvet, SPAdes, metaSPAdes e MULTI prontos. O **Gene-In B
 
 O Builder não é um montador novo: a montagem é o MEGAHIT 1.2.9 com `--min-count 1 --min-contig-len 1`. O que ele acrescenta é o que fica em volta: filtro opcional de hospedeiro e contaminantes, entrega dos pares não montados com a conta fechada e uma saída estável. Ele entrega contigs de 200 pb ou mais, fragmentos de 50 a 199 pb e fragmentos restritos de menos de 50 pb.
 
-O Builder realiza montagem, não identificação viral. A compatibilidade de software não acrescenta validação científica.
+O Builder realiza montagem. O Desktop `0.2.0` usa a cópia embutida `1.0.2`. O Builder `1.1.0` é uma candidata separada, e suas saídas são recusadas pelo `--builder-dir` do Motor `2.1.0`. A compatibilidade de software não acrescenta validação científica.
 
 ## Instalar
 
