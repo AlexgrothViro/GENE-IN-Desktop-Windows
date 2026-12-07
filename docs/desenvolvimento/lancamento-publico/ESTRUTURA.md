@@ -1,6 +1,6 @@
 # Repositório público do Gene-In Desktop — estrutura proposta
 
-Rascunho de 05/12/2026. Nada aqui foi publicado. O repositório de desenvolvimento (`GENE-IN-Desktop-Windows`, privado) continua sendo onde o código é escrito e testado; o repositório público recebe só o que uma pessoa usuária precisa.
+Rascunho de 05/12/2026, com os documentos completados em 07/12/2026. Nada aqui foi publicado. O repositório de desenvolvimento (`GENE-IN-Desktop-Windows`, privado) continua sendo onde o código é escrito e testado; o repositório público recebe só o que uma pessoa usuária precisa.
 
 Nome proposto: **`AlexgrothViro/Gene-In-Desktop`**. O README rascunhado aqui já usa esse nome nos links; trocar se o nome for outro.
 
@@ -9,17 +9,17 @@ Nome proposto: **`AlexgrothViro/Gene-In-Desktop`**. O README rascunhado aqui já
 ```text
 Gene-In-Desktop/
 ├── README.md                  ← página de entrada (rascunho nesta pasta)
-├── README.en.md               ← tradução fiel do README.md
+├── README.en.md               ← versão em inglês do README (rascunho nesta pasta)
 ├── CHANGELOG.md               ← só versões publicadas, linguagem de usuário (rascunho nesta pasta)
-├── CITATION.cff
-├── LICENSE                    ← GPL-3.0-or-later, sem alteração
-├── THIRD_PARTY_NOTICES.md
-├── SECURITY.md
+├── CITATION.cff               ← versão pública (rascunho nesta pasta)
+├── LICENSE                    ← GPL-3.0-or-later, cópia sem alteração
+├── THIRD_PARTY_NOTICES.md     ← versão pública (rascunho nesta pasta)
+├── SECURITY.md                ← versão pública (rascunho nesta pasta)
 ├── assets/
 │   ├── gene-in-logo-dark.png  ← logo para tema claro (gerado nesta pasta)
 │   ├── gene-in-logo-light.png ← logo para tema escuro (gerado nesta pasta)
 │   └── tela-principal.png     ← FALTA: captura da 0.2.0 instalada
-├── docs/
+├── docs/                      ← os sete guias, rascunhados nesta pasta
 │   ├── instalacao.md
 │   ├── bancos.md
 │   ├── decoy-e-remapeamento.md
@@ -40,6 +40,8 @@ Issues: ativar. Discussions, Wiki e Projects: desativar no início. Releases: at
 Descrição curta do repositório (campo "About"): *Recuperação de sequências virais candidatas a partir de FASTQ, no Windows. Beta para pesquisa.* Tópicos: `bioinformatics`, `metagenomics`, `virology`, `virus-discovery`, `windows`, `wsl2`, `ngs`.
 
 ## 2. Origem e ajuste de cada documento
+
+Em 07/12/2026, todos os arquivos desta tabela foram escritos nesta pasta, exceto a captura de tela. Os modelos de issue estão em `.github/ISSUE_TEMPLATE/`. Os guias estão em português; o README tem versão em inglês, que avisa que a interface e os guias estão em português. As afirmações foram conferidas no código do painel (`dashboard/js/`), do servidor (`scripts/dashboard/`) e do aplicativo (`desktop/`).
 
 | Arquivo público | Vem de | O que muda |
 |---|---|---|
@@ -62,6 +64,9 @@ Inconsistências encontradas no repositório de desenvolvimento, para corrigir l
 - `docs/desktop/MONTADOR-BUILDER.md` diz "Gene-In Builder 1.0.1"; o CHANGELOG e `THIRD_PARTY_NOTICES.md` dizem 1.0.2.
 - `docs/README.md` ainda diz "Gene-In Desktop 0.1.8 sobre o motor Gene-In 2.0.2" e `scientific_review_20261005_v1`.
 - A descrição do repositório no GitHub diz "desenvolvimento sobre Gene-In 2.0.2".
+- `docs/painel-e-opcoes.md` termina com "Não há integração do Builder nesta entrega", o que deixou de ser verdade.
+- `THIRD_PARTY_NOTICES.md` não cita o Electron (MIT, com Chromium e Node.js), que vai dentro do instalador. A versão pública já o inclui.
+- O campo **Prefixo do índice Bowtie2** (filtro do hospedeiro) só aceita caminho no formato do WSL (`/mnt/d/...`): `validate_host_index`, em `scripts/dashboard/config.py`, não converte `D:\...`, ao contrário dos campos do painel competitivo e do remapeamento (`scripts/dashboard/evidence_options.py`). O guia público explica isso. Converter também esse campo seria uma melhoria de interface, sem efeito científico.
 
 ## 3. O que vai em cada release
 
@@ -91,7 +96,9 @@ Bloqueiam a publicação:
 - [ ] Resolver o branch `fix/desktop-0.2.0-fechar-candidata` (dois commits de 04/12, fora da `main`; o job `windows` falhou no envio do artefato) e gerar o instalador final.
 - [ ] Instalar esse instalador numa VM Windows 11 e seguir `docs/desenvolvimento/desktop/ROTEIRO_TESTE_WINDOWS.md`: preparar, uma análise positiva e uma negativa. Registrar em `RESULTADOS.md`.
 - [ ] Na mesma VM, capturar `assets/tela-principal.png` (de preferência o painel com um resultado).
-- [ ] Escrever os `docs/` da seção 2 e o `README.en.md`.
+- [ ] Na mesma VM, conferir se `LICENSE.electron.txt` e `LICENSES.chromium.html` estão na pasta de instalação, como diz o `THIRD_PARTY_NOTICES.md` público.
+- [ ] Preencher os campos marcados: `PREENCHER` em `CHANGELOG.md` e `docs/validacao.md`, e `date-released: 2026-12-XX` em `CITATION.cff` (o GitHub não lê o arquivo com a data incompleta).
+- [x] Escrever os `docs/` da seção 2 e o `README.en.md` (07/12/2026).
 - [ ] Gerar o arquivo de código do commit testado e conferir que abre e contém `LICENSE` e `THIRD_PARTY_NOTICES.md`.
 
 Podem vir depois da beta:

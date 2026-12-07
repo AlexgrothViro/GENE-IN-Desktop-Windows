@@ -2,6 +2,14 @@
 
 A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
 
+## 07/12/2026 — documentos do repositório público
+
+Só documentação; código, parâmetros e ambiente não mudam. Em `docs/desenvolvimento/lancamento-publico/`, foram escritos: os sete guias de `docs/` (instalação, bancos e hospedeiro, verificações adicionais, Builder, resultados, validação, solução de problemas), `README.en.md`, as versões públicas de `SECURITY.md`, `CITATION.cff` e `THIRD_PARTY_NOTICES.md`, uma cópia da `LICENSE` e os modelos de issue em duas línguas.
+
+Verificações: nomes de botões, etapas e mensagens conferidos em `dashboard/js/`, `desktop/ui/setup.html`, `desktop/main.cjs` e `desktop/wsl.cjs`; regra de qualificação da amostra e níveis de evidência conferidos no CHANGELOG da 0.2.0 e em `scripts/evidence/graded_evidence.py`; links relativos e âncoras conferidos por script (faltam só os arquivos previstos e a captura de tela); YAML de `CITATION.cff` e dos modelos de issue lido sem erro; README em inglês e dois guias renderizados localmente com o CSS do GitHub.
+
+Achados: o campo do índice do hospedeiro não converte caminhos `D:\...` para `/mnt/d/...` (`validate_host_index`, em `scripts/dashboard/config.py`), ao contrário dos campos do painel competitivo; o guia público orienta o formato do WSL. `THIRD_PARTY_NOTICES.md` deste repositório não cita o Electron. `docs/painel-e-opcoes.md` ainda diz que não há integração do Builder. Limitação: a existência de `LICENSE.electron.txt` e `LICENSES.chromium.html` na pasta instalada não foi conferida; fica na lista de pendências de `ESTRUTURA.md`.
+
 ## 05/12/2026 — rascunho do repositório público
 
 Só documentação; código, parâmetros e ambiente não mudam. Em `docs/desenvolvimento/lancamento-publico/`: README de entrada, CHANGELOG de usuário da 0.2.0, logos para tema claro e escuro e `ESTRUTURA.md`, com a árvore do repositório público, a origem de cada documento, o conteúdo dos releases (instalador, `SHA256SUMS.txt` e código-fonte, exigido pela GPL-3.0) e as pendências.

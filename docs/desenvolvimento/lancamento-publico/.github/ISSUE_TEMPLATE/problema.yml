@@ -1,0 +1,52 @@
+name: Problema / Problem
+description: Algo não funcionou como esperado / Something did not work as expected
+labels: ["problema"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por relatar. Problemas de **segurança** não devem ser abertos aqui: veja a [política de segurança](https://github.com/AlexgrothViro/Gene-In-Desktop/blob/main/SECURITY.md).
+        Thank you for reporting. **Security** problems must not be opened here: see the [security policy](https://github.com/AlexgrothViro/Gene-In-Desktop/blob/main/SECURITY.md).
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do Gene-In Desktop / Gene-In Desktop version
+      placeholder: "0.2.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Versão do Windows / Windows version
+      description: "Configurações → Sistema → Sobre / Settings → System → About"
+      placeholder: "Windows 11 Pro 24H2, build 26100"
+    validations:
+      required: true
+  - type: dropdown
+    id: etapa
+    attributes:
+      label: Em que etapa? / At which step?
+      options:
+        - Instalação / Installation
+        - Preparação do ambiente (WSL) / Environment setup (WSL)
+        - Preparação de banco / Database preparation
+        - Análise / Analysis
+        - Resultado ou relatório / Result or report
+        - Montador Builder / Builder assembler
+        - Outra / Other
+    validations:
+      required: true
+  - type: textarea
+    id: descricao
+    attributes:
+      label: O que aconteceu? / What happened?
+      description: O que você fez, o que esperava e o que aconteceu. / What you did, what you expected and what happened.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostico
+    attributes:
+      label: Diagnóstico / Diagnostics
+      description: |
+        Anexe o arquivo de **Salvar diagnóstico**, da tela de ambiente. Não anexe amostras que você não possa compartilhar.
+        Attach the file from **Salvar diagnóstico** (Save diagnostics) on the environment screen. Do not attach samples you are not allowed to share.
