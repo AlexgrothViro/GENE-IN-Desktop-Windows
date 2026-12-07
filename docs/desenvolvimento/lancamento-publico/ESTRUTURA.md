@@ -66,7 +66,7 @@ Inconsistências encontradas no repositório de desenvolvimento, para corrigir l
 - A descrição do repositório no GitHub diz "desenvolvimento sobre Gene-In 2.0.2".
 - `docs/painel-e-opcoes.md` termina com "Não há integração do Builder nesta entrega", o que deixou de ser verdade.
 - `THIRD_PARTY_NOTICES.md` não cita o Electron (MIT, com Chromium e Node.js), que vai dentro do instalador. A versão pública já o inclui.
-- O campo **Prefixo do índice Bowtie2** (filtro do hospedeiro) só aceita caminho no formato do WSL (`/mnt/d/...`): `validate_host_index`, em `scripts/dashboard/config.py`, não converte `D:\...`, ao contrário dos campos do painel competitivo e do remapeamento (`scripts/dashboard/evidence_options.py`). O guia público explica isso. Converter também esse campo seria uma melhoria de interface, sem efeito científico.
+- ~~O campo **Prefixo do índice Bowtie2** (filtro do hospedeiro) só aceita caminho no formato do WSL (`/mnt/d/...`).~~ Corrigido em 07/12/2026: o campo converte `D:\...` como os do painel competitivo e do remapeamento (`windows_to_wsl_path`, em `scripts/dashboard/config.py`); os guias públicos dizem que os dois formatos funcionam.
 
 ## 3. O que vai em cada release
 

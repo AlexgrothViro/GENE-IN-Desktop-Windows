@@ -7,7 +7,7 @@ bowtie2-build /caminho/genoma.fasta /caminho/indice_hospedeiro
 bowtie2-inspect -s /caminho/indice_hospedeiro
 ```
 
-No assistente, escolha hospedeiro personalizado, informe o nome e `/caminho/indice_hospedeiro`, sem o sufixo `.1.bt2`, e valide o índice. Para Sus scrofa, o prefixo salvo na configuração técnica para esse hospedeiro também pode ser usado. O filtro remove leituras alinhadas ao hospedeiro antes da montagem; com o filtro desligado essas leituras podem permanecer. Nenhum banco ou índice é baixado automaticamente por esse formulário.
+No assistente, escolha hospedeiro personalizado, informe o nome e `/caminho/indice_hospedeiro` (ou `D:\caminho\indice_hospedeiro`, convertido para `/mnt/d/...`), sem o sufixo `.1.bt2`, e valide o índice. Para Sus scrofa, o prefixo salvo na configuração técnica para esse hospedeiro também pode ser usado. O filtro remove leituras alinhadas ao hospedeiro antes da montagem; com o filtro desligado essas leituras podem permanecer. Nenhum banco ou índice é baixado automaticamente por esse formulário.
 
 ## Filtro desligado e comprimento dos contigs
 

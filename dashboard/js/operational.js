@@ -416,7 +416,7 @@ export async function renderNewAnalysis(store, rerender) {
     const hostIndex = h("input", { id: "wizard-host-index", type: "text", value: wizard.hostIndexPrefix || "" });
     hostName.addEventListener("change", () => store.set({ wizard: { hostName: hostName.value.trim() } }));
     hostIndex.addEventListener("change", () => store.set({ wizard: { hostIndexPrefix: hostIndex.value.trim() } }));
-    details.append(field("Nome do hospedeiro personalizado", hostName, "Obrigatório para hospedeiro personalizado."), field("Prefixo do índice Bowtie2", hostIndex, "Informe o prefixo sem .1.bt2. O índice deve ser preparado previamente; não acompanha o pacote. Para Sus scrofa, vazio usa o prefixo salvo para esse hospedeiro."));
+    details.append(field("Nome do hospedeiro personalizado", hostName, "Obrigatório para hospedeiro personalizado."), field("Prefixo do índice Bowtie2", hostIndex, "Informe o prefixo sem .1.bt2, como D:\\indices\\galinha ou /mnt/d/indices/galinha. O índice deve ser preparado previamente; não acompanha o pacote. Para Sus scrofa, vazio usa o prefixo salvo para esse hospedeiro."));
     details.append(button("Validar índice de hospedeiro", async () => {
       try {
         const response = await postJSON("/api/host-index/validate", { prefix: hostIndex.value.trim() });

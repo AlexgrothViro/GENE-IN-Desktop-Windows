@@ -22,7 +22,7 @@
 | Falta de memória na montagem | O WSL recebe metade da RAM por padrão, e a montagem precisa de pelo menos 2 GiB livres dentro dele. Feche outros programas ou [aumente o limite do WSL](instalacao.md#memória-do-wsl) |
 | Falta de espaço durante a análise | Libere espaço no disco dos dados e repita a análise. Falha técnica não é resultado negativo |
 | Banco rejeitado | O banco está incompleto ou foi alterado. Prepare-o de novo pelo painel. Não edite o manifesto |
-| "Índice Bowtie2 incompleto" | Faltam arquivos do índice do hospedeiro, ou o caminho está no formato errado. Informe o prefixo sem `.1.bt2`, no formato `/mnt/d/...` ([detalhes](bancos.md#como-ligar)) |
+| "Índice Bowtie2 incompleto" | Faltam arquivos do índice do hospedeiro, ou o prefixo não aponta para eles. Informe o prefixo sem `.1.bt2`. Os formatos `D:\...` e `/mnt/d/...` funcionam ([detalhes](bancos.md#como-ligar)) |
 | O Builder não aparece ou falha | Instale-o pela tela de ambiente ([como](montador-builder.md#instalar)). Sem ele instalado, a opção falha de propósito |
 | `UNASSEMBLED_READS_ABOVE_LIMIT` | Quase nada foi montado, o que costuma indicar muitas leituras do hospedeiro. Ligue o [filtro do hospedeiro](bancos.md#filtro-do-hospedeiro) |
 | Candidato alinhado ao hospedeiro ou com empate | É esperado sem painel competitivo. Veja [verificações adicionais](decoy-e-remapeamento.md) |

@@ -40,7 +40,7 @@ Em **Nova análise → 4. Configuração → Limpeza das leituras e configuraç�
 
 1. Em **Filtro do hospedeiro**, escolha **Hospedeiro personalizado**.
 2. Preencha **Nome do hospedeiro personalizado**.
-3. Em **Prefixo do índice Bowtie2**, informe o caminho dos arquivos **sem** o final `.1.bt2`, no formato do WSL. Nesse formato, a unidade `D:` vira `/mnt/d` e as barras ficam `/`. Por exemplo, para `D:\indices\galinha.1.bt2`, informe `/mnt/d/indices/galinha`. Este campo ainda não aceita o caminho no formato do Windows.
+3. Em **Prefixo do índice Bowtie2**, informe o caminho dos arquivos **sem** o final `.1.bt2`. O campo aceita o formato do Windows e o do WSL. Por exemplo, para `D:\indices\galinha.1.bt2`, informe `D:\indices\galinha` ou `/mnt/d/indices/galinha`; os dois apontam para o mesmo índice.
 4. Clique em **Validar índice de hospedeiro**. A mensagem diz se o índice está completo.
 
 A opção *Sus scrofa* aparece na lista como exemplo de estudos anteriores. Ela também exige um índice preparado à parte.

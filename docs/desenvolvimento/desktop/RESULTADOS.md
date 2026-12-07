@@ -2,6 +2,24 @@
 
 A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
 
+## 07/12/2026 — caminho do Windows no índice do hospedeiro
+
+Só interface; parâmetros, perfis, limiares e algoritmos não mudam. O campo **Prefixo do índice Bowtie2** (Nova análise → 4. Configuração) usava o prefixo como digitado, e `D:\indices\galinha` falhava como "Índice Bowtie2 incompleto" (achado registrado na entrada seguinte). Agora o campo converte a unidade do Windows para `/mnt/<unidade>/...`, como já faziam o painel competitivo, o remapeamento e a importação de FASTQ.
+
+- A conversão ficou num só lugar: `windows_to_wsl_path` e `host_index_prefix` (este também tira espaços e aspas, como o "Copiar como caminho" do Explorer), em `scripts/dashboard/config.py`. `local_path` (`evidence_options.py`) e `resolve_dashboard_fastq_path` (`jobs.py`) passam a usá-la, sem mudar o comportamento.
+- Aplicada em `validate_host_index` (rota `/api/host-index/validate` e a conferência antes de iniciar a análise, em `handler.py`), em `host_env_from_params` (`HOST_REF`/`GENEIN_HOST_REF`) e no `HOST_INDEX_PREFIX` que `build_command` entrega à execução (modos personalizado e *Sus scrofa*, inclusive o prefixo salvo). Este último é o caminho que o assistente usa de fato (`host_index_prefix` em `operational.js`); sem ele, a validação passaria e a execução receberia `D:\...`.
+- Quando o índice não está completo, a mensagem mostra o caminho convertido e o digitado.
+- Receita do ambiente: nenhum dos arquivos alterados está em `sources` de `desktop/environment-recipe.json`; hashes e `version` (2) ficam como estão.
+- Textos: ajuda do campo em `dashboard/js/operational.js`, `docs/hospedeiro.md` e, no rascunho público, `docs/bancos.md` ("Como ligar"), `docs/solucao-de-problemas.md` e a pendência em `ESTRUTURA.md`. O rascunho público (branch `claude/eloquent-einstein-u39fdy`) foi trazido para esta branch para receber a correção.
+
+Verificações (Linux, Python 3.13, `PYTHONPATH` com `scripts/`, raiz e `src/`):
+
+- `scripts/tests/test_dashboard_host_index_windows_path.py`, novo, com uma pasta temporária no lugar de `/mnt` e `bowtie2-inspect` simulado: `D:\indices\galinha` e `<mnt>/d/indices/galinha` dão a mesma resposta válida, por função e por HTTP real em `/api/host-index/validate` (200 nos dois); `host_env_from_params` e `build_command` (personalizado e *Sus scrofa*) entregam o caminho convertido; caminhos já no WSL, relativos, de rede (`\\servidor\...`) e `D:idx` não mudam. Sobre o código anterior, os 5 falham: 4 com a mensagem relatada (`Índice Bowtie2 incompleto em D:\indices\...`, por função, HTTP 400 ou `ValueError` em `host_env_from_params`) e 1 por não existir o auxiliar.
+- Testes do dashboard, evidências opcionais, filtro do hospedeiro e validação de entrada: 152 passaram antes e 157 depois (os 5 novos), 7 ignorados nas duas.
+- `scripts/tests` completo (sem `test_validation_tracks.py`, como em `run_test_suite.sh`): 763 passaram, 18 ignorados (BLAST+, Bowtie2, samtools, fastp e Builder reais ausentes), 0 falharam. `node --test dashboard/tests/*.test.mjs`: 35 passaram.
+
+Limitação: não foi testado num Windows com WSL real nem com `bowtie2-inspect` real; a conversão assume a montagem padrão em `/mnt` (sem `root=` diferente em `wsl.conf`), a mesma premissa dos outros campos.
+
 ## 07/12/2026 — documentos do repositório público
 
 Só documentação; código, parâmetros e ambiente não mudam. Em `docs/desenvolvimento/lancamento-publico/`, foram escritos: os sete guias de `docs/` (instalação, bancos e hospedeiro, verificações adicionais, Builder, resultados, validação, solução de problemas), `README.en.md`, as versões públicas de `SECURITY.md`, `CITATION.cff` e `THIRD_PARTY_NOTICES.md`, uma cópia da `LICENSE` e os modelos de issue em duas línguas.
