@@ -2,6 +2,12 @@
 
 A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
 
+## 08/12/2026 — instalação no Windows com WSL já ativo
+
+- O NSIS de `3fad551` instalou e o executável abriu a tela de preparação em um perfil isolado. Os hashes de `build.json`, `app.asar` e `source.tar` conferiram com o recibo. Uma tentativa na pasta de trabalho do Codex falhou porque a sandbox do Electron não tinha acesso àquela pasta. A segunda tentativa usou a pasta padrão do instalador.
+- A distribuição de teste foi importada. O WSL resolveu os nomes dos repositórios do Ubuntu, mas as conexões expiraram. A mesma máquina acessou o repositório principal a partir do Windows. O `apt-get update` do build anterior retornou sucesso com avisos, fazendo a etapa seguinte reportar pacotes ausentes.
+- Na correção, qualquer falha ao atualizar os índices APT interrompe a preparação antes da instalação de pacotes. A mensagem indica o problema de rede no WSL e o diagnóstico mantém o erro original. A lista de dependências e a identidade do ambiente permanecem iguais. A abertura do painel completo depende de concluir a preparação do ambiente.
+
 ## Reteste da candidata 0.2.0 após a VM Windows
 
 - No build anterior, o instalador opcional do Builder procurava o `micromamba` em `~/.local/bin`. Ele agora usa `bin/micromamba` do runtime ativo. Um teste com ferramentas simuladas verifica a instalação e a reutilização do ambiente do Builder.

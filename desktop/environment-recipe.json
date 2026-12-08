@@ -2,7 +2,7 @@
   "version": 2,
   "description": "Ambiente dos locks da base, núcleo instalado sem editable; incrementar version quando a preparação das dependências mudar.",
   "sources": {
-    "desktop/linux/prepare.sh": "cdcef0ad41afeacfa40330bb1b84eb04da4d789a6ca26017c59bcd1ac404fdb2",
+    "desktop/linux/prepare.sh": "8a3db693ef06d7f07dcdd2f16ab6876a7f9c320420cf45a0fe1028b876a6bb63",
     "bundle/install_wsl.sh": "21dcb581e680f9ec9243a428a3a80c8a57c6687816f02bb9429018f27e0eaa9e",
     "bundle/install_environment.sh": "333e89b11cfe586c5a77d710e7d270cbe34de70b594b5a74aeed3b407323b216",
     "bundle/verify_environment.py": "a92d8e2970d350c3d35bd85bb77fa29bfdd12b6d21c0ffe57cbfe1e97c7e3b01",
