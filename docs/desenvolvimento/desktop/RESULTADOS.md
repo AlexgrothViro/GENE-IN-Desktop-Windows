@@ -2,6 +2,35 @@
 
 A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
 
+## 08/12/2026 — rastreabilidade do decoy no comparador
+
+Foram conferidos dois resultados de teste introduzidos no perfil isolado com a mesma amostra fictícia, sem candidatos. Os laudos registraram a configuração informada. O comparador nativo da candidata a16d27c não exibia essa configuração e usava uma mensagem de compatibilidade genérica. A tabela passou a mostrar o estado do banco competitivo a partir da proveniência registrada de cada execução. Registros antigos sem o campo recebem o estado Não registrado. A mensagem de compatibilidade identifica versões e políticas. Os 36 testes JavaScript do painel passaram, incluindo a regressão dos três estados. O ensaio cobre a apresentação e a rastreabilidade da configuração. Sensibilidade, especificidade e efeito biológico do decoy não foram medidos.
+
+## 08/12/2026 — aceite do painel e do laudo pelo aplicativo Windows
+
+- Com o WSL2 em NAT, o Windows alcançou o repositório do Ubuntu, mas o WSL, apesar de resolver o nome e alcançar o gateway, teve timeout nas conexões externas. Foi adicionado `networkingMode=mirrored` em `[wsl2]`, com cópia da configuração anterior. O modo foi confirmado após a retomada do WSL em ociosidade. A atualização APT passou a funcionar na distribuição de teste.
+- No instalador `a16d27cca25df5f3651c8fd8f02697b9b6d78f6f`, a preparação pelo botão do aplicativo concluiu e verificou 167 identidades Conda exigidas. O botão **Abrir Gene-In** carregou o painel autenticado no Electron e a barra de contexto exibiu **Ambiente pronto**.
+- O perfil de teste recebeu uma execução fictícia sem candidatos. A tela de resultados verificou os arquivos, exibiu a conclusão nas condições simuladas e abriu o diálogo do Windows para salvar o laudo graduado. O arquivo exportado tem 8430 bytes e SHA-256 `7af127d6c72102ad32dcb2d4e48f1b57d5c645e54a2808bd765e6b04bfdb360b`, idêntico ao conteúdo esperado do gerador de laudos para `qa-windows-cdb5236a`. O teste cobre a preparação do ambiente, a abertura nativa, a apresentação e a exportação do relatório de software. A execução científica do pipeline e o desempenho do decoy ficam fora deste aceite.
+
+## 08/12/2026 — teste funcional do painel 0.2.0
+
+Instalador `a16d27cca25df5f3651c8fd8f02697b9b6d78f6f`, SHA-256 `c5adfcb2ec4a1d8fc84c783df4a2b776fa63fbb28511cbb871f4c63744d0d258`. Máquina Windows 11 26H2, build 26300.9974, 31,2 GiB de RAM e Ubuntu 24.04 no WSL2. Os hashes dos recursos instalados conferiram com o recibo.
+
+O servidor do Desktop e a interface vieram do `source.tar` do instalador e foram executados em uma cópia isolada. O acesso nativo do Windows à porta local do WSL foi recusado. Uma ponte de teste local encaminhou as requisições do Chromium para o servidor real, com a sessão autenticada do painel. A ponte foi encerrada ao fim do teste. Esse arranjo testa o painel e suas rotas HTTP. A abertura pelo Electron, usando a distribuição gerenciada pelo Desktop, continua pendente nesta máquina.
+
+| Cenário | Resultado observado |
+| --- | --- |
+| Sessão, navegação e janela estreita | O servidor exigiu a sessão. As 11 áreas abriram. O menu de 390 px funcionou sem rolagem horizontal global. A sessão final do Chromium não registrou exceções JavaScript nem solicitações fora da origem local. |
+| Ambiente e início da análise | O assistente exibiu as pendências de preparação e deixou desabilitado o início de uma análise. |
+| Comparação competitiva (decoy) e remapeamento | Controles independentes. O painel apontou campos incompletos e o servidor recusou um caminho inexistente. Os testes de componente conferiram seleção, desligamento explícito, arquivos ausentes, componentes alterados e identidade dos arquivos fictícios. |
+| Importação e lote | O par FASTQ fictício entrou com contagem de um par. Formato incorreto recebeu HTTP 400 e upload duplicado recebeu HTTP 409. O manifesto de lote inválido foi recusado. O manifesto válido entrou e pôde ser exportado em TSV. |
+| Resultados e histórico | Execuções concluídas, falhas e canceladas apareceram no histórico. As saídas de falhas e cancelamentos ficaram identificadas como parciais. Um identificador inexistente teve mensagem própria. |
+| Laudos e arquivos | O laudo fictício abriu na prévia e o Markdown baixado manteve os bytes. JSON, TSV e HTML foram entregues como arquivos. O laudo graduado sem candidatos apresentou o mesmo texto no JSON e no Markdown, sem registros de confirmação externa. |
+| Explorador e comparação | Dois resultados artificiais carregaram no comparador com identidades e métricas lado a lado. Os testes de apresentação conferiram unidades e distinguiram valor zero, ausência de medição e execução inconclusiva. |
+| Ciclo de vida e manutenção | Testes de componente cobriram cancelamento, diário, recuperação, preservação em backup, limpeza isolada e instalação simulada do Builder. |
+
+Passaram 24 verificações no navegador e 186 testes de componente selecionados. Um teste Node específico de plataforma foi ignorado. Uma execução inicial da suíte Node falhou ao remover uma pasta temporária no Windows e passou quando repetida em uma pasta temporária dedicada. O ensaio avaliou funcionamento da interface, integridade e apresentação das saídas com arquivos fictícios. Permanecem pendentes a preparação integral do ambiente pela rede do WSL, a abertura nativa no Electron e a execução com os utilitários bioinformáticos instalados.
+
 ## 08/12/2026 — instalação no Windows com WSL já ativo
 
 - O NSIS de `3fad551` instalou e o executável abriu a tela de preparação em um perfil isolado. Os hashes de `build.json`, `app.asar` e `source.tar` conferiram com o recibo. Uma tentativa na pasta de trabalho do Codex falhou porque a sandbox do Electron não tinha acesso àquela pasta. A segunda tentativa usou a pasta padrão do instalador.

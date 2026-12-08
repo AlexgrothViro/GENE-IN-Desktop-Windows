@@ -11,7 +11,7 @@ import { renderResults, renderTrack } from "../js/operational.js";
 import { parseRoute, routeHref, startRouter } from "../js/router.js";
 import { ACTIVE_JOB_STORAGE_KEY, createStore, loadActiveJob, persistActiveJob } from "../js/state.js";
 import { postForm } from "../js/api.js";
-import { provenanceRows, renderAnalytics } from "../js/analytics.js";
+import { provenanceRows, renderAnalytics, renderComparison } from "../js/analytics.js";
 
 test("upload preserves form bytes, reports progress and retains HTTP errors", async () => {
   const previous = globalThis.XMLHttpRequest;
@@ -307,6 +307,45 @@ test("provenance presents build, database hashes and parameter origins as readab
   assert.deepEqual(rows[7], {
     key: "tools", value: JSON.stringify({ blastn: { version: "2.0", sha256: "tool-sha" } }),
   });
+});
+
+test("comparison shows each recorded decoy configuration and keeps legacy unknowns", async (t) => {
+  const prior = { document: globalThis.document, Node: globalThis.Node, getComputedStyle: globalThis.getComputedStyle };
+  globalThis.document = fakeDocument();
+  globalThis.Node = class {};
+  globalThis.getComputedStyle = () => ({ getPropertyValue: () => "" });
+  t.after(() => Object.assign(globalThis, prior));
+  const ids = ["fixture-on", "fixture-off", "fixture-legacy"];
+  const prefixes = ["/fixture/decoy", "", undefined];
+  const runs = ids.map((run_id, index) => ({
+    run_id,
+    metadata: { sample_id: "Amostra fictícia" },
+    validation: { status: "EVIDENCE_VALID" },
+    provenance: { effective_parameters: { pipeline: { evidence: { composite_db: prefixes[index] } } } },
+    gates: [],
+  }));
+  t.mock.method(globalThis, "fetch", async (url) => {
+    if (url === "/api/history") {
+      return Response.json({ runs: ids.map(run_id => ({ run_id, evidence_v2: true, valid_alpha2: true })) });
+    }
+    assert.match(url, /^\/api\/evidence\/analytics\/compare\?/);
+    return Response.json({ runs, compatibility: { overlay_allowed: true } });
+  });
+  const view = await renderComparison(ids);
+  const elements = (node) => [node, ...(node.children || []).flatMap(elements)];
+  const nodes = elements(view);
+  assert.ok(nodes.some(node => node.textContent === "Versões e políticas compatíveis"));
+  const table = nodes.find(node => node.tagName === "TABLE" && node.children[0].textContent === "Identidade e compatibilidade");
+  assert.ok(table);
+  const headers = table.children[1].children[0].children.map(node => node.textContent);
+  const decoyIndex = headers.indexOf("Banco competitivo (decoy)");
+  assert.ok(decoyIndex >= 0);
+  const rows = table.children[2].children.map(row => row.children.map(cell => cell.children[0].textContent));
+  assert.deepEqual(rows.map(row => [row[0], row[decoyIndex]]), [
+    ["fixture-on", "Configurado"],
+    ["fixture-off", "Sem banco configurado"],
+    ["fixture-legacy", "Não registrado"],
+  ]);
 });
 
 test("visual system exposes one token root and required semantic states", () => {
