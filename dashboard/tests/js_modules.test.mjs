@@ -446,3 +446,19 @@ test("interface modules carry no emoji and read chart colors from tokens", () =>
     assert.match(charts, new RegExp(name));
   }
 });
+
+test("charts keep unmeasured (null) metrics out of the plotted values", async (t) => {
+  const previous = { document: globalThis.document, getComputedStyle: globalThis.getComputedStyle, Plot: globalThis.Plot };
+  let plotted;
+  globalThis.document = { ...fakeDocument(), documentElement: {} };
+  globalThis.getComputedStyle = () => ({ getPropertyValue: () => "" });
+  globalThis.Plot = { barX(data) { plotted = data; return {}; } };  // sem plot(): o gráfico não é montado
+  t.after(() => Object.assign(globalThis, previous));
+  const { supportChart } = await import("../js/charts.js");
+  const text = (node) => [node.textContent || "", ...(node.children || []).map(text)].join(" ");
+  const unmeasured = supportChart([{ locus_id: "L1", unique_templates: null, distinct_starts: null, proper_pair_templates: null }]);
+  assert.match(text(unmeasured), /Suporte não medido/);
+  assert.equal(plotted, undefined);
+  supportChart([{ locus_id: "L1", unique_templates: 0, distinct_starts: 0, proper_pair_templates: 0 }]);
+  assert.deepEqual(plotted.map(row => row.value), [0, 0, 0]);
+});

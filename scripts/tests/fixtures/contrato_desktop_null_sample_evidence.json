@@ -1,0 +1,755 @@
+{
+  "activation_record_id": "OPEN-ANALYSIS",
+  "activation_record_sha256": "ccee15c72417d1032dd8446e6e7bbcd542fcb7184834ad0de56bd4091c15185a",
+  "alerts": [],
+  "analysis_outcome": "CANDIDATES_FOR_REVIEW",
+  "candidates": [
+    {
+      "assembly_support": {
+        "status": "NOT_EVALUATED",
+        "support_count": null,
+        "supporting_assemblers": []
+      },
+      "availability_status": "AVAILABLE_FOR_REVIEW",
+      "blocking_reasons": [],
+      "candidate_bp": 350,
+      "candidate_class": "LOCUS_CANDIDATE",
+      "candidate_id": "LOCUS_04827df91afb",
+      "category": "TARGET_VIRUS",
+      "coverage": {
+        "breadth_1x": null,
+        "breadth_3x": null,
+        "max_window_depth_fraction": null,
+        "median_depth_covered": null,
+        "status": "NOT_EVALUATED"
+      },
+      "covered_reference_bp": 350,
+      "locus_class": "ELIGIBLE",
+      "locus_id": "LOCUS_04827df91afb",
+      "orientation": "+",
+      "promotion_status": "AVAILABLE",
+      "qualification_status": "QUALIFIED",
+      "query_ids": [
+        "v1"
+      ],
+      "reference_id": "GI2_TARGET_VIRUS_tgt",
+      "reference_intervals": "1601-1950",
+      "reference_length": 3000,
+      "segment": "unsegmented",
+      "specificity_status": "TARGET_SPECIFIC",
+      "support": {
+        "distinct_starts": null,
+        "proper_pair_templates": null,
+        "status": "NOT_EVALUATED",
+        "unique_templates": null
+      },
+      "task": "blastn",
+      "taxon": "tgt",
+      "taxonomic_flags": [
+        "NO_OTHER_TAXON_IN_REPORTED_HITS"
+      ],
+      "taxonomic_scope": "REPORTED_LABELLED_PANEL_ONLY",
+      "taxonomic_status": "NOT_EVALUATED"
+    }
+  ],
+  "caveats": [
+    "Candidatos para triagem humana, não confirmação de origem viral ou espécie. O nível mais alto exige loci qualificados e controle negativo aprovado no lote.",
+    "Suporte por reads não foi medido para todos os candidatos; métrica indisponível fica nula e não é zero medido.",
+    "Sem controle negativo nesta execução, a leitura fica em candidato ou atribuição. UNCONTROLLED não é um resultado negativo biológico.",
+    "A atribuição taxonômica é condicionada ao painel e aos hits reportados; preferência no painel não é confirmação de espécie.",
+    "4 locus(i) exploratório(s) (alinhamento abaixo de 20 pb ou melhor hit fora do alvo) ficam listados à parte e não entram no veredito nem na cobertura principal."
+  ],
+  "control_status": "UNCONTROLLED",
+  "controls": {
+    "metrics": {},
+    "status": "UNCONTROLLED"
+  },
+  "coverage": {
+    "by_candidate": [
+      {
+        "breadth_1x": null,
+        "breadth_3x": null,
+        "candidate_id": "LOCUS_04827df91afb",
+        "max_window_depth_fraction": null,
+        "median_depth_covered": null,
+        "status": "NOT_EVALUATED"
+      }
+    ],
+    "status": "COVERAGE_UNAVAILABLE"
+  },
+  "coverage_status": "COVERAGE_UNAVAILABLE",
+  "evidence_label": "Candidatos para revisão",
+  "evidence_level": "REVIEW",
+  "execution_status": "done",
+  "exploratory_candidates": [
+    {
+      "assembly_support": {
+        "status": "NOT_EVALUATED",
+        "support_count": null,
+        "supporting_assemblers": []
+      },
+      "availability_status": "AVAILABLE_FOR_REVIEW",
+      "blocking_reasons": [],
+      "candidate_bp": 11,
+      "candidate_class": "EXPLORATORY_FRAGMENT",
+      "candidate_id": "LOCUS_5061b1c4f83f",
+      "category": "TARGET_VIRUS",
+      "coverage": {
+        "breadth_1x": null,
+        "breadth_3x": null,
+        "max_window_depth_fraction": null,
+        "median_depth_covered": null,
+        "status": "NOT_EVALUATED"
+      },
+      "covered_reference_bp": 11,
+      "exploratory_reason": "SHORT_ALIGNMENT",
+      "locus_class": "ELIGIBLE",
+      "locus_id": "LOCUS_5061b1c4f83f",
+      "orientation": "+",
+      "promotion_status": "AVAILABLE",
+      "qualification_status": "NOT_QUALIFIED",
+      "query_ids": [
+        "v1"
+      ],
+      "reference_id": "GI2_TARGET_VIRUS_tgt",
+      "reference_intervals": "1281-1291",
+      "reference_length": 3000,
+      "segment": "unsegmented",
+      "specificity_status": "TARGET_SPECIFIC",
+      "support": {
+        "distinct_starts": null,
+        "proper_pair_templates": null,
+        "status": "NOT_EVALUATED",
+        "unique_templates": null
+      },
+      "task": "blastn",
+      "taxon": "tgt",
+      "taxonomic_flags": [
+        "NO_OTHER_TAXON_IN_REPORTED_HITS"
+      ],
+      "taxonomic_scope": "REPORTED_LABELLED_PANEL_ONLY",
+      "taxonomic_status": "NOT_EVALUATED"
+    },
+    {
+      "assembly_support": {
+        "status": "NOT_EVALUATED",
+        "support_count": null,
+        "supporting_assemblers": []
+      },
+      "availability_status": "AVAILABLE_FOR_REVIEW",
+      "blocking_reasons": [],
+      "candidate_bp": 16,
+      "candidate_class": "EXPLORATORY_FRAGMENT",
+      "candidate_id": "LOCUS_fc5930478263",
+      "category": "TARGET_VIRUS",
+      "coverage": {
+        "breadth_1x": null,
+        "breadth_3x": null,
+        "max_window_depth_fraction": null,
+        "median_depth_covered": null,
+        "status": "NOT_EVALUATED"
+      },
+      "covered_reference_bp": 16,
+      "exploratory_reason": "SHORT_ALIGNMENT",
+      "locus_class": "EXPLORATORY",
+      "locus_id": "LOCUS_fc5930478263",
+      "orientation": "+",
+      "promotion_status": "AVAILABLE",
+      "qualification_status": "NOT_QUALIFIED",
+      "query_ids": [
+        "x1"
+      ],
+      "reference_id": "GI2_TARGET_VIRUS_tgt",
+      "reference_intervals": "2600-2615",
+      "reference_length": 3000,
+      "segment": "unsegmented",
+      "specificity_status": "NON_TARGET_BEST",
+      "support": {
+        "distinct_starts": null,
+        "proper_pair_templates": null,
+        "status": "NOT_EVALUATED",
+        "unique_templates": null
+      },
+      "task": "blastn",
+      "taxon": "tgt",
+      "taxonomic_flags": [],
+      "taxonomic_scope": "REPORTED_LABELLED_PANEL_ONLY",
+      "taxonomic_status": "NON_TARGET_BEST"
+    },
+    {
+      "assembly_support": {
+        "status": "NOT_EVALUATED",
+        "support_count": null,
+        "supporting_assemblers": []
+      },
+      "availability_status": "AVAILABLE_FOR_REVIEW",
+      "blocking_reasons": [],
+      "candidate_bp": 11,
+      "candidate_class": "EXPLORATORY_FRAGMENT",
+      "candidate_id": "LOCUS_968f4a05a00e",
+      "category": "TARGET_VIRUS",
+      "coverage": {
+        "breadth_1x": null,
+        "breadth_3x": null,
+        "max_window_depth_fraction": null,
+        "median_depth_covered": null,
+        "status": "NOT_EVALUATED"
+      },
+      "covered_reference_bp": 11,
+      "exploratory_reason": "SHORT_ALIGNMENT",
+      "locus_class": "EXPLORATORY",
+      "locus_id": "LOCUS_968f4a05a00e",
+      "orientation": "-",
+      "promotion_status": "AVAILABLE",
+      "qualification_status": "NOT_QUALIFIED",
+      "query_ids": [
+        "h1"
+      ],
+      "reference_id": "GI2_TARGET_VIRUS_tgt",
+      "reference_intervals": "992-1002",
+      "reference_length": 3000,
+      "segment": "unsegmented",
+      "specificity_status": "NON_TARGET_BEST",
+      "support": {
+        "distinct_starts": null,
+        "proper_pair_templates": null,
+        "status": "NOT_EVALUATED",
+        "unique_templates": null
+      },
+      "task": "blastn",
+      "taxon": "tgt",
+      "taxonomic_flags": [],
+      "taxonomic_scope": "REPORTED_LABELLED_PANEL_ONLY",
+      "taxonomic_status": "NON_TARGET_BEST"
+    },
+    {
+      "assembly_support": {
+        "status": "NOT_EVALUATED",
+        "support_count": null,
+        "supporting_assemblers": []
+      },
+      "availability_status": "AVAILABLE_FOR_REVIEW",
+      "blocking_reasons": [],
+      "candidate_bp": 11,
+      "candidate_class": "EXPLORATORY_FRAGMENT",
+      "candidate_id": "LOCUS_d4209ed00dab",
+      "category": "TARGET_VIRUS",
+      "coverage": {
+        "breadth_1x": null,
+        "breadth_3x": null,
+        "max_window_depth_fraction": null,
+        "median_depth_covered": null,
+        "status": "NOT_EVALUATED"
+      },
+      "covered_reference_bp": 11,
+      "exploratory_reason": "SHORT_ALIGNMENT",
+      "locus_class": "EXPLORATORY",
+      "locus_id": "LOCUS_d4209ed00dab",
+      "orientation": "-",
+      "promotion_status": "AVAILABLE",
+      "qualification_status": "NOT_QUALIFIED",
+      "query_ids": [
+        "v1"
+      ],
+      "reference_id": "GI2_TARGET_VIRUS_tgt",
+      "reference_intervals": "2737-2747",
+      "reference_length": 3000,
+      "segment": "unsegmented",
+      "specificity_status": "TARGET_SPECIFIC",
+      "support": {
+        "distinct_starts": null,
+        "proper_pair_templates": null,
+        "status": "NOT_EVALUATED",
+        "unique_templates": null
+      },
+      "task": "blastn",
+      "taxon": "tgt",
+      "taxonomic_flags": [
+        "NO_OTHER_TAXON_IN_REPORTED_HITS"
+      ],
+      "taxonomic_scope": "REPORTED_LABELLED_PANEL_ONLY",
+      "taxonomic_status": "NOT_EVALUATED"
+    }
+  ],
+  "exploratory_reference_coverage": {
+    "by_reference": [
+      {
+        "aligned_reference_bp": 49,
+        "reference_id": "GI2_TARGET_VIRUS_tgt",
+        "reference_intervals": "992-1002;1281-1291;2600-2615;2737-2747",
+        "reference_length": 3000,
+        "segment": "unsegmented",
+        "status": "AVAILABLE"
+      }
+    ],
+    "counted_in_verdict": false,
+    "unit": "UNION_REFERENCE_POSITIONS_PER_REFERENCE_SEGMENT"
+  },
+  "library_mode": "unknown",
+  "metrics": {
+    "available_candidate_count": 1,
+    "breadth_1x": null,
+    "breadth_3x": null,
+    "candidate_count": 1,
+    "distinct_starts": null,
+    "exploratory_candidate_count": 4,
+    "max_window_depth_fraction": null,
+    "median_depth_covered": null,
+    "multi_assembler_locus_count": null,
+    "promotion_eligible_candidate_count": null,
+    "proper_pair_templates": null,
+    "qualification_rule": "SINGLE_SPECIFIC_LOCUS",
+    "qualification_status": "QUALIFIED",
+    "qualifying_loci": 1,
+    "reference_coverage_status": "AVAILABLE",
+    "total_nonredundant_reference_bp": 350,
+    "unavailable_metric_encoding": "null",
+    "unique_templates": null
+  },
+  "pipeline_version": "2.0.0-alpha.2",
+  "profile_id": "open-analysis",
+  "profile_sha256": "cce27a4ee719d5bae9f479a21ba95d2c5618c59937088d2fa98ab790b841ad6d",
+  "profile_version": "3.1",
+  "promotion_gates": [],
+  "provenance": {
+    "artifacts": {
+      "blast_blastn-short_blastn-short.tsv.gz": {
+        "path": "blastn-short.tsv.gz",
+        "sha256": "af53f04ea75ca85bf45807e786e432f4d9932c9ddac699c1d4f8f6f1bf888f30",
+        "size": 54
+      },
+      "blast_blastn_blastn.tsv.gz": {
+        "path": "blastn.tsv.gz",
+        "sha256": "7460002996c743979c72d975a1a0379e6629091029ca9e0ea557dc02fac95057",
+        "size": 646
+      },
+      "e1_activation_policy": {
+        "path": "/opt/genein/config/evidence_activation.json",
+        "sha256": "7bf0d0677eaf8136fc64b513e8ab641bd8c8129f6ef6a62db666c825775ff453",
+        "size": 285
+      },
+      "hsp_evidence": {
+        "path": "hsp_evidence.tsv.gz",
+        "sha256": "38cb3bd322978e63bda80e81ddadf2784309d28f4d38fe1dd709454fb19a920f",
+        "size": 1269
+      },
+      "queries": {
+        "path": "/dados/diff3/in/queries/S2_dirty_sample.fa",
+        "sha256": "1dec1b75b36f2e78e9f230fe8ad91236a36d011f4bd70176e6562a45e789d2f5",
+        "size": 3020
+      },
+      "subject_labels": {
+        "path": "/dados/diff3/in/db/local/labels.tsv",
+        "sha256": "096d183859ddc9ff9975d521f5467380ceca2a5d25e70525503cac51a96c56ed",
+        "size": 248
+      },
+      "template_lineage": {
+        "path": "template_lineage.tsv",
+        "sha256": "7ffb05ee481ddc1b34e9854414a8b90901013caa4b2693f1cb7ceb1cd19a3879",
+        "size": 272
+      }
+    },
+    "build_identity": {
+      "desktop": {
+        "commit": "59f05e033f6a53fdd0a9b1368ddd3bba40942309",
+        "version": "0.2.0"
+      },
+      "engine": {
+        "commit": "59f05e033f6a53fdd0a9b1368ddd3bba40942309",
+        "upstream_base_commit": "c4da44a796dd8da983497a41910dbda1d8698bce",
+        "version": "2.1.0+desktop.0.2.0"
+      }
+    },
+    "config_path": "/opt/genein/config/evidence_profiles.json",
+    "config_sha256": "4577a80b6fae6f509cfecd5d420d5ed61f2a3f864730fe058ad8bba615634690",
+    "database_identities": {
+      "primary": {
+        "status": "not_recorded"
+      }
+    },
+    "database_identity": {
+      "status": "not_recorded"
+    },
+    "effective_parameters": {
+      "evidence": {
+        "activation_policy_context": "public",
+        "activation_record_id": "OPEN-ANALYSIS",
+        "activation_record_sha256": "ccee15c72417d1032dd8446e6e7bbcd542fcb7184834ad0de56bd4091c15185a",
+        "blast_database_sequence_count": "4",
+        "blast_evalue": "1000",
+        "blast_execution_locus": "internal_router",
+        "blast_gapextend": "2",
+        "blast_gapopen": "5",
+        "blast_max_target_seqs": "50",
+        "blast_parameter_origin": "roteador interno do Evidence; valores do perfil executado por blast_router.py nesta chamada",
+        "blast_parameter_origin_code": "PRESET",
+        "blast_parameter_source": "internal_composite_pipeline_complete",
+        "blast_router_executed": "true",
+        "blast_search_complete": "true",
+        "blast_search_complete_meaning": "true significa que o roteador interno do Evidence executou a busca composta. Não é identificação biológica e não descreve uma busca externa.",
+        "blast_tasks": "blastn-short=/dados/diff3/out/desktop/local/.staging/diff-local-S2-dirty-sample/blastn-short.tsv.gz,blastn=/dados/diff3/out/desktop/local/.staging/diff-local-S2-dirty-sample/blastn.tsv.gz",
+        "blastn-short_penalty": "-3",
+        "blastn-short_reward": "1",
+        "blastn-short_word_size": "7",
+        "blastn_penalty": "-3",
+        "blastn_reward": "2",
+        "blastn_word_size": "11",
+        "bowtie2_mode": "--very-sensitive-local",
+        "candidate_recovery_policy": "legacy_query_input",
+        "candidate_recovery_policy_note": "O nome fragment_recovery_20_100_v1, quando gravado, é o identificador da política declarada. Não afirma que o modo de fragmento curto, o BLAST curto ou o resgate tenham executado. Leia short_fragment_mode_*, short_fragment_blast_* e read_rescue_*.",
+        "candidate_recovery_policy_role": "politica_declarada",
+        "dedup_without_umi": "disabled",
+        "dust": "yes",
+        "evidence_ceiling": "UNRESTRICTED",
+        "expected_target": "",
+        "host_accession": "",
+        "host_filter_bowtie2_mode": "not_applicable",
+        "host_filter_enabled": "false",
+        "host_filter_read_policy": "not_applicable",
+        "host_filter_samtools_flags": "not_applicable",
+        "host_filter_status": "unknown",
+        "host_index_kind": "not_applicable",
+        "host_index_prefix": "",
+        "host_min_alignment_rate": "unknown",
+        "host_name": "",
+        "locus_gap_bp": "100",
+        "minimum_base_quality": "20",
+        "minimum_mapq": "10",
+        "parameter_origin_code_note": "Códigos previstos: DEFAULT, USER, PRESET, EXTERNAL_UNVERIFIED. ADVISOR_RECOMMENDED está reservado e não é emitido. Nenhuma norma externa prescreve este campo. EXTERNAL_UNVERIFIED aqui também cobre valor lido de um manifesto quando o manifesto não diz se a escolha foi padrão, do usuário ou de um preset.",
+        "parameter_origin_convention": "convencao_do_projeto_sem_norma_externa",
+        "profile_id": "open-analysis",
+        "profile_sha256": "cce27a4ee719d5bae9f479a21ba95d2c5618c59937088d2fa98ab790b841ad6d",
+        "profile_version": "3.1",
+        "qc_adapter_r1": "unknown",
+        "qc_adapter_r2": "unknown",
+        "qc_min_length": "unknown",
+        "qc_minimum_overlap_bp": "unknown",
+        "qc_overlap_correction": "not_applicable",
+        "qc_paired_adapter_detection": "not_applicable",
+        "qc_qualified_quality_phred": "unknown",
+        "qc_status": "unknown",
+        "read_rescue_executed": "não verificado",
+        "read_rescue_origin": "ausente",
+        "read_rescue_reason": "o manifesto de perfil não registra resgate de reads e o fluxo não informou observação",
+        "read_rescue_requested": "não verificado",
+        "read_rescue_state": "não verificado",
+        "require_proper_pair_shotgun": "true",
+        "role": "sample",
+        "run_id": "diff-local-S2-dirty-sample",
+        "sample_id": "S2_dirty_sample",
+        "samtools_depth_filter": "-aa -q 20 -Q 10",
+        "samtools_view_filter": "-F 2304 -q 10",
+        "search_profile_manifest_sha256": "não verificado",
+        "search_profile_manifest_sha256_origin": "arquivo de manifesto não hasheado",
+        "shadow_mode": "false",
+        "short_arm_executed": "não verificado",
+        "short_fragment_blast_executed": "não verificado",
+        "short_fragment_blast_origin": "ausente",
+        "short_fragment_blast_reason": "manifesto de perfil de busca ausente; execução não verificada. Solicitação ausente não vira false.",
+        "short_fragment_blast_requested": "não verificado",
+        "short_fragment_blast_state": "não verificado",
+        "short_fragment_mode_executed": "não verificado",
+        "short_fragment_mode_origin": "ausente",
+        "short_fragment_mode_reason": "manifesto de perfil de busca ausente; execução não verificada. Solicitação ausente não vira false.",
+        "short_fragment_mode_requested": "não verificado",
+        "short_fragment_mode_state": "não verificado",
+        "soft_masking": "true",
+        "supplement_short_search_executed": "false",
+        "supplement_short_search_origin": "successful supplement_blast_routing artifact + external blastn-short TSV",
+        "supplement_short_search_query_count": "NA",
+        "supplement_short_search_raw_hit_rows": "NA",
+        "supplement_short_search_state": "not_run",
+        "umi_random_seed": "1",
+        "validation_domain": "PENDENTE DE DECISÃO DO AUTOR",
+        "validation_domain_not_evaluated": "Tarefa/uso, resolução taxonômica, catálogo e versão, plataforma/biblioteca, matrizes, significado de poucas reads, interferentes e custo dos erros não estão decididos. Esta execução não preenche esses campos."
+      },
+      "pipeline": {}
+    },
+    "parameter_origins": {
+      "evidence": {
+        "activation_policy_context": "public_policy",
+        "activation_record_id": "public_policy",
+        "activation_record_sha256": "public_policy",
+        "blast_database_sequence_count": "derived_or_tool_reported",
+        "blast_evalue": "derived_or_tool_reported",
+        "blast_execution_locus": "derived_or_tool_reported",
+        "blast_gapextend": "derived_or_tool_reported",
+        "blast_gapopen": "derived_or_tool_reported",
+        "blast_max_target_seqs": "derived_or_tool_reported",
+        "blast_parameter_origin": "derived_or_tool_reported",
+        "blast_parameter_origin_code": "derived_or_tool_reported",
+        "blast_parameter_source": "blast_routing_provenance",
+        "blast_router_executed": "derived_or_tool_reported",
+        "blast_search_complete": "derived_or_tool_reported",
+        "blast_search_complete_meaning": "derived_or_tool_reported",
+        "blast_tasks": "derived_or_tool_reported",
+        "blastn-short_penalty": "derived_or_tool_reported",
+        "blastn-short_reward": "derived_or_tool_reported",
+        "blastn-short_word_size": "derived_or_tool_reported",
+        "blastn_penalty": "derived_or_tool_reported",
+        "blastn_reward": "derived_or_tool_reported",
+        "blastn_word_size": "derived_or_tool_reported",
+        "bowtie2_mode": "derived_or_tool_reported",
+        "candidate_recovery_policy": "derived_or_tool_reported",
+        "candidate_recovery_policy_note": "derived_or_tool_reported",
+        "candidate_recovery_policy_role": "derived_or_tool_reported",
+        "dedup_without_umi": "derived_or_tool_reported",
+        "dust": "derived_or_tool_reported",
+        "evidence_ceiling": "public_policy",
+        "expected_target": "derived_or_tool_reported",
+        "host_accession": "derived_or_tool_reported",
+        "host_filter_bowtie2_mode": "derived_or_tool_reported",
+        "host_filter_enabled": "derived_or_tool_reported",
+        "host_filter_read_policy": "derived_or_tool_reported",
+        "host_filter_samtools_flags": "derived_or_tool_reported",
+        "host_filter_status": "derived_or_tool_reported",
+        "host_index_kind": "derived_or_tool_reported",
+        "host_index_prefix": "derived_or_tool_reported",
+        "host_min_alignment_rate": "derived_or_tool_reported",
+        "host_name": "derived_or_tool_reported",
+        "locus_gap_bp": "derived_or_tool_reported",
+        "minimum_base_quality": "derived_or_tool_reported",
+        "minimum_mapq": "derived_or_tool_reported",
+        "parameter_origin_code_note": "derived_or_tool_reported",
+        "parameter_origin_convention": "derived_or_tool_reported",
+        "profile_id": "public_policy",
+        "profile_sha256": "public_policy",
+        "profile_version": "public_policy",
+        "qc_adapter_r1": "derived_or_tool_reported",
+        "qc_adapter_r2": "derived_or_tool_reported",
+        "qc_min_length": "derived_or_tool_reported",
+        "qc_minimum_overlap_bp": "derived_or_tool_reported",
+        "qc_overlap_correction": "derived_or_tool_reported",
+        "qc_paired_adapter_detection": "derived_or_tool_reported",
+        "qc_qualified_quality_phred": "derived_or_tool_reported",
+        "qc_status": "derived_or_tool_reported",
+        "read_rescue_executed": "derived_or_tool_reported",
+        "read_rescue_origin": "derived_or_tool_reported",
+        "read_rescue_reason": "derived_or_tool_reported",
+        "read_rescue_requested": "derived_or_tool_reported",
+        "read_rescue_state": "derived_or_tool_reported",
+        "require_proper_pair_shotgun": "derived_or_tool_reported",
+        "role": "derived_or_tool_reported",
+        "run_id": "execution_context",
+        "sample_id": "execution_context",
+        "samtools_depth_filter": "derived_or_tool_reported",
+        "samtools_view_filter": "derived_or_tool_reported",
+        "search_profile_manifest_sha256": "derived_or_tool_reported",
+        "search_profile_manifest_sha256_origin": "derived_or_tool_reported",
+        "shadow_mode": "derived_or_tool_reported",
+        "short_arm_executed": "derived_or_tool_reported",
+        "short_fragment_blast_executed": "derived_or_tool_reported",
+        "short_fragment_blast_origin": "derived_or_tool_reported",
+        "short_fragment_blast_reason": "derived_or_tool_reported",
+        "short_fragment_blast_requested": "derived_or_tool_reported",
+        "short_fragment_blast_state": "derived_or_tool_reported",
+        "short_fragment_mode_executed": "derived_or_tool_reported",
+        "short_fragment_mode_origin": "derived_or_tool_reported",
+        "short_fragment_mode_reason": "derived_or_tool_reported",
+        "short_fragment_mode_requested": "derived_or_tool_reported",
+        "short_fragment_mode_state": "derived_or_tool_reported",
+        "soft_masking": "derived_or_tool_reported",
+        "supplement_short_search_executed": "derived_or_tool_reported",
+        "supplement_short_search_origin": "derived_or_tool_reported",
+        "supplement_short_search_query_count": "derived_or_tool_reported",
+        "supplement_short_search_raw_hit_rows": "derived_or_tool_reported",
+        "supplement_short_search_state": "derived_or_tool_reported",
+        "umi_random_seed": "derived_or_tool_reported",
+        "validation_domain": "derived_or_tool_reported",
+        "validation_domain_not_evaluated": "derived_or_tool_reported"
+      },
+      "pipeline": {}
+    },
+    "parameters": {
+      "activation_policy_context": "public",
+      "activation_record_id": "OPEN-ANALYSIS",
+      "activation_record_sha256": "ccee15c72417d1032dd8446e6e7bbcd542fcb7184834ad0de56bd4091c15185a",
+      "blast_database_sequence_count": "4",
+      "blast_evalue": "1000",
+      "blast_execution_locus": "internal_router",
+      "blast_gapextend": "2",
+      "blast_gapopen": "5",
+      "blast_max_target_seqs": "50",
+      "blast_parameter_origin": "roteador interno do Evidence; valores do perfil executado por blast_router.py nesta chamada",
+      "blast_parameter_origin_code": "PRESET",
+      "blast_parameter_source": "internal_composite_pipeline_complete",
+      "blast_router_executed": "true",
+      "blast_search_complete": "true",
+      "blast_search_complete_meaning": "true significa que o roteador interno do Evidence executou a busca composta. Não é identificação biológica e não descreve uma busca externa.",
+      "blast_tasks": "blastn-short=/dados/diff3/out/desktop/local/.staging/diff-local-S2-dirty-sample/blastn-short.tsv.gz,blastn=/dados/diff3/out/desktop/local/.staging/diff-local-S2-dirty-sample/blastn.tsv.gz",
+      "blastn-short_penalty": "-3",
+      "blastn-short_reward": "1",
+      "blastn-short_word_size": "7",
+      "blastn_penalty": "-3",
+      "blastn_reward": "2",
+      "blastn_word_size": "11",
+      "bowtie2_mode": "--very-sensitive-local",
+      "candidate_recovery_policy": "legacy_query_input",
+      "candidate_recovery_policy_note": "O nome fragment_recovery_20_100_v1, quando gravado, é o identificador da política declarada. Não afirma que o modo de fragmento curto, o BLAST curto ou o resgate tenham executado. Leia short_fragment_mode_*, short_fragment_blast_* e read_rescue_*.",
+      "candidate_recovery_policy_role": "politica_declarada",
+      "dedup_without_umi": "disabled",
+      "dust": "yes",
+      "evidence_ceiling": "UNRESTRICTED",
+      "expected_target": "",
+      "host_accession": "",
+      "host_filter_bowtie2_mode": "not_applicable",
+      "host_filter_enabled": "false",
+      "host_filter_read_policy": "not_applicable",
+      "host_filter_samtools_flags": "not_applicable",
+      "host_filter_status": "unknown",
+      "host_index_kind": "not_applicable",
+      "host_index_prefix": "",
+      "host_min_alignment_rate": "unknown",
+      "host_name": "",
+      "locus_gap_bp": "100",
+      "minimum_base_quality": "20",
+      "minimum_mapq": "10",
+      "parameter_origin_code_note": "Códigos previstos: DEFAULT, USER, PRESET, EXTERNAL_UNVERIFIED. ADVISOR_RECOMMENDED está reservado e não é emitido. Nenhuma norma externa prescreve este campo. EXTERNAL_UNVERIFIED aqui também cobre valor lido de um manifesto quando o manifesto não diz se a escolha foi padrão, do usuário ou de um preset.",
+      "parameter_origin_convention": "convencao_do_projeto_sem_norma_externa",
+      "profile_id": "open-analysis",
+      "profile_sha256": "cce27a4ee719d5bae9f479a21ba95d2c5618c59937088d2fa98ab790b841ad6d",
+      "profile_version": "3.1",
+      "qc_adapter_r1": "unknown",
+      "qc_adapter_r2": "unknown",
+      "qc_min_length": "unknown",
+      "qc_minimum_overlap_bp": "unknown",
+      "qc_overlap_correction": "not_applicable",
+      "qc_paired_adapter_detection": "not_applicable",
+      "qc_qualified_quality_phred": "unknown",
+      "qc_status": "unknown",
+      "read_rescue_executed": "não verificado",
+      "read_rescue_origin": "ausente",
+      "read_rescue_reason": "o manifesto de perfil não registra resgate de reads e o fluxo não informou observação",
+      "read_rescue_requested": "não verificado",
+      "read_rescue_state": "não verificado",
+      "require_proper_pair_shotgun": "true",
+      "role": "sample",
+      "run_id": "diff-local-S2-dirty-sample",
+      "sample_id": "S2_dirty_sample",
+      "samtools_depth_filter": "-aa -q 20 -Q 10",
+      "samtools_view_filter": "-F 2304 -q 10",
+      "search_profile_manifest_sha256": "não verificado",
+      "search_profile_manifest_sha256_origin": "arquivo de manifesto não hasheado",
+      "shadow_mode": "false",
+      "short_arm_executed": "não verificado",
+      "short_fragment_blast_executed": "não verificado",
+      "short_fragment_blast_origin": "ausente",
+      "short_fragment_blast_reason": "manifesto de perfil de busca ausente; execução não verificada. Solicitação ausente não vira false.",
+      "short_fragment_blast_requested": "não verificado",
+      "short_fragment_blast_state": "não verificado",
+      "short_fragment_mode_executed": "não verificado",
+      "short_fragment_mode_origin": "ausente",
+      "short_fragment_mode_reason": "manifesto de perfil de busca ausente; execução não verificada. Solicitação ausente não vira false.",
+      "short_fragment_mode_requested": "não verificado",
+      "short_fragment_mode_state": "não verificado",
+      "soft_masking": "true",
+      "supplement_short_search_executed": "false",
+      "supplement_short_search_origin": "successful supplement_blast_routing artifact + external blastn-short TSV",
+      "supplement_short_search_query_count": "NA",
+      "supplement_short_search_raw_hit_rows": "NA",
+      "supplement_short_search_state": "not_run",
+      "umi_random_seed": "1",
+      "validation_domain": "PENDENTE DE DECISÃO DO AUTOR",
+      "validation_domain_not_evaluated": "Tarefa/uso, resolução taxonômica, catálogo e versão, plataforma/biblioteca, matrizes, significado de poucas reads, interferentes e custo dos erros não estão decididos. Esta execução não preenche esses campos."
+    },
+    "pipeline_config_sha256": "",
+    "pipeline_version": "2.0.0-alpha.2",
+    "platform": "Linux-6.18.44-fc-v1422-x86_64-with-glibc2.39",
+    "schema_version": "2.0",
+    "software_version": "2.1.0+desktop.0.2.0",
+    "source_commit": "59f05e033f6a53fdd0a9b1368ddd3bba40942309",
+    "tools": {
+      "blastn": {
+        "executable": "/dados/blast217/pkg/bin/blastn",
+        "sha256": "0b88d4a00cb7fa579c203653151175b24c83d27fe240d420abe7b5261a3083d1",
+        "version": "blastn: 2.17.0+"
+      },
+      "bowtie2": {
+        "executable": "/usr/bin/bowtie2",
+        "sha256": "6cc7dd36fed65558ff9ade021072b16f990650900247c89f2937bfc779968440",
+        "version": "/usr/bin/bowtie2-align-s version 2.5.2"
+      },
+      "bowtie2-inspect": {
+        "executable": "/usr/bin/bowtie2-inspect",
+        "sha256": "8f2e33facb7d99803ccd37eda8e4742154c5dd7b4f568974aee307ef9c27145d",
+        "version": "/usr/bin/bowtie2-inspect-s version 2.5.2"
+      },
+      "fastp": {
+        "executable": "UNAVAILABLE",
+        "sha256": "UNAVAILABLE",
+        "version": "UNAVAILABLE"
+      },
+      "iqtree": {
+        "executable": "UNAVAILABLE",
+        "sha256": "UNAVAILABLE",
+        "version": "UNAVAILABLE"
+      },
+      "iqtree2": {
+        "executable": "UNAVAILABLE",
+        "sha256": "UNAVAILABLE",
+        "version": "UNAVAILABLE"
+      },
+      "mafft": {
+        "executable": "UNAVAILABLE",
+        "sha256": "UNAVAILABLE",
+        "version": "UNAVAILABLE"
+      },
+      "makeblastdb": {
+        "executable": "/dados/blast217/pkg/bin/makeblastdb",
+        "sha256": "407bf59ec36ee6444104a90f28eab282e374a0dfe4c7ffee89a65d82dc51c4bf",
+        "version": "makeblastdb: 2.17.0+"
+      },
+      "metaspades.py": {
+        "executable": "UNAVAILABLE",
+        "sha256": "UNAVAILABLE",
+        "version": "UNAVAILABLE"
+      },
+      "python3": {
+        "executable": "/usr/local/bin/python3.13",
+        "sha256": "3fff8e682225671f0ab9659e9a0f540f7c81491352004fc1397b16f57bed56ca",
+        "version": "Python 3.13.18"
+      },
+      "samtools": {
+        "executable": "/usr/bin/samtools",
+        "sha256": "e795122c091f1795179a57904087dbacc3106c90e8b2f65ec86c6714586b6861",
+        "version": "samtools 1.19.2"
+      },
+      "spades.py": {
+        "executable": "UNAVAILABLE",
+        "sha256": "UNAVAILABLE",
+        "version": "UNAVAILABLE"
+      },
+      "umi_tools": {
+        "executable": "UNAVAILABLE",
+        "sha256": "UNAVAILABLE",
+        "version": "UNAVAILABLE"
+      }
+    }
+  },
+  "reference_coverage": {
+    "biological_origin_confirmed": false,
+    "by_reference": [
+      {
+        "aligned_reference_bp": 350,
+        "reference_id": "GI2_TARGET_VIRUS_tgt",
+        "reference_intervals": "1601-1950",
+        "reference_length": 3000,
+        "segment": "unsegmented",
+        "status": "AVAILABLE"
+      }
+    ],
+    "unit": "UNION_REFERENCE_POSITIONS_PER_REFERENCE_SEGMENT"
+  },
+  "reported_conclusion": "CANDIDATES_FOR_REVIEW",
+  "run_id": "diff-local-S2-dirty-sample",
+  "sample_id": "S2_dirty_sample",
+  "schema_version": "2.0",
+  "scientific_revision": "scientific_review_20261202_v1",
+  "shadow_mode": false,
+  "specificity": {
+    "status": "TARGET_SPECIFIC"
+  },
+  "specificity_status": "TARGET_SPECIFIC",
+  "validation_domain": "PENDENTE DE DECISÃO DO AUTOR",
+  "validation_domain_not_evaluated": "Tarefa/uso, resolução taxonômica, catálogo e versão, plataforma/biblioteca, matrizes, significado de poucas reads, interferentes e custo dos erros não estão decididos. Esta execução não preenche esses campos."
+}

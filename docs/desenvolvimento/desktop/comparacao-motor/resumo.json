@@ -43,7 +43,7 @@
    "coverage.tsv": "igual (5 linhas)",
    "template_lineage.tsv": "igual (165 linhas)"
   },
-  "diferencas_json": 14
+  "diferencas_json": 7
  },
  {
   "banco": "local",
@@ -73,8 +73,8 @@
    "cand_status": [
     "GI2_TARGET_VIRUS_tgt:TARGET_SPECIFIC:QUALIFIED"
    ],
-   "unique_templates": 0,
-   "breadth_1x": 0.0
+   "unique_templates": null,
+   "breadth_1x": null
   },
   "tabelas": {
    "blastn-short.tsv": "igual (0 linhas)",
@@ -87,7 +87,7 @@
    "coverage.tsv": "igual (1 linhas)",
    "template_lineage.tsv": "igual (1 linhas)"
   },
-  "diferencas_json": 62
+  "diferencas_json": 8
  },
  {
   "banco": "local",
@@ -113,8 +113,8 @@
    "qualification": "NOT_QUALIFIED",
    "exploratory": 3,
    "cand_status": [],
-   "unique_templates": 0,
-   "breadth_1x": 0.0
+   "unique_templates": null,
+   "breadth_1x": null
   },
   "tabelas": {
    "blastn-short.tsv": "igual (0 linhas)",
@@ -127,7 +127,7 @@
    "coverage.tsv": "igual (4 linhas)",
    "template_lineage.tsv": "igual (1 linhas)"
   },
-  "diferencas_json": 16
+  "diferencas_json": 3
  },
  {
   "banco": "local",
@@ -157,8 +157,8 @@
    "cand_status": [
     "GI2_TARGET_VIRUS_tgt:AMBIGUOUS:NOT_QUALIFIED"
    ],
-   "unique_templates": 0,
-   "breadth_1x": 0.0
+   "unique_templates": null,
+   "breadth_1x": null
   },
   "tabelas": {
    "blastn-short.tsv": "igual (0 linhas)",
@@ -171,7 +171,7 @@
    "coverage.tsv": "igual (1 linhas)",
    "template_lineage.tsv": "igual (1 linhas)"
   },
-  "diferencas_json": 28
+  "diferencas_json": 5
  },
  {
   "banco": "local",
@@ -207,8 +207,8 @@
     "GI2_TARGET_VIRUS_tgt:TARGET_SPECIFIC:NOT_QUALIFIED",
     "GI2_TARGET_VIRUS_tgt:TARGET_SPECIFIC:NOT_QUALIFIED"
    ],
-   "unique_templates": 0,
-   "breadth_1x": 0.0
+   "unique_templates": null,
+   "breadth_1x": null
   },
   "tabelas": {
    "blastn-short.tsv": "igual (89 linhas)",
@@ -221,7 +221,7 @@
    "coverage.tsv": "igual (1 linhas)",
    "template_lineage.tsv": "igual (1 linhas)"
   },
-  "diferencas_json": 144
+  "diferencas_json": 5
  },
  {
   "banco": "local",
@@ -251,8 +251,8 @@
    "cand_status": [
     "GI2_TARGET_VIRUS_tgt:TARGET_SPECIFIC:QUALIFIED"
    ],
-   "unique_templates": 0,
-   "breadth_1x": 0.0
+   "unique_templates": null,
+   "breadth_1x": null
   },
   "tabelas": {
    "blastn-short.tsv": "igual (0 linhas)",
@@ -265,7 +265,7 @@
    "coverage.tsv": "igual (1 linhas)",
    "template_lineage.tsv": "igual (1 linhas)"
   },
-  "diferencas_json": 29
+  "diferencas_json": 7
  },
  {
   "banco": "local",
@@ -291,8 +291,8 @@
    "qualification": "NOT_QUALIFIED",
    "exploratory": 2,
    "cand_status": [],
-   "unique_templates": 0,
-   "breadth_1x": 0.0
+   "unique_templates": null,
+   "breadth_1x": null
   },
   "tabelas": {
    "blastn-short.tsv": "igual (0 linhas)",
@@ -305,7 +305,7 @@
    "coverage.tsv": "igual (1 linhas)",
    "template_lineage.tsv": "igual (1 linhas)"
   },
-  "diferencas_json": 29
+  "diferencas_json": 3
  },
  {
   "banco": "local",
@@ -331,8 +331,8 @@
    "qualification": "NOT_QUALIFIED",
    "exploratory": 0,
    "cand_status": [],
-   "unique_templates": 0,
-   "breadth_1x": 0.0
+   "unique_templates": null,
+   "breadth_1x": null
   },
   "tabelas": {
    "blastn-short.tsv": "igual (0 linhas)",
@@ -345,7 +345,7 @@
    "coverage.tsv": "igual (1 linhas)",
    "template_lineage.tsv": "igual (1 linhas)"
   },
-  "diferencas_json": 13
+  "diferencas_json": 3
  },
  {
   "banco": "ncbi",
@@ -391,7 +391,7 @@
    "coverage.tsv": "igual (5 linhas)",
    "template_lineage.tsv": "igual (165 linhas)"
   },
-  "diferencas_json": 14
+  "diferencas_json": 7
  },
  {
   "banco": "ncbi",
@@ -421,8 +421,8 @@
    "cand_status": [
     "NC_900001.1:TARGET_SPECIFIC:QUALIFIED"
    ],
-   "unique_templates": 0,
-   "breadth_1x": 0.0
+   "unique_templates": null,
+   "breadth_1x": null
   },
   "tabelas": {
    "blastn-short.tsv": "igual (0 linhas)",
@@ -435,7 +435,7 @@
    "coverage.tsv": "igual (1 linhas)",
    "template_lineage.tsv": "igual (1 linhas)"
   },
-  "diferencas_json": 62
+  "diferencas_json": 8
  },
  {
   "banco": "ncbi",
@@ -461,8 +461,8 @@
    "qualification": "NOT_QUALIFIED",
    "exploratory": 3,
    "cand_status": [],
-   "unique_templates": 0,
-   "breadth_1x": 0.0
+   "unique_templates": null,
+   "breadth_1x": null
   },
   "tabelas": {
    "blastn-short.tsv": "igual (0 linhas)",
@@ -475,7 +475,7 @@
    "coverage.tsv": "igual (4 linhas)",
    "template_lineage.tsv": "igual (1 linhas)"
   },
-  "diferencas_json": 16
+  "diferencas_json": 3
  },
  {
   "banco": "ncbi",
@@ -505,8 +505,8 @@
    "cand_status": [
     "NC_900001.1:AMBIGUOUS:NOT_QUALIFIED"
    ],
-   "unique_templates": 0,
-   "breadth_1x": 0.0
+   "unique_templates": null,
+   "breadth_1x": null
   },
   "tabelas": {
    "blastn-short.tsv": "igual (0 linhas)",
@@ -519,7 +519,7 @@
    "coverage.tsv": "igual (1 linhas)",
    "template_lineage.tsv": "igual (1 linhas)"
   },
-  "diferencas_json": 28
+  "diferencas_json": 5
  },
  {
   "banco": "ncbi",
@@ -555,8 +555,8 @@
     "NC_900001.1:TARGET_SPECIFIC:NOT_QUALIFIED",
     "NC_900001.1:TARGET_SPECIFIC:NOT_QUALIFIED"
    ],
-   "unique_templates": 0,
-   "breadth_1x": 0.0
+   "unique_templates": null,
+   "breadth_1x": null
   },
   "tabelas": {
    "blastn-short.tsv": "igual (89 linhas)",
@@ -569,7 +569,7 @@
    "coverage.tsv": "igual (1 linhas)",
    "template_lineage.tsv": "igual (1 linhas)"
   },
-  "diferencas_json": 144
+  "diferencas_json": 5
  },
  {
   "banco": "ncbi",
@@ -599,8 +599,8 @@
    "cand_status": [
     "NC_900001.1:TARGET_SPECIFIC:QUALIFIED"
    ],
-   "unique_templates": 0,
-   "breadth_1x": 0.0
+   "unique_templates": null,
+   "breadth_1x": null
   },
   "tabelas": {
    "blastn-short.tsv": "igual (0 linhas)",
@@ -613,7 +613,7 @@
    "coverage.tsv": "igual (1 linhas)",
    "template_lineage.tsv": "igual (1 linhas)"
   },
-  "diferencas_json": 29
+  "diferencas_json": 7
  },
  {
   "banco": "ncbi",
@@ -639,8 +639,8 @@
    "qualification": "NOT_QUALIFIED",
    "exploratory": 2,
    "cand_status": [],
-   "unique_templates": 0,
-   "breadth_1x": 0.0
+   "unique_templates": null,
+   "breadth_1x": null
   },
   "tabelas": {
    "blastn-short.tsv": "igual (0 linhas)",
@@ -653,7 +653,7 @@
    "coverage.tsv": "igual (1 linhas)",
    "template_lineage.tsv": "igual (1 linhas)"
   },
-  "diferencas_json": 29
+  "diferencas_json": 3
  },
  {
   "banco": "ncbi",
@@ -679,8 +679,8 @@
    "qualification": "NOT_QUALIFIED",
    "exploratory": 0,
    "cand_status": [],
-   "unique_templates": 0,
-   "breadth_1x": 0.0
+   "unique_templates": null,
+   "breadth_1x": null
   },
   "tabelas": {
    "blastn-short.tsv": "igual (0 linhas)",
@@ -693,6 +693,6 @@
    "coverage.tsv": "igual (1 linhas)",
    "template_lineage.tsv": "igual (1 linhas)"
   },
-  "diferencas_json": 13
+  "diferencas_json": 3
  }
 ]

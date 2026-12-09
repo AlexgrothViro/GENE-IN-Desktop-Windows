@@ -2,6 +2,51 @@
 
 A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
 
+## 09/12/2026 — achado 6: um só contrato para métrica não medida
+
+O autor pediu também a correção do achado 6. Base: Desktop `82ebe8e`, Motor `bffea3d`.
+
+### Antes, depois e motivo
+
+- **Antes:** o Motor gravava `0` em métrica não medida (suporte, cobertura, contagem de promoção, concordância de montagem), e o validador dele exigia esse `0`. Por isso recusava todo documento do Desktop, que grava `null`. O Desktop já lia os documentos do Motor como documentos antigos.
+- **Depois:** o Motor adota o contrato do Desktop.
+  - `classify_sample.py` grava `null` e declara `metrics.unavailable_metric_encoding = "null"`.
+  - `evidence_contract.py` é o mesmo arquivo nos dois: recusa `0` onde o documento declara `null`, e aceita `0` em documento sem o campo. Isso cobre os documentos antigos do Motor, inclusive os da candidata 2.1.0 gerados antes desta mudança.
+  - Leitores do Motor que viam o `0`: o gráfico do painel deixa de converter `null` em zero (`number()` em `charts.js`, como no Desktop); o resumo de promoção grava `null`; o laudo mostra "não avaliado" na linha dos gates de promoção. Os textos das ressalvas e o domínio de validação continuam próprios de cada aplicativo.
+- **Motivo:** um zero que não foi medido já tinha aprovado controles no lote (achado 3). Com o mesmo contrato, um aplicativo lê os resultados do outro sem converter ausência em medição.
+
+Nenhuma busca, regra, limiar ou veredito mudou. Muda só como o Motor grava o que não foi medido.
+
+### Testes
+
+| Teste | Na revisão anterior | Agora |
+|---|---|---|
+| `scripts/tests/evidence/test_cross_document_contract.py` (4), idêntico nos dois, com um documento real de cada aplicativo como fixture (cenário S2 da comparação, caminhos locais trocados por neutros) | Motor `bffea3d`: 3 falham. Recusa o documento do Desktop (`must be numeric`), grava `0` e não recusa `0` no documento `null`. Só o documento antigo do Motor passa | 4 passam nos dois |
+| `dashboard/tests/js_modules.test.mjs`, teste novo do gráfico de suporte com `null`, nos dois | Motor: falha, porque o gráfico recebia três zeros | Passa nos dois |
+| Motor: `test_sample_classes`, `test_alpha2_regressions`, `test_scientific_corrections`, `test_evidence_analytics` | Esperavam `0` | Esperam `null` e a recusa de `0` com o marcador |
+| `comparacao-motor/contrato_cruzado.py` sobre os 64 documentos das duas rodadas (antes e depois da mudança) | Validador do Motor `bffea3d`: 16 de 64 aceitos (só os próprios documentos antigos) | Desktop: 64 de 64; Motor: 64 de 64 |
+
+### Comparação repetida
+
+- **Cenários:** nos 16, os vereditos, as métricas e as 9 tabelas são iguais. As diferenças de JSON entre os documentos caíram de 14–144 por cenário para 3–8. Sobram só o texto das ressalvas e os campos `validation_domain` e `validation_domain_not_evaluated`, que só existem no Desktop.
+- **Lotes:** os três continuam com tabelas idênticas byte a byte entre os dois. No lote `ideal`, a amostra termina `CONTROL_NOT_DETECTED` nos dois.
+- O `resumo.json` é desta rodada.
+
+### Verificação
+
+| Verificação | Desktop | Motor |
+|---|---|---|
+| `pytest scripts/tests tests` | 975 passaram, 3 ignorados (antes 971) | 936 passaram, 4 ignorados (antes 932) |
+| `unittest desktop/tests` | OK | — |
+| `npm test` (desktop) | 57 passaram, 11 ignorados | — |
+| `node --test dashboard/tests` | 39 passaram | 35 passaram |
+| `shellcheck --severity=warning` | scripts de `comparacao-motor/` sem aviso | — |
+
+### Limites
+
+- Fora do contrato do documento, as diferenças intencionais continuam (seção da comparação): armazenamento `.tsv.gz` no Desktop e importação do Builder por pasta no Motor, entre outras. O painel de um aplicativo não foi testado abrindo uma pasta de execução do outro; o teste cruzado cobre o validador e a exportação do documento.
+- Os demais limites da rodada anterior continuam.
+
 ## 09/12/2026 — correções da comparação Desktop × Motor
 
 O autor pediu para corrigir os achados 1 a 5 da comparação (seção abaixo). Cada achado tem um teste que o reproduz e o registro de antes, depois e motivo.
@@ -66,7 +111,7 @@ Ferramentas instaladas como na rodada anterior: BLAST+ 2.12.0, Bowtie2 2.5.2 e s
 
 - Continuam os limites da comparação: dados sintéticos de um alvo e uma semente, Bowtie2 e samtools fora das versões fixadas e o lote rodado pelos scripts. Somam-se a eles o `tests/test_batch.py` do Motor e o `test_etapa5` dos dois.
 - Nenhum dado real foi reprocessado. A regra 5 muda o resultado de lotes reais com negativo limpo, que antes ficavam `NOT_EVALUATED` e agora podem chegar a `DETECTED`. Vale repetir um lote real conhecido antes da entrega.
-- Achado 6 em aberto: os documentos de um repositório ainda não são lidos pelo outro.
+- Achado 6 em aberto nesta rodada: os documentos de um repositório ainda não eram lidos pelo outro. Corrigido na rodada seguinte (seção acima).
 
 ## 09/12/2026 — comparação científica Desktop × Motor
 
