@@ -2,9 +2,69 @@
 
 A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
 
+## 08/12/2026 — regressão local da candidata 7723ed2
+
+Passaram 288 testes automatizados (58 Desktop no Windows, 37 JavaScript do painel, 78 Python do Desktop, 114 do backend e 1 cenário do instalador opcional do Builder no WSL) e 24 verificações de navegação e saídas no Chromium de teste. No primeiro percurso, o Chrome do computador inseriu tentativas de carregamento do antivírus que o teste bloqueou. A repetição no Chromium isolado passou também na checagem de rede.
+
+No Electron, as três falhas simuladas de preparação de banco, por limite, retorno vazio e indisponibilidade, exibiram os diagnósticos e recuperaram o formulário enquanto preservavam os arquivos anteriores. O teste de falha durante uma análise manteve o parcial após reabrir e exportou o laudo da reexecução. As duas análises com o controle totalmente artificial executaram no WSL e exportaram pelo Windows, com e sem decoy. As duas conservaram 3.800 de 4.800 leituras e apresentaram os resultados de especificidade correspondentes.
+
+O executável, `app.asar`, `source.tar` e `build.json` extraídos do instalador corresponderam à construção verificada. SHA-256 do instalador `6da7c089e2758b3cfc89e946d446c5ca4f900431cf6b7d1105a46e7ad94620c0`. O caso em Windows limpo e a atualização sobre dados reais ficaram fora desta rodada. O código e o instalador permanecem na mesma candidata. As evidências estão em `verificacao/regressao-desktop-7723ed2` no workspace.
+
+### Atualização local da candidata 7723ed2
+
+O NSIS de `7723ed23aad8a30f538e267ab3d2fbbe5e3f1add` atualizou a instalação local de `7e95033` com código de saída 0. O `build.json`, `app.asar` e `source.tar` instalados conferiram com o recibo da candidata. A fonte corrigida foi ativada na mesma distribuição WSL, reutilizando o prefixo e o esquema de dados.
+
+O perfil principal estava vazio tanto antes como depois. Em um perfil separado de QA, o inventário de metadados foi idêntico antes e depois de ativar a nova fonte e incluiu dois FASTQ artificiais, um marcador fictício de banco e seis laudos de teste. Os inventários incluem caminho relativo, tamanho e data de modificação dos arquivos.
+
+No executável instalado, uma resposta fictícia de 25.001 registros frente ao limite de 20.000 exibiu o diagnóstico e a ação **Voltar à seleção do banco**. A ação retornou ao campo com o texto preservado. O teste isolou o aviso no navegador interno do aplicativo, sem executar a consulta externa.
+
+## 08/12/2026 — retorno do assistente após limite do banco
+
+A versão anterior apresentava uma falha genérica de entrada e oferecia reexecução da amostra ao exceder o limite na preparação do banco. A correção ficou no commit `7723ed23aad8a30f538e267ab3d2fbbe5e3f1add`. O painel exibe as duas contagens e oferece **Voltar à seleção do banco**, com o rascunho vinculado ao job. A ação de reexecutar a amostra continua nos percursos de análise.
+
+No reteste em Electron Windows e WSL, uma resposta fictícia retornou 25.001 registros e o limite foi 20.000. O preparo preservou os arquivos anteriores, não atingiu a etapa de download e o botão recuperou os campos após recarregar a página. Um campo obrigatório vazio foi identificado na própria interface. Passaram 37 testes JavaScript, 11 testes do estado dos jobs e 5 testes de integridade de transferência. O roteiro usou ferramentas de rede simuladas e registrou `reteste.json` em `verificacao/erro-limite-banco`.
+
+## 08/12/2026 — controle artificial ruidoso com processamento real
+
+No Gene-In Desktop 0.2.0 (`7e95033`), o Electron no Windows abriu o painel e submeteu o controle fictício `QA-CONTROLE-RUIDOSO` ao executor real no WSL. O perfil isolado usou somente sequências e referências artificiais, sem consulta a bancos externos. Foram importados uma vez 2.400 pares, dos quais 500 continham leituras de baixa qualidade. Em cada execução, o fastp recebeu 4.800 leituras, conservou 3.800 e descartou 1.000 por baixa qualidade. Os hashes de R1/R2 permaneceram iguais nas duas execuções.
+
+- Sem decoy (`421d0da70ad94a6ab31cea57e589879e`), o laudo registrou um candidato fictício para revisão, com especificidade não avaliada.
+- Com decoy (`8cabc3809fe64c0fbd24464ef5fc5437`), o laudo manteve um candidato fictício para revisão, com atribuição específica à referência artificial do ensaio.
+- Os dois laudos Markdown foram baixados no Electron. O comparador apresentou a configuração de cada execução. O backend concluiu com ressalvas esperadas de remapeamento, cobertura e ausência de controles de lote. O remapeamento foi desligado nas duas execuções para isolar a comparação.
+
+O roteiro de QA inicialmente aguardava uma resposta HTTP quando as opções estavam desligadas. Essa conferência ocorre localmente na interface. O roteiro passou a aguardar a confirmação exibida pelo painel. O reteste passou sem mudança no código do produto. Os laudos e `comparacao.json` estão em `verificacao/e2e-controle-ruidoso/exports/d2cb3d3b` no workspace de verificação.
+
+## 08/12/2026 — fechamento local e recuperação de falha
+
+**Aprovada para entrega local.** Gene-In Desktop 0.2.0 do commit `7e95033c2408db43d165acc17070d08d4a29862c`. Instalador Windows x64 SHA-256 `723d9349a4be3f304216ce6b75e442291ae0c6352c3bda19a8217f5e276d144a`. `app.asar` e `source.tar` da instalação conferiram com o recibo. Os arquivos do painel, servidor, fila e gerenciador usados no perfil isolado conferiram byte a byte com a fonte instalada.
+
+| Verificação | Resultado |
+| --- | --- |
+| Aplicativo instalado | O painel do perfil de QA foi encerrado pela tela de preparação com confirmação de preservação de dados. **Abrir Gene-In** abriu uma nova janela com **Ambiente Pronto** e o Histórico carregou pelo WSL. |
+| Falha e preservação | A execução `13b7e7cc64c348b89a2ae038a6258ac2` gravou um QC JSON fictício e um log, depois encerrou na etapa simulada de montagem (`assembly`) com código `23`. O painel exibiu a falha e as saídas parciais. Os downloads tiveram os mesmos SHA-256 antes de fechar, após reabrir pelo Histórico e após reexecutar. O painel não ofereceu laudo final, conclusão de ausência de candidatos ou link para o R1 limpo ausente nessa tentativa. |
+| Reexecução | **Revisar e reexecutar** reaproveitou a amostra `QA-E2E-a1409241`, os arquivos de entrada e todos os parâmetros submetidos, inclusive o decoy fictício. Após confirmação, a nova execução `4cd7e5cfec2545fdaf939c623a34e878` concluiu e exportou o laudo Markdown. |
+| Com e sem decoy | Mesma amostra e mesmos SHA-256 de entrada. Laudos de `qa-sim-off-214000e0` e `qa-sim-on-e93a1fc5` diferiram apenas em ID, `competition_enabled` e prefixo fictício do banco. O comparador exibiu os dois estados correspondentes. |
+| Testes automatizados | 36 testes JavaScript do painel passaram. No Desktop, 58 passaram, nenhum falhou e 1 teste opcional do Builder foi ignorado. |
+
+A simulação de recuperação usou a fila e o gerenciador de jobs do produto com um subprocesso fictício. O primeiro ensaio já preservava os arquivos, mas o simulador não marcava a etapa em que parou. O roteiro passou a marcar o controle de qualidade como concluído e a montagem como em andamento antes da falha. O reteste passou sem exigir correção no código do produto. A aprovação cobre os percursos locais de software com entradas e laudos fictícios.
+
+Os comprovantes estão na pasta `verificacao/e2e-simulado-decoy/exports` do workspace de verificação. Arquivos `abertura-instalada-7e95033.json`, `recuperacao-a1409241/recuperacao.json` e `1870a0c7/comparacao.json`, acompanhados dos respectivos downloads.
+
+## 08/12/2026 — execução simulada de ponta a ponta com e sem decoy
+
+A cópia isolada do aplicativo usou os recursos verificados da candidata `7e95033` no Electron Windows. O executor de teste simulou apenas a etapa de processamento. A amostra fictícia `QA-E2E-4faec1b6` foi importada uma vez e reselecionada no segundo trabalho. A interface submeteu e acompanhou os dois trabalhos até Concluída. O aplicativo abriu os resultados, exportou os laudos pelo gerenciador de downloads do Electron e mostrou os dois estados do banco competitivo no comparador.
+
+- Sem decoy, `qa-sim-off-04f91d13` registrou `competition_enabled=False` e prefixo vazio. Laudo de 8805 bytes, SHA-256 `986c272b645eb5423bda99c9d8be22800c33ad2513da6ac2ee6b253b6d4677df`.
+- Com decoy, `qa-sim-on-9660d7c3` registrou `competition_enabled=True` e o prefixo fictício `/fixture/banco-decoy`. Laudo de 8823 bytes, SHA-256 `cf0b20d5f9ba547eafc5406213a36f45b1d60373d72d8a9146cbf3ded54032ed`.
+- Os dois SHA-256 de entrada e o desfecho fictício sem sinal recuperado coincidiram. A comparação textual dos laudos apontou diferenças no ID, no parâmetro do decoy e no prefixo do banco. A validação recusou a configuração incompleta e depois um caminho fictício inválido, antes de aceitar os valores do ensaio.
+
+A primeira tentativa do roteiro esperava que a amostra permanecesse selecionada depois da atualização da página de resultados. O roteiro passou a reselecionar explicitamente a mesma amostra na segunda análise. As duas submissões e exportações passaram em seguida. O ensaio cobre o ciclo de software e a rastreabilidade, incluindo o salvamento nativo com destino definido pelo teste.
+
 ## 08/12/2026 — rastreabilidade do decoy no comparador
 
 Foram conferidos dois resultados de teste introduzidos no perfil isolado com a mesma amostra fictícia, sem candidatos. Os laudos registraram a configuração informada. O comparador nativo da candidata a16d27c não exibia essa configuração e usava uma mensagem de compatibilidade genérica. A tabela passou a mostrar o estado do banco competitivo a partir da proveniência registrada de cada execução. Registros antigos sem o campo recebem o estado Não registrado. A mensagem de compatibilidade identifica versões e políticas. Os 36 testes JavaScript do painel passaram, incluindo a regressão dos três estados. O ensaio cobre a apresentação e a rastreabilidade da configuração. Sensibilidade, especificidade e efeito biológico do decoy não foram medidos.
+
+Reteste nativo da candidata `7e95033` instalada com o mesmo perfil. O comparador exibiu **Configurado** e **Sem banco configurado** nas linhas respectivas. Os dois casos fictícios mostraram zero candidatos e cobertura não medida. A revisão do assistente mostrou os campos do banco somente quando o decoy foi selecionado.
 
 ## 08/12/2026 — aceite do painel e do laudo pelo aplicativo Windows
 
