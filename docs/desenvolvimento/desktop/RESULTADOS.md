@@ -2,6 +2,86 @@
 
 A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
 
+## 09/12/2026 — comparação científica Desktop × Motor
+
+Comparação pedida pelo autor depois da revisão de `a4a2ec9`. Ela usou o Desktop em `964f6f2` e o Motor em `3c0771a` (branch do PR #1). Foi feita em duas partes: leitura do código científico regra a regra e execução das duas implementações com as mesmas entradas. Os scripts e o resumo estão em `comparacao-motor/`. Nada no código foi alterado nesta rodada.
+
+### Método
+
+- **Código:** foram comparados todos os arquivos de `scripts/evidence`, `scripts/pipeline` e `config` que diferem. Desde a base comum (`e6a9b1c` do Motor = `c4da44a`), só o Desktop alterou o código científico: o Motor mudou apenas painel, banco, laudo e validação de entrada.
+- **Execução:** foram 8 cenários sintéticos (semente fixa) com dois bancos competitivos. Um usa IDs locais, como o painel de `build_competitive_db.sh`. O outro usa accessions do NCBI, montado com `makeblastdb -parse_seqids`.
+- **Cenários:**
+  - S1, positivo limpo com reads;
+  - S2, amostra suja com hospedeiro, bactéria, vírus 5% divergente e quimera de 15 pb;
+  - S3, negativo sujo com reads;
+  - S4, bloco idêntico entre o alvo e o vírus vizinho;
+  - S5, só fragmentos curtos;
+  - S6, fita reversa;
+  - S7, contig mais próximo do não-alvo;
+  - S8, zero contigs.
+- **Ferramentas:** BLAST+ 2.17.0, a versão fixada no ambiente, extraída do pacote bioconda `blast-2.17.0-h66d330f_0`. Bowtie2 2.5.2 e samtools 1.19.2 do Ubuntu; o ambiente fixa 2.5.5 e 1.24.
+- **Lote:** `collect_batch_metrics.py`, `evaluate_controls.py` e `apply_control_status.py` de cada repositório, sobre as próprias execuções.
+
+### Iguais nos dois
+
+- `evidence_profiles.json`, `evidence_activation.json` e `analysis_profiles.json` são idênticos byte a byte.
+- Os parâmetros do BLAST são os mesmos, assim como o QC padrão (20 pb e Phred 20).
+- O coletor de candidatos tem as mesmas regras: reads de 20–100 pb, não montadas a partir de 20 pb e teto de 250.000.
+- A competição, os loci, a qualificação e os rótulos do veredito têm a mesma lógica.
+- **Com IDs locais, os 8 cenários deram o mesmo veredito nos dois.** As 9 tabelas de cada cenário são idênticas linha a linha: BLAST, fragmentos, HSP, competição, loci, suporte, cobertura e linhagem.
+- No JSON da evidência, as diferenças são só de forma:
+  - métrica não medida grava `null` no Desktop e `0` no Motor;
+  - os textos das ressalvas diferem;
+  - o Desktop tem os campos `validation_domain` e `unavailable_metric_encoding`.
+
+### Achados
+
+| # | Lado | Achado | Evidência | Gravidade |
+|---|---|---|---|---|
+| 1 | Motor | Sem a correção de identidade do NCBI (Desktop, 10/11/2026). Com banco competitivo montado com `-parse_seqids` sobre accessions, o BLAST 2.17 devolve `ref\|NC_900001.1\|`, que não casa com os rótulos. | Reproduzido. S1 e S3 (com reads) abortam com `locus … references unknown sequence ref\|NC_900001.1\|`. Sem reads, todos os hits ficam sem rótulo e a especificidade fica `NOT_EVALUATED`. No S2, contigs de hospedeiro (`NC_900003.1`) e de bactéria viram candidatos qualificados. No S7, o veredito vira `REVIEW` em vez de `NO_SIGNAL`. No S6, o locus do alvo deixa de qualificar. O painel de `build_competitive_db.sh` (IDs `GI2_…`) e o banco de perfil (sem `-parse_seqids`) não são afetados. | Alta quando ocorre |
+| 2 | Motor | O controle positivo usa o maior suporte da biblioteca, e não o suporte do alvo declarado (corrigido no Desktop em 10/11/2026). | Reproduzido. O positivo do S1 declarado para o vírus vizinho, sem suporte, fica `QUALIFIED` com 58 RPM de outro vírus. No Desktop: `NA` e `NOT_QUALIFIED`. | Alta |
+| 3 | Motor | Suporte não medido gravado como `0` entra no lote como medição. | Reproduzido. A amostra suja (S2), sem reads e portanto sem remapeamento, recebe RPM 0 e `CONTROL_NOT_DETECTED`, que conta como controle aprovado, e termina **`DETECTED`**. No Desktop termina `REVIEW` com controle `NOT_EVALUATED`. | Alta |
+| 4 | Motor | No resgate, o spot `.1`/`.2` do SRA é tomado como marca de mate (corrigido no Desktop, `f86b779`). | Reproduzido com o trecho AWK do Motor isolado: 10 registros, 8 cabeçalhos únicos. Os spots 1 e 2 de R1 e R2 colidem e a checagem de unicidade aborta o resgate. Todo arquivo pareado do SRA tem esses spots. Desktop: 10 únicos. | Média |
+| 5 | Desktop | Controle negativo limpo bloqueia o veredito do lote. O coletor grava `NA` quando o negativo não tem locus do alvo, e o avaliador não compara com `NA`. | Reproduzido. Amostra com 58 RPM medidos e negativo sem sinal do alvo resultam em `NOT_EVALUATED` (`MISSING_NORMALIZED_READ_SUPPORT`). No Motor: `CONTROL_NOT_DETECTED`. Os testes do Desktop cobrem o avaliador com `0` no negativo, mas o coletor nunca produz `0` quando falta locus. Assim, o caso mais comum de lote bom não chega a `DETECTED`. | Média-alta |
+| 6 | Ambos | Contratos de documento divergentes. O validador do Motor exige `0` em métrica de candidato não medida e recusaria um documento do Desktop (`null`). O Desktop aceita o `0` do Motor como documento antigo. | Lido no código (`evidence_contract.py`); não executado. | Baixa enquanto um não lê os resultados do outro |
+
+Diferenças intencionais, sem efeito no veredito:
+
+- Só no Desktop:
+  - evidência graduada no laudo;
+  - armazenamento `.tsv.gz` e estimativas de disco com compressão;
+  - Builder como montador;
+  - origem de cada parâmetro na proveniência.
+- Só no Motor:
+  - importação de pasta do Builder (`--builder-dir`);
+  - `GENEIN_ALLOW_TEST_PARAMS`, que aceita um perfil alterado marcado como `EXPERIMENTAL_UNFROZEN_TEST`.
+
+### Testes que só rodam com as ferramentas reais
+
+Com BLAST+ 2.12.0, Bowtie2 2.5.2 e samtools 1.19.2 do Ubuntu instalados, os testes que exigem essas ferramentas passaram a rodar. Sem elas, esses testes eram ignorados aqui e também no job `engineering` da CI, que roda a suíte geral sem instalar essas ferramentas.
+
+Um deles falhava nos dois repositórios: `test_real_host_filter_drops_entire_pair_if_one_mate_maps_host`. Os dois mates não-hospedeiro do dado sintético eram idênticos (75 N com a mesma qualidade). A nova recusa de R1 e R2 com os mesmos registros, de `99a3c3c` no Desktop e `7c32434` no Motor, rejeitava a saída do filtro. A recusa está correta e o defeito era do dado de teste. O mate R2 não-hospedeiro passou a ter uma sequência própria. A regra de validação não mudou.
+
+| Repositório | Antes da correção | Depois |
+|---|---|---|
+| Desktop (`scripts/tests` e `tests`) | 964 passaram, 1 falha, 3 ignorados | 965 passaram, 3 ignorados |
+| Motor (`scripts/tests` e `tests`) | 1 falha em `test_host_filter.py` | 909 passaram, 4 ignorados (fastp real e ferramentas do Builder) |
+
+### Recomendações (não aplicadas nesta rodada)
+
+- **Motor:** levar as correções 1 a 4 do Desktop, cada uma com o teste que reproduz o achado.
+  - Para o achado 3, é preciso decidir antes: o Motor adota `null` para métrica não medida, como o Desktop, ou o avaliador passa a recusar `0` sem medição.
+- **Desktop (achado 5):** decidir quando a ausência de locus do alvo no negativo conta como medida. Proposta: quando a busca do negativo foi completa e o remapeamento rodou, ausência de locus conta como `0` medido. Sem remapeamento, continua `NA`.
+  - É uma mudança científica: precisa da decisão do autor, de teste e de registro de antes e depois.
+- **Depois das correções:** rodar `comparacao-motor/` de novo até os dois darem o mesmo veredito em todos os cenários e lotes, ou até cada diferença restante estar justificada aqui.
+
+### Limites
+
+- Os dados são sintéticos, de um único alvo e uma única semente.
+- A comparação cobre a etapa de evidência e o lote. Não cobre QC, filtro de hospedeiro, montagem, a fase do Builder nem o comparador do painel.
+- O lote foi rodado pelos scripts diretamente, não pelo comando `genein batch`.
+- Bowtie2 e samtools não são as versões fixadas no ambiente.
+
 ## 09/12/2026 — revisão independente de a4a2ec9 (Desktop) e 08366bf (Motor) e correções
 
 Esta revisão foi feita sem depender dos registros anteriores. Cada achado foi conferido no código ou reproduzido em teste. As correções abaixo estão no commit seguinte a `a4a2ec9`. O instalador desse commit ainda não foi gerado nem testado no Windows.

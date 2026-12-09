@@ -265,9 +265,12 @@ class HostFilterTests(unittest.TestCase):
             with gzip.open(r1, "wt", encoding="utf-8") as handle:
                 handle.write(f"@mixed/1\n{host_sequence[100:175]}\n+\n{quality}\n")
                 handle.write(f"@nonhost/1\n{'N' * 75}\n+\n{quality}\n")
+            # Mates differ, as in real reads: byte-identical R1/R2 files are
+            # rejected as a duplicated input by the FASTQ validation.
+            nonhost_mate = "".join(rng.choice("ACGT") for _ in range(75))
             with gzip.open(r2, "wt", encoding="utf-8") as handle:
                 handle.write(f"@mixed/2\n{'N' * 75}\n+\n{quality}\n")
-                handle.write(f"@nonhost/2\n{'N' * 75}\n+\n{quality}\n")
+                handle.write(f"@nonhost/2\n{nonhost_mate}\n+\n{quality}\n")
 
             output = tmp / "filtered"
             env = {

@@ -1,0 +1,662 @@
+[
+ {
+  "banco": "local",
+  "cenario": "S1_clean_positive",
+  "desktop": {
+   "outcome": "CANDIDATES_FOR_REVIEW",
+   "level": "REVIEW",
+   "specificity": "TARGET_SPECIFIC",
+   "candidates": 2,
+   "qualifying": 2,
+   "qualification": "QUALIFIED",
+   "exploratory": 2,
+   "cand_status": [
+    "GI2_TARGET_VIRUS_tgt:TARGET_SPECIFIC:QUALIFIED",
+    "GI2_TARGET_VIRUS_tgt:TARGET_SPECIFIC:QUALIFIED"
+   ],
+   "unique_templates": 58,
+   "breadth_1x": 0.97666667
+  },
+  "motor": {
+   "outcome": "CANDIDATES_FOR_REVIEW",
+   "level": "REVIEW",
+   "specificity": "TARGET_SPECIFIC",
+   "candidates": 2,
+   "qualifying": 2,
+   "qualification": "QUALIFIED",
+   "exploratory": 2,
+   "cand_status": [
+    "GI2_TARGET_VIRUS_tgt:TARGET_SPECIFIC:QUALIFIED",
+    "GI2_TARGET_VIRUS_tgt:TARGET_SPECIFIC:QUALIFIED"
+   ],
+   "unique_templates": 58,
+   "breadth_1x": 0.97666667
+  },
+  "tabelas": {
+   "blastn-short.tsv": "igual (0 linhas)",
+   "blastn.tsv": "igual (12 linhas)",
+   "fragment_evidence.tsv": "igual (13 linhas)",
+   "hsp_evidence.tsv": "igual (13 linhas)",
+   "competitive_hits.tsv": "igual (3 linhas)",
+   "locus_evidence.tsv": "igual (5 linhas)",
+   "read_support.tsv": "igual (5 linhas)",
+   "coverage.tsv": "igual (5 linhas)",
+   "template_lineage.tsv": "igual (165 linhas)"
+  },
+  "diferencas_json": 14
+ },
+ {
+  "banco": "local",
+  "cenario": "S2_dirty_sample",
+  "desktop": {
+   "outcome": "CANDIDATES_FOR_REVIEW",
+   "level": "REVIEW",
+   "specificity": "TARGET_SPECIFIC",
+   "candidates": 1,
+   "qualifying": 1,
+   "qualification": "QUALIFIED",
+   "exploratory": 4,
+   "cand_status": [
+    "GI2_TARGET_VIRUS_tgt:TARGET_SPECIFIC:QUALIFIED"
+   ],
+   "unique_templates": null,
+   "breadth_1x": null
+  },
+  "motor": {
+   "outcome": "CANDIDATES_FOR_REVIEW",
+   "level": "REVIEW",
+   "specificity": "TARGET_SPECIFIC",
+   "candidates": 1,
+   "qualifying": 1,
+   "qualification": "QUALIFIED",
+   "exploratory": 4,
+   "cand_status": [
+    "GI2_TARGET_VIRUS_tgt:TARGET_SPECIFIC:QUALIFIED"
+   ],
+   "unique_templates": 0,
+   "breadth_1x": 0.0
+  },
+  "tabelas": {
+   "blastn-short.tsv": "igual (0 linhas)",
+   "blastn.tsv": "igual (23 linhas)",
+   "fragment_evidence.tsv": "igual (24 linhas)",
+   "hsp_evidence.tsv": "igual (24 linhas)",
+   "competitive_hits.tsv": "igual (5 linhas)",
+   "locus_evidence.tsv": "igual (6 linhas)",
+   "read_support.tsv": "igual (1 linhas)",
+   "coverage.tsv": "igual (1 linhas)",
+   "template_lineage.tsv": "igual (1 linhas)"
+  },
+  "diferencas_json": 62
+ },
+ {
+  "banco": "local",
+  "cenario": "S3_dirty_negative",
+  "desktop": {
+   "outcome": "NO_EVIDENCE_RECOVERED",
+   "level": "NO_SIGNAL",
+   "specificity": "NON_TARGET_BEST",
+   "candidates": 0,
+   "qualifying": 0,
+   "qualification": "NOT_QUALIFIED",
+   "exploratory": 3,
+   "cand_status": [],
+   "unique_templates": null,
+   "breadth_1x": null
+  },
+  "motor": {
+   "outcome": "NO_EVIDENCE_RECOVERED",
+   "level": "NO_SIGNAL",
+   "specificity": "NON_TARGET_BEST",
+   "candidates": 0,
+   "qualifying": 0,
+   "qualification": "NOT_QUALIFIED",
+   "exploratory": 3,
+   "cand_status": [],
+   "unique_templates": 0,
+   "breadth_1x": 0.0
+  },
+  "tabelas": {
+   "blastn-short.tsv": "igual (0 linhas)",
+   "blastn.tsv": "igual (16 linhas)",
+   "fragment_evidence.tsv": "igual (17 linhas)",
+   "hsp_evidence.tsv": "igual (17 linhas)",
+   "competitive_hits.tsv": "igual (4 linhas)",
+   "locus_evidence.tsv": "igual (4 linhas)",
+   "read_support.tsv": "igual (4 linhas)",
+   "coverage.tsv": "igual (4 linhas)",
+   "template_lineage.tsv": "igual (1 linhas)"
+  },
+  "diferencas_json": 16
+ },
+ {
+  "banco": "local",
+  "cenario": "S4_shared_block_tie",
+  "desktop": {
+   "outcome": "CANDIDATES_FOR_REVIEW",
+   "level": "REVIEW",
+   "specificity": "AMBIGUOUS",
+   "candidates": 1,
+   "qualifying": 0,
+   "qualification": "NOT_QUALIFIED",
+   "exploratory": 0,
+   "cand_status": [
+    "GI2_TARGET_VIRUS_tgt:AMBIGUOUS:NOT_QUALIFIED"
+   ],
+   "unique_templates": null,
+   "breadth_1x": null
+  },
+  "motor": {
+   "outcome": "CANDIDATES_FOR_REVIEW",
+   "level": "REVIEW",
+   "specificity": "AMBIGUOUS",
+   "candidates": 1,
+   "qualifying": 0,
+   "qualification": "NOT_QUALIFIED",
+   "exploratory": 0,
+   "cand_status": [
+    "GI2_TARGET_VIRUS_tgt:AMBIGUOUS:NOT_QUALIFIED"
+   ],
+   "unique_templates": 0,
+   "breadth_1x": 0.0
+  },
+  "tabelas": {
+   "blastn-short.tsv": "igual (0 linhas)",
+   "blastn.tsv": "igual (3 linhas)",
+   "fragment_evidence.tsv": "igual (4 linhas)",
+   "hsp_evidence.tsv": "igual (4 linhas)",
+   "competitive_hits.tsv": "igual (2 linhas)",
+   "locus_evidence.tsv": "igual (2 linhas)",
+   "read_support.tsv": "igual (1 linhas)",
+   "coverage.tsv": "igual (1 linhas)",
+   "template_lineage.tsv": "igual (1 linhas)"
+  },
+  "diferencas_json": 28
+ },
+ {
+  "banco": "local",
+  "cenario": "S5_short_only",
+  "desktop": {
+   "outcome": "CANDIDATES_FOR_REVIEW",
+   "level": "REVIEW",
+   "specificity": "TARGET_SPECIFIC",
+   "candidates": 4,
+   "qualifying": 0,
+   "qualification": "NOT_QUALIFIED",
+   "exploratory": 10,
+   "cand_status": [
+    "GI2_TARGET_VIRUS_tgt:TARGET_SPECIFIC:NOT_QUALIFIED",
+    "GI2_TARGET_VIRUS_tgt:TARGET_SPECIFIC:NOT_QUALIFIED",
+    "GI2_TARGET_VIRUS_tgt:TARGET_SPECIFIC:NOT_QUALIFIED",
+    "GI2_TARGET_VIRUS_tgt:TARGET_SPECIFIC:NOT_QUALIFIED"
+   ],
+   "unique_templates": null,
+   "breadth_1x": null
+  },
+  "motor": {
+   "outcome": "CANDIDATES_FOR_REVIEW",
+   "level": "REVIEW",
+   "specificity": "TARGET_SPECIFIC",
+   "candidates": 4,
+   "qualifying": 0,
+   "qualification": "NOT_QUALIFIED",
+   "exploratory": 10,
+   "cand_status": [
+    "GI2_TARGET_VIRUS_tgt:TARGET_SPECIFIC:NOT_QUALIFIED",
+    "GI2_TARGET_VIRUS_tgt:TARGET_SPECIFIC:NOT_QUALIFIED",
+    "GI2_TARGET_VIRUS_tgt:TARGET_SPECIFIC:NOT_QUALIFIED",
+    "GI2_TARGET_VIRUS_tgt:TARGET_SPECIFIC:NOT_QUALIFIED"
+   ],
+   "unique_templates": 0,
+   "breadth_1x": 0.0
+  },
+  "tabelas": {
+   "blastn-short.tsv": "igual (89 linhas)",
+   "blastn.tsv": "igual (3 linhas)",
+   "fragment_evidence.tsv": "igual (93 linhas)",
+   "hsp_evidence.tsv": "igual (93 linhas)",
+   "competitive_hits.tsv": "igual (5 linhas)",
+   "locus_evidence.tsv": "igual (15 linhas)",
+   "read_support.tsv": "igual (1 linhas)",
+   "coverage.tsv": "igual (1 linhas)",
+   "template_lineage.tsv": "igual (1 linhas)"
+  },
+  "diferencas_json": 144
+ },
+ {
+  "banco": "local",
+  "cenario": "S6_reverse_strand",
+  "desktop": {
+   "outcome": "CANDIDATES_FOR_REVIEW",
+   "level": "REVIEW",
+   "specificity": "TARGET_SPECIFIC",
+   "candidates": 1,
+   "qualifying": 1,
+   "qualification": "QUALIFIED",
+   "exploratory": 0,
+   "cand_status": [
+    "GI2_TARGET_VIRUS_tgt:TARGET_SPECIFIC:QUALIFIED"
+   ],
+   "unique_templates": null,
+   "breadth_1x": null
+  },
+  "motor": {
+   "outcome": "CANDIDATES_FOR_REVIEW",
+   "level": "REVIEW",
+   "specificity": "TARGET_SPECIFIC",
+   "candidates": 1,
+   "qualifying": 1,
+   "qualification": "QUALIFIED",
+   "exploratory": 0,
+   "cand_status": [
+    "GI2_TARGET_VIRUS_tgt:TARGET_SPECIFIC:QUALIFIED"
+   ],
+   "unique_templates": 0,
+   "breadth_1x": 0.0
+  },
+  "tabelas": {
+   "blastn-short.tsv": "igual (0 linhas)",
+   "blastn.tsv": "igual (4 linhas)",
+   "fragment_evidence.tsv": "igual (5 linhas)",
+   "hsp_evidence.tsv": "igual (5 linhas)",
+   "competitive_hits.tsv": "igual (2 linhas)",
+   "locus_evidence.tsv": "igual (2 linhas)",
+   "read_support.tsv": "igual (1 linhas)",
+   "coverage.tsv": "igual (1 linhas)",
+   "template_lineage.tsv": "igual (1 linhas)"
+  },
+  "diferencas_json": 29
+ },
+ {
+  "banco": "local",
+  "cenario": "S7_non_target_best",
+  "desktop": {
+   "outcome": "NO_EVIDENCE_RECOVERED",
+   "level": "NO_SIGNAL",
+   "specificity": "NON_TARGET_BEST",
+   "candidates": 0,
+   "qualifying": 0,
+   "qualification": "NOT_QUALIFIED",
+   "exploratory": 2,
+   "cand_status": [],
+   "unique_templates": null,
+   "breadth_1x": null
+  },
+  "motor": {
+   "outcome": "NO_EVIDENCE_RECOVERED",
+   "level": "NO_SIGNAL",
+   "specificity": "NON_TARGET_BEST",
+   "candidates": 0,
+   "qualifying": 0,
+   "qualification": "NOT_QUALIFIED",
+   "exploratory": 2,
+   "cand_status": [],
+   "unique_templates": 0,
+   "breadth_1x": 0.0
+  },
+  "tabelas": {
+   "blastn-short.tsv": "igual (0 linhas)",
+   "blastn.tsv": "igual (7 linhas)",
+   "fragment_evidence.tsv": "igual (8 linhas)",
+   "hsp_evidence.tsv": "igual (8 linhas)",
+   "competitive_hits.tsv": "igual (2 linhas)",
+   "locus_evidence.tsv": "igual (3 linhas)",
+   "read_support.tsv": "igual (1 linhas)",
+   "coverage.tsv": "igual (1 linhas)",
+   "template_lineage.tsv": "igual (1 linhas)"
+  },
+  "diferencas_json": 29
+ },
+ {
+  "banco": "local",
+  "cenario": "S8_zero_contigs",
+  "desktop": {
+   "outcome": "NO_EVIDENCE_RECOVERED",
+   "level": "NO_SIGNAL",
+   "specificity": "NOT_EVALUATED",
+   "candidates": 0,
+   "qualifying": 0,
+   "qualification": "NOT_QUALIFIED",
+   "exploratory": 0,
+   "cand_status": [],
+   "unique_templates": null,
+   "breadth_1x": null
+  },
+  "motor": {
+   "outcome": "NO_EVIDENCE_RECOVERED",
+   "level": "NO_SIGNAL",
+   "specificity": "NOT_EVALUATED",
+   "candidates": 0,
+   "qualifying": 0,
+   "qualification": "NOT_QUALIFIED",
+   "exploratory": 0,
+   "cand_status": [],
+   "unique_templates": 0,
+   "breadth_1x": 0.0
+  },
+  "tabelas": {
+   "blastn-short.tsv": "igual (0 linhas)",
+   "blastn.tsv": "igual (0 linhas)",
+   "fragment_evidence.tsv": "igual (1 linhas)",
+   "hsp_evidence.tsv": "igual (1 linhas)",
+   "competitive_hits.tsv": "igual (1 linhas)",
+   "locus_evidence.tsv": "igual (1 linhas)",
+   "read_support.tsv": "igual (1 linhas)",
+   "coverage.tsv": "igual (1 linhas)",
+   "template_lineage.tsv": "igual (1 linhas)"
+  },
+  "diferencas_json": 13
+ },
+ {
+  "banco": "ncbi",
+  "cenario": "S1_clean_positive",
+  "desktop": {
+   "outcome": "CANDIDATES_FOR_REVIEW",
+   "level": "REVIEW",
+   "specificity": "TARGET_SPECIFIC",
+   "candidates": 2,
+   "qualifying": 2,
+   "qualification": "QUALIFIED",
+   "exploratory": 2,
+   "cand_status": [
+    "NC_900001.1:TARGET_SPECIFIC:QUALIFIED",
+    "NC_900001.1:TARGET_SPECIFIC:QUALIFIED"
+   ],
+   "unique_templates": 58,
+   "breadth_1x": 0.97666667
+  },
+  "motor": {
+   "FAILED": "ValueError: locus LOCUS_913df2741ec8 references unknown sequence ref|NC_900001.1|"
+  }
+ },
+ {
+  "banco": "ncbi",
+  "cenario": "S2_dirty_sample",
+  "desktop": {
+   "outcome": "CANDIDATES_FOR_REVIEW",
+   "level": "REVIEW",
+   "specificity": "TARGET_SPECIFIC",
+   "candidates": 1,
+   "qualifying": 1,
+   "qualification": "QUALIFIED",
+   "exploratory": 4,
+   "cand_status": [
+    "NC_900001.1:TARGET_SPECIFIC:QUALIFIED"
+   ],
+   "unique_templates": null,
+   "breadth_1x": null
+  },
+  "motor": {
+   "outcome": "CANDIDATES_FOR_REVIEW",
+   "level": "REVIEW",
+   "specificity": "NOT_EVALUATED",
+   "candidates": 5,
+   "qualifying": 4,
+   "qualification": "QUALIFIED",
+   "exploratory": 18,
+   "cand_status": [
+    "ref|NC_900001.1|:NOT_EVALUATED:QUALIFIED",
+    "ref|NC_900002.1|:NOT_EVALUATED:NOT_QUALIFIED",
+    "ref|NC_900003.1|:NOT_EVALUATED:QUALIFIED",
+    "ref|NC_900003.1|:NOT_EVALUATED:QUALIFIED",
+    "ref|NC_900004.1|:NOT_EVALUATED:QUALIFIED"
+   ],
+   "unique_templates": 0,
+   "breadth_1x": 0.0
+  },
+  "tabelas": {
+   "blastn-short.tsv": "igual (0 linhas)",
+   "blastn.tsv": "igual (23 linhas)",
+   "fragment_evidence.tsv": "DIFERENTE: desktop 24 linhas, motor 24 linhas; cabeçalhos diferentes",
+   "hsp_evidence.tsv": "DIFERENTE: desktop 24 linhas, motor 24 linhas; cabeçalhos diferentes",
+   "competitive_hits.tsv": "DIFERENTE: desktop 5 linhas, motor 5 linhas; cabeçalhos diferentes",
+   "locus_evidence.tsv": "DIFERENTE: desktop 6 linhas, motor 24 linhas; cabeçalhos diferentes",
+   "read_support.tsv": "igual (1 linhas)",
+   "coverage.tsv": "igual (1 linhas)",
+   "template_lineage.tsv": "igual (1 linhas)"
+  },
+  "diferencas_json": 761
+ },
+ {
+  "banco": "ncbi",
+  "cenario": "S3_dirty_negative",
+  "desktop": {
+   "outcome": "NO_EVIDENCE_RECOVERED",
+   "level": "NO_SIGNAL",
+   "specificity": "NON_TARGET_BEST",
+   "candidates": 0,
+   "qualifying": 0,
+   "qualification": "NOT_QUALIFIED",
+   "exploratory": 3,
+   "cand_status": [],
+   "unique_templates": null,
+   "breadth_1x": null
+  },
+  "motor": {
+   "FAILED": "ValueError: locus LOCUS_7b882af8066a references unknown sequence ref|NC_900001.1|"
+  }
+ },
+ {
+  "banco": "ncbi",
+  "cenario": "S4_shared_block_tie",
+  "desktop": {
+   "outcome": "CANDIDATES_FOR_REVIEW",
+   "level": "REVIEW",
+   "specificity": "AMBIGUOUS",
+   "candidates": 1,
+   "qualifying": 0,
+   "qualification": "NOT_QUALIFIED",
+   "exploratory": 0,
+   "cand_status": [
+    "NC_900001.1:AMBIGUOUS:NOT_QUALIFIED"
+   ],
+   "unique_templates": null,
+   "breadth_1x": null
+  },
+  "motor": {
+   "outcome": "CANDIDATES_FOR_REVIEW",
+   "level": "REVIEW",
+   "specificity": "NOT_EVALUATED",
+   "candidates": 2,
+   "qualifying": 0,
+   "qualification": "NOT_QUALIFIED",
+   "exploratory": 1,
+   "cand_status": [
+    "ref|NC_900001.1|:NOT_EVALUATED:NOT_QUALIFIED",
+    "ref|NC_900002.1|:NOT_EVALUATED:NOT_QUALIFIED"
+   ],
+   "unique_templates": 0,
+   "breadth_1x": 0.0
+  },
+  "tabelas": {
+   "blastn-short.tsv": "igual (0 linhas)",
+   "blastn.tsv": "igual (3 linhas)",
+   "fragment_evidence.tsv": "DIFERENTE: desktop 4 linhas, motor 4 linhas",
+   "hsp_evidence.tsv": "DIFERENTE: desktop 4 linhas, motor 4 linhas; cabeçalhos diferentes",
+   "competitive_hits.tsv": "DIFERENTE: desktop 2 linhas, motor 2 linhas",
+   "locus_evidence.tsv": "DIFERENTE: desktop 2 linhas, motor 4 linhas; cabeçalhos diferentes",
+   "read_support.tsv": "igual (1 linhas)",
+   "coverage.tsv": "igual (1 linhas)",
+   "template_lineage.tsv": "igual (1 linhas)"
+  },
+  "diferencas_json": 129
+ },
+ {
+  "banco": "ncbi",
+  "cenario": "S5_short_only",
+  "desktop": {
+   "outcome": "CANDIDATES_FOR_REVIEW",
+   "level": "REVIEW",
+   "specificity": "TARGET_SPECIFIC",
+   "candidates": 4,
+   "qualifying": 0,
+   "qualification": "NOT_QUALIFIED",
+   "exploratory": 10,
+   "cand_status": [
+    "NC_900001.1:TARGET_SPECIFIC:NOT_QUALIFIED",
+    "NC_900001.1:TARGET_SPECIFIC:NOT_QUALIFIED",
+    "NC_900001.1:TARGET_SPECIFIC:NOT_QUALIFIED",
+    "NC_900001.1:TARGET_SPECIFIC:NOT_QUALIFIED"
+   ],
+   "unique_templates": null,
+   "breadth_1x": null
+  },
+  "motor": {
+   "outcome": "CANDIDATES_FOR_REVIEW",
+   "level": "REVIEW",
+   "specificity": "NOT_EVALUATED",
+   "candidates": 4,
+   "qualifying": 0,
+   "qualification": "NOT_QUALIFIED",
+   "exploratory": 68,
+   "cand_status": [
+    "ref|NC_900001.1|:NOT_EVALUATED:NOT_QUALIFIED",
+    "ref|NC_900001.1|:NOT_EVALUATED:NOT_QUALIFIED",
+    "ref|NC_900001.1|:NOT_EVALUATED:NOT_QUALIFIED",
+    "ref|NC_900001.1|:NOT_EVALUATED:NOT_QUALIFIED"
+   ],
+   "unique_templates": 0,
+   "breadth_1x": 0.0
+  },
+  "tabelas": {
+   "blastn-short.tsv": "igual (89 linhas)",
+   "blastn.tsv": "igual (3 linhas)",
+   "fragment_evidence.tsv": "DIFERENTE: desktop 93 linhas, motor 93 linhas",
+   "hsp_evidence.tsv": "DIFERENTE: desktop 93 linhas, motor 93 linhas; cabeçalhos diferentes",
+   "competitive_hits.tsv": "DIFERENTE: desktop 5 linhas, motor 5 linhas",
+   "locus_evidence.tsv": "DIFERENTE: desktop 15 linhas, motor 73 linhas; cabeçalhos diferentes",
+   "read_support.tsv": "igual (1 linhas)",
+   "coverage.tsv": "igual (1 linhas)",
+   "template_lineage.tsv": "igual (1 linhas)"
+  },
+  "diferencas_json": 2192
+ },
+ {
+  "banco": "ncbi",
+  "cenario": "S6_reverse_strand",
+  "desktop": {
+   "outcome": "CANDIDATES_FOR_REVIEW",
+   "level": "REVIEW",
+   "specificity": "TARGET_SPECIFIC",
+   "candidates": 1,
+   "qualifying": 1,
+   "qualification": "QUALIFIED",
+   "exploratory": 0,
+   "cand_status": [
+    "NC_900001.1:TARGET_SPECIFIC:QUALIFIED"
+   ],
+   "unique_templates": null,
+   "breadth_1x": null
+  },
+  "motor": {
+   "outcome": "CANDIDATES_FOR_REVIEW",
+   "level": "REVIEW",
+   "specificity": "NOT_EVALUATED",
+   "candidates": 2,
+   "qualifying": 0,
+   "qualification": "NOT_QUALIFIED",
+   "exploratory": 2,
+   "cand_status": [
+    "ref|NC_900001.1|:NOT_EVALUATED:NOT_QUALIFIED",
+    "ref|NC_900002.1|:NOT_EVALUATED:NOT_QUALIFIED"
+   ],
+   "unique_templates": 0,
+   "breadth_1x": 0.0
+  },
+  "tabelas": {
+   "blastn-short.tsv": "igual (0 linhas)",
+   "blastn.tsv": "igual (4 linhas)",
+   "fragment_evidence.tsv": "DIFERENTE: desktop 5 linhas, motor 5 linhas",
+   "hsp_evidence.tsv": "DIFERENTE: desktop 5 linhas, motor 5 linhas; cabeçalhos diferentes",
+   "competitive_hits.tsv": "DIFERENTE: desktop 2 linhas, motor 2 linhas",
+   "locus_evidence.tsv": "DIFERENTE: desktop 2 linhas, motor 5 linhas; cabeçalhos diferentes",
+   "read_support.tsv": "igual (1 linhas)",
+   "coverage.tsv": "igual (1 linhas)",
+   "template_lineage.tsv": "igual (1 linhas)"
+  },
+  "diferencas_json": 174
+ },
+ {
+  "banco": "ncbi",
+  "cenario": "S7_non_target_best",
+  "desktop": {
+   "outcome": "NO_EVIDENCE_RECOVERED",
+   "level": "NO_SIGNAL",
+   "specificity": "NON_TARGET_BEST",
+   "candidates": 0,
+   "qualifying": 0,
+   "qualification": "NOT_QUALIFIED",
+   "exploratory": 2,
+   "cand_status": [],
+   "unique_templates": null,
+   "breadth_1x": null
+  },
+  "motor": {
+   "outcome": "CANDIDATES_FOR_REVIEW",
+   "level": "REVIEW",
+   "specificity": "NOT_EVALUATED",
+   "candidates": 2,
+   "qualifying": 0,
+   "qualification": "NOT_QUALIFIED",
+   "exploratory": 5,
+   "cand_status": [
+    "ref|NC_900001.1|:NOT_EVALUATED:NOT_QUALIFIED",
+    "ref|NC_900002.1|:NOT_EVALUATED:NOT_QUALIFIED"
+   ],
+   "unique_templates": 0,
+   "breadth_1x": 0.0
+  },
+  "tabelas": {
+   "blastn-short.tsv": "igual (0 linhas)",
+   "blastn.tsv": "igual (7 linhas)",
+   "fragment_evidence.tsv": "DIFERENTE: desktop 8 linhas, motor 8 linhas; cabeçalhos diferentes",
+   "hsp_evidence.tsv": "DIFERENTE: desktop 8 linhas, motor 8 linhas; cabeçalhos diferentes",
+   "competitive_hits.tsv": "DIFERENTE: desktop 2 linhas, motor 2 linhas; cabeçalhos diferentes",
+   "locus_evidence.tsv": "DIFERENTE: desktop 3 linhas, motor 8 linhas; cabeçalhos diferentes",
+   "read_support.tsv": "igual (1 linhas)",
+   "coverage.tsv": "igual (1 linhas)",
+   "template_lineage.tsv": "igual (1 linhas)"
+  },
+  "diferencas_json": 271
+ },
+ {
+  "banco": "ncbi",
+  "cenario": "S8_zero_contigs",
+  "desktop": {
+   "outcome": "NO_EVIDENCE_RECOVERED",
+   "level": "NO_SIGNAL",
+   "specificity": "NOT_EVALUATED",
+   "candidates": 0,
+   "qualifying": 0,
+   "qualification": "NOT_QUALIFIED",
+   "exploratory": 0,
+   "cand_status": [],
+   "unique_templates": null,
+   "breadth_1x": null
+  },
+  "motor": {
+   "outcome": "NO_EVIDENCE_RECOVERED",
+   "level": "NO_SIGNAL",
+   "specificity": "NOT_EVALUATED",
+   "candidates": 0,
+   "qualifying": 0,
+   "qualification": "NOT_QUALIFIED",
+   "exploratory": 0,
+   "cand_status": [],
+   "unique_templates": 0,
+   "breadth_1x": 0.0
+  },
+  "tabelas": {
+   "blastn-short.tsv": "igual (0 linhas)",
+   "blastn.tsv": "igual (0 linhas)",
+   "fragment_evidence.tsv": "igual (1 linhas)",
+   "hsp_evidence.tsv": "igual (1 linhas)",
+   "competitive_hits.tsv": "igual (1 linhas)",
+   "locus_evidence.tsv": "igual (1 linhas)",
+   "read_support.tsv": "igual (1 linhas)",
+   "coverage.tsv": "igual (1 linhas)",
+   "template_lineage.tsv": "igual (1 linhas)"
+  },
+  "diferencas_json": 13
+ }
+]
