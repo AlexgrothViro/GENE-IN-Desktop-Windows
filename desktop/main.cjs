@@ -201,7 +201,7 @@ else {
         const state=await runtime.status();
         return {...state,log:logBuffer,version:app.getVersion(),dataLocation:runtime.dataLocation(),
           canChooseLocation:!runtime.busy&&!runtime.state.ready&&(state.installed===false||state.wsl===false&&!runtime.state.installLocation),
-          builderInstalled:state.ready?await runtime.builderInstalled():false,
+          builder:state.ready?await runtime.builderStatus():null,
           importJob:backend?activeImport:null};
       },
       prepare:async()=>{

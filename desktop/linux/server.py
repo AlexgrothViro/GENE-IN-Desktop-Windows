@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from registry import Registry
 from import_job import recover_imports, acknowledge_import_reviews
 from preflight import check as check_desktop_dependencies, dashboard_status
+from builder_status import builder_status
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -42,20 +43,8 @@ RECOVERED = []
 def desktop_preflight_status():
     bundle = Path(os.environ.get('GENEIN_BUNDLE_DIR') or Path(sys.executable).parents[2])
     status = dashboard_status(get_preflight_status(), check_desktop_dependencies(ROOT, bundle))
-    prefix = bundle / 'builder-env'
-    binary = prefix / 'bin'
-    status['builder_available'] = False
-    if (prefix / '.builder-ready').is_file() and all(
-        (binary / name).is_file() and os.access(binary / name, os.X_OK)
-        for name in ('genein-builder', 'minimap2', 'megahit')
-    ):
-        try:
-            check = subprocess.run([sys.executable, str(ROOT / 'scripts/pipeline/assemblers/builder_adapter.py'), 'check'],
-                                   env={**os.environ, 'GENEIN_BUILDER_BIN': str(binary / 'genein-builder')},
-                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
-            status['builder_available'] = check.returncode == 0
-        except (OSError, subprocess.TimeoutExpired):
-            pass
+    status['builder'] = builder_status(bundle)
+    status['builder_available'] = status['builder']['state'] == 'ready'
     return status
 
 
@@ -337,8 +326,8 @@ class DesktopHandler(DashboardHandler):
             if not status['ok']:
                 return json_response(self, 409, {'error': status['summary'], 'preflight': status})
             if (params or {}).get('assembler') == 'builder' and not status['builder_available']:
-                return json_response(self, 409, {'error': 'O Gene-In Builder precisa ser preparado. Abra Gene-In → Ambiente e importação de arquivos ou escolha outro montador.',
-                                                 'code': 'BUILDER_UNAVAILABLE'})
+                return json_response(self, 409, {'error': status['builder']['message'],
+                                                 'code': 'BUILDER_UNAVAILABLE', 'builder': status['builder']})
         if action == 'import_sample':
             sample = str((params or {}).get('sample', ''))
             if sample and sample_exists(sample):

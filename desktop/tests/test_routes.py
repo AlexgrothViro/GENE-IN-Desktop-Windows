@@ -63,6 +63,19 @@ class RouteTests(unittest.TestCase):
         with patch.object(module, 'desktop_preflight_status', return_value={'ok': True, 'summary': 'pronto'}):
             self.assertEqual(self.call_json('/api/preflight'), (200, {'ok': True, 'summary': 'pronto'}))
 
+    def test_incompatible_builder_explains_the_409_before_launch(self):
+        builder = {'state': 'incompatible', 'version': '1.1.0', 'expected_version': '1.0.2',
+                   'message': 'Builder 1.1.0 incompatível. Use a versão incluída (1.0.2).'}
+        with patch.object(module, 'desktop_preflight_status', return_value={
+                'ok': True, 'builder_available': False, 'builder': builder,
+        }), patch.object(module.DashboardHandler, 'start_job') as launch:
+            self.assertEqual(
+                self.call_json('/api/run', {'action': 'pipeline', 'params': {'assembler': 'builder'}},
+                               Origin=self.server.origin),
+                (409, {'error': builder['message'], 'code': 'BUILDER_UNAVAILABLE', 'builder': builder}),
+            )
+            launch.assert_not_called()
+
     def test_graded_report_as_json_markdown_and_error(self):
         result = {'report': '# Laudo\nção\n', 'records': []}
         route = '/api/desktop/graded?run=run-test-0001'

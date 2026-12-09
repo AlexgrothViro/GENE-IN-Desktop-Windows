@@ -41,7 +41,8 @@ function analysisConfigurationIssues(wizard) {
 function builderPreparation(store, rerender) {
   const explanation = h("div");
   if (store.get().wizard.environment?.builder_available !== false) return explanation;
-  explanation.append(h("p", { text: "O Builder é opcional. Prepare-o em Gene-In → Ambiente e importação de arquivos." }));
+  explanation.append(h("p", { text: store.get().wizard.environment.builder?.message ||
+    "O Builder é opcional. Prepare-o em Gene-In → Ambiente e importação de arquivos." }));
   if (globalThis.geneinFiles?.showSetup) {
     explanation.append(button("Abrir preparação do Builder", () => globalThis.geneinFiles.showSetup().catch(error => toast(error.message, "error")), "secondary"));
   }
@@ -576,6 +577,7 @@ export async function renderTrack(store, rerender, requestedJobId = "") {
   try {
     const job = await getJSON(`/api/job/${encodeURIComponent(active.id)}`);
     const status = normalizeStatus(job.status);
+    const cancelling = job.status === "cancelling";
     const preparingDatabase = job.action === "build_db";
     const now = Date.now();
     const stageSignature = JSON.stringify(job.stage_status || []);
@@ -583,8 +585,10 @@ export async function renderTrack(store, rerender, requestedJobId = "") {
     const lastProgressAt = progressed ? now : active.lastProgressAt;
     const updated = persistActiveJob({ ...active, ...job, status, lastProgressAt, stageSignature });
     store.set({ activeJob: updated, context: { job: jobLabel(status) } });
-    root.append(statusPanel(status, `Status técnico: ${jobLabel(status)}`, `Tempo decorrido: ${elapsed(job.started_at || active.startedAt, job.finished_at || Date.now())}. Este painel descreve o job, não a evidência científica.`));
-    if (status === "running" && now - lastProgressAt >= 5 * 60 * 1000) {
+    root.append(statusPanel(status, `Status técnico: ${cancelling ? "Cancelamento solicitado" : jobLabel(status)}`, `Tempo decorrido: ${elapsed(job.started_at || active.startedAt, job.finished_at || Date.now())}. Este painel descreve o job, não a evidência científica.`));
+    if (cancelling) {
+      root.append(statusPanel("warning", "Aguardando o processo encerrar", "Os arquivos já gravados permanecem disponíveis. Aguarde a confirmação do cancelamento antes de reexecutar."));
+    } else if (status === "running" && now - lastProgressAt >= 5 * 60 * 1000) {
       root.append(statusPanel("warning", "Cinco minutos sem atualização", "A etapa ainda está ativa. Confira o log técnico e, se necessário, use Cancelar execução antes de reexecutar."));
     }
     if (job.evidence_v2_status || job.experimental_warning || job.experimental_analysis_outcome) {
@@ -622,7 +626,7 @@ export async function renderTrack(store, rerender, requestedJobId = "") {
         reviewRerun(store, previous);
       } catch (error) { toast(error.message, "error"); }
     }, "secondary"));
-    if (status === "running") {
+    if (status === "running" && !cancelling) {
       root.append(h("div", { class: "gi-btnrow" }, button("Cancelar execução", (event) => {
         let close;
         const confirm = button("Confirmar cancelamento", async () => {
@@ -632,8 +636,8 @@ export async function renderTrack(store, rerender, requestedJobId = "") {
         }, "danger");
         close = openModal("Cancelar esta execução?", h("div", {}, [h("p", { text: "O processamento será interrompido. As saídas parciais não constituem resultado final." }), confirm]), event.currentTarget);
       }, "danger")));
-      window.setTimeout(() => { if (location.hash.startsWith("#/track")) rerender(); }, 2000);
     }
+    if (status === "running") window.setTimeout(() => { if (location.hash.startsWith("#/track")) rerender(); }, 2000);
     if (["done", "partial"].includes(status) && preparingDatabase) {
       openDatabaseStep(store, active.databaseDraft);
       root.append(statusPanel("success", "Banco preparado", "Volte ao assistente para conferir o banco e continuar a análise."), linkButton("Continuar nova análise", "#/new"));

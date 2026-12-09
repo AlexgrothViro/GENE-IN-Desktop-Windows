@@ -17,11 +17,11 @@ function buttons() {
 async function refresh(showMessage = true) {
   const state = await window.genein.status();
   stateReady = state.ready;
-  canPrepare = Boolean(state.wsl && !state.restartPending);
+  canPrepare = Boolean(state.wsl && !state.restartPending && state.phase !== 'wsl-timeout');
   canChooseLocation = Boolean(state.canChooseLocation);
   if (showMessage) $('status').textContent = state.message;
   // One main action per state: enable WSL, prepare the environment, or open the panel.
-  const failed = ['wsl-error', 'runtime-error', 'windows-restart-required'].includes(state.phase);
+  const failed = ['wsl-error', 'wsl-timeout', 'runtime-error', 'windows-restart-required'].includes(state.phase);
   $('enable').hidden = !state.canEnableWsl || Boolean(state.restartPending);
   $('enable').classList.toggle('primary', state.phase === 'wsl-unavailable');
   $('prepare').classList.toggle('primary', canPrepare && !state.ready);
@@ -30,10 +30,8 @@ async function refresh(showMessage = true) {
   $('save-diagnostic').hidden = !failed;
   $('version').textContent = `Gene-In Desktop ${state.version} · processamento local em WSL2`;
   $('location-status').textContent = state.dataLocation ? 'Local do ambiente e dados: ' + state.dataLocation : '';
-  builderInstalled = Boolean(state.builderInstalled);
-  $('builder-status').textContent = !state.ready ? ''
-    : builderInstalled ? 'Montador Gene-In Builder instalado: escolha-o em Nova análise.'
-    : 'Montador Gene-In Builder: opcional, não instalado. Os montadores Velvet, SPAdes e metaSPAdes já estão prontos.';
+  builderInstalled = state.builder?.state === 'ready';
+  $('builder-status').textContent = state.builder?.message || '';
   $('log').textContent = state.log;
   buttons();
   // A window reopened during an import resumes following and cancelling it.

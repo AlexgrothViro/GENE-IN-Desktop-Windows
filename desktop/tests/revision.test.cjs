@@ -64,7 +64,18 @@ test('access, service and virtualization failures keep the original error and do
     assert.deepEqual(wsl.calls,['--list']);
   }
   const slow=await probeWsl(fakeWsl({'--list':failure('wsl.exe não respondeu em 15 s. ',null,{timedOut:true})}).execute);
-  assert.equal(slow.phase,'wsl-error');assert.match(slow.message,/não respondeu/);
+  assert.equal(slow.phase,'wsl-timeout');assert.match(slow.message,/não respondeu/);
+});
+test('a WSL connection timeout never offers to enable Windows virtualization',async()=>{
+  for(const code of ['Wsl/Service/CreateInstance/HCS_E_CONNECTION_TIMEOUT','0x80370109']){
+    const checked=fakeWsl({'--list':failure(code)});
+    const outcome=await probeWsl(checked.execute);
+    assert.equal(outcome.phase,'wsl-timeout');
+    assert.equal(outcome.canEnableWsl,false);
+    assert.match(outcome.message,/Verificar novamente/);
+    assert.ok(outcome.message.includes(code));
+    assert.deepEqual(checked.calls,['--list']);
+  }
 });
 test('an unrecognised list failure falls back to --version for the guarded ownership check',async()=>{
   const result=await probeWsl(fakeWsl({'--list':failure('damaged'),'--version':'WSL 2'}).execute);
@@ -213,28 +224,33 @@ test('the optional Builder installs into its own prefix and never touches the sc
     const scripts=path.join(dir,'scripts');
     await fs.mkdir(scripts);
     await fs.writeFile(path.join(scripts,'install-builder.sh'),'echo instalado\n');
+    await fs.copyFile(path.join(__dirname,'../linux/builder_status.py'),path.join(scripts,'builder_status.py'));
     const runtime=new WslRuntime(dir,'archive',scripts,()=>{});
     await runtime.load();
     runtime.state.ready=true;
     runtime.state.source='/home/genein/apps/'+'a'.repeat(64);
     runtime.state.bundle='/home/genein/runtimes/'+'b'.repeat(64);
     const calls=[];
-    runtime.exec=async(args,options={})=>{calls.push(args);return options.input?'':'';};
+    runtime.exec=async args=>{
+      calls.push(args);
+      return JSON.stringify(runtime.state.builder?.bundle===runtime.state.bundle?
+        {state:'ready',message:'Builder pronto'}:{state:'missing',message:'Builder ausente'});
+    };
     runtime.owned=async()=>{};
     runtime.status=async()=>({ready:true});
 
-    assert.equal(await runtime.builderInstalled(),false);
+    assert.equal((await runtime.builderStatus()).state,'missing');
     const result=await runtime.installBuilder();
     assert.match(result.message,/Builder instalado/);
     const script=calls.find(args=>args[0]==='bash');
     assert.deepEqual(script.slice(0,3),['bash','-s','--']);
     assert.deepEqual(script.slice(3),[runtime.state.source,runtime.state.bundle]);
     assert.equal(runtime.state.builder.bundle,runtime.state.bundle);
-    assert.equal(await runtime.builderInstalled(),true);
+    assert.equal((await runtime.builderStatus()).state,'ready');
 
     // A new dependency prefix invalidates the Builder recorded for the previous one.
     runtime.state.bundle='/home/genein/runtimes/'+'c'.repeat(64);
-    assert.equal(await runtime.builderInstalled(),false);
+    assert.equal((await runtime.builderStatus()).state,'missing');
     // The installation is refused while the environment is not ready.
     runtime.status=async()=>({ready:false,message:'O ambiente precisa ser preparado.'});
     await assert.rejects(runtime.installBuilder(),/precisa ser preparado/);
