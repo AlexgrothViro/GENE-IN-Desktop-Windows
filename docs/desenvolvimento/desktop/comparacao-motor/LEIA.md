@@ -8,6 +8,7 @@ Scripts que reproduzem a comparação registrada em `../RESULTADOS.md`. Os dados
 4. `batch_diff.sh` avalia os controles de lote de cada repositório sobre as próprias execuções e aplica o estado ao veredito.
 5. `sra_rescue.sh` compara a conversão do resgate com cabeçalhos do SRA: o trecho AWK do Motor antes da correção (lido da revisão `MOTOR_OLD_REF`, padrão `457873e`), o conversor atual do Motor e o do Desktop.
 6. `contrato_cruzado.py DESKTOP_REPO MOTOR_REPO SAIDA [SAIDA ...]` valida cada `sample_evidence.json` das rodadas com o validador dos dois repositórios, cada um em um processo próprio.
+7. `painel_cruzado.sh` abre o painel de cada aplicativo nas execuções do outro e nas próprias, pelos serviços do painel (`painel_api.py`) e no Chromium (`painel_navegador.js`, que precisa do Playwright). Usa worktrees descartáveis em `$DIFF_DIR/painel`.
 
 Variáveis de ambiente:
 

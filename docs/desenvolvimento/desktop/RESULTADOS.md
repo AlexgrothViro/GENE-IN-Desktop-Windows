@@ -2,6 +2,42 @@
 
 A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
 
+## 09/12/2026 — painel de cada aplicativo abrindo as execuções do outro
+
+O autor pediu este teste depois da correção do achado 6. Revisões: Desktop `e701693`, Motor `ddca3aa`. Nada no código foi alterado nesta rodada.
+
+### Método
+
+- **Execuções:** as 16 da comparação repetida (8 cenários × 2 bancos) de cada aplicativo, copiadas para `results/evidence` de uma worktree descartável do outro.
+- **Controle:** cada aplicativo também abriu as próprias execuções.
+- **API:** os serviços que o painel usa: inspeção e validação, resultado, resumo, as 7 tabelas do explorador e os artefatos baixáveis.
+- **Navegador:** Chromium com o painel real.
+  - Desktop: o servidor do aplicativo (`desktop/linux/server.py`), com o cabeçalho de sessão que o aplicativo Windows envia e o `DESKTOP_BUILD.json` gerado como no empacotamento.
+  - Motor: `scripts/ux_dashboard.py`.
+  - Páginas de resultado de S1, S2 e S7 (NCBI).
+- **Scripts:** `comparacao-motor/painel_cruzado.sh`, com `painel_api.py` e `painel_navegador.js`.
+
+### Resultado
+
+| Painel | Execuções de | Validação | Tabelas do explorador | Página de resultado |
+|---|---|---|---|---|
+| Desktop | Desktop (controle) | 16 de 16 válidas | 16 de 16 | Veredito, evidência graduada e dimensões; nenhum erro no console |
+| Desktop | Motor | 16 de 16 válidas | 16 de 16 | Igual ao controle: mesmo veredito, mesma evidência graduada (S1: 58 e 51 templates). No S2, sem suporte medido, não aparece zero falso |
+| Motor | Motor (controle) | 16 de 16 válidas | 16 de 16 | Veredito e dimensões; nenhum erro no console |
+| Motor | Desktop | **0 de 16** (`EVIDENCE_INVALID`) | 0 de 16 | **"Execução: Falha — A análise não concluiu"** nas 3 páginas |
+
+### Achado 7 (Motor): execuções do Desktop recusadas e mostradas como falha
+
+- **Causa:** o Desktop grava `fragment_evidence`, `hsp_evidence` e as tabelas brutas do BLAST como `.tsv.gz`, a economia de disco que só o Desktop tem. A validação de artefatos e o painel do Motor procuram só `.tsv` e recusam a execução com `missing or empty artifact: fragment_evidence.tsv` e `hsp_evidence.tsv`.
+- **Efeito:** a execução está completa e o documento de evidência é aceito pelo validador do Motor (rodada anterior). Mesmo assim, o painel diz que a análise não concluiu, o que é falso. Não há perda de dado nem veredito errado, mas o usuário é levado a crer que precisa reexecutar.
+- **Correção possível:** levar ao Motor a leitura de `.tsv.gz` que o Desktop já tem. Ela fica em `validate_run_artifacts.py`, `evidence_dashboard.py`, `evidence_analytics.py`, `report_details.py`, `apply_control_status.py`, no leitor do grafo de evidência e no cache de otimização. A mensagem de falha também deveria distinguir "formato não reconhecido" de "análise não concluída". Não foi aplicada nesta rodada.
+
+### Observações do teste
+
+- **Rota `/api/desktop/graded`:** existe só no servidor do aplicativo Desktop. Aberto por `scripts/ux_dashboard.py`, o painel do Desktop mostra "Evidência graduada indisponível" com o HTML do erro 404 cru, também nas próprias execuções. No aplicativo isso não acontece. É defeito menor de apresentação, só fora do aplicativo.
+- **Status do job:** nos dois painéis aparece "Status técnico do job: Não iniciada", porque as execuções vieram de `run.sh` e não de um job do painel. Isso vale também para o controle.
+- **Limites:** dados sintéticos; 3 páginas por combinação no navegador, mas as 16 execuções pela API. Lotes (`batch_evidence.json`) não foram abertos, porque a comparação não gera lote pelo painel.
+
 ## 09/12/2026 — achado 6: um só contrato para métrica não medida
 
 O autor pediu também a correção do achado 6. Base: Desktop `82ebe8e`, Motor `bffea3d`.
@@ -44,7 +80,7 @@ Nenhuma busca, regra, limiar ou veredito mudou. Muda só como o Motor grava o qu
 
 ### Limites
 
-- Fora do contrato do documento, as diferenças intencionais continuam (seção da comparação): armazenamento `.tsv.gz` no Desktop e importação do Builder por pasta no Motor, entre outras. O painel de um aplicativo não foi testado abrindo uma pasta de execução do outro; o teste cruzado cobre o validador e a exportação do documento.
+- Fora do contrato do documento, as diferenças intencionais continuam (seção da comparação): armazenamento `.tsv.gz` no Desktop e importação do Builder por pasta no Motor, entre outras. O painel de um aplicativo não foi testado abrindo uma pasta de execução do outro; o teste cruzado cobre o validador e a exportação do documento. Testado na rodada seguinte (seção acima): o Motor recusa as execuções do Desktop por causa do `.tsv.gz`.
 - Os demais limites da rodada anterior continuam.
 
 ## 09/12/2026 — correções da comparação Desktop × Motor
