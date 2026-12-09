@@ -165,6 +165,46 @@ class EvidenceAnalyticsTests(unittest.TestCase):
         )
         self.assertEqual(self.evidence.artifact(self.run_id, "fragment_evidence").name, "fragment_evidence.tsv")
 
+    def test_desktop_layout_with_compressed_evidence_tables_is_read(self):
+        # O Gene-In Desktop grava fragment_evidence e hsp_evidence como .tsv.gz (achado 7).
+        expected = {}
+        for name in ("fragment_evidence.tsv", "hsp_evidence.tsv"):
+            plain = self.run_dir / name
+            expected[name] = plain.read_text(encoding="utf-8")
+            compressed = self.run_dir / f"{name}.gz"
+            with gzip.open(compressed, "wt", encoding="utf-8", newline="") as handle:
+                handle.write(expected[name])
+            plain.unlink()
+        manifest_path = self.run_dir / "artifact_manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        for name in expected:
+            manifest["files"].pop(name)
+            compressed = self.run_dir / f"{name}.gz"
+            manifest["files"][compressed.name] = {
+                "sha256": hashlib.sha256(compressed.read_bytes()).hexdigest(),
+                "size": compressed.stat().st_size,
+            }
+        manifest_path.write_text(json.dumps(manifest, sort_keys=True), encoding="utf-8")
+        success_path = self.run_dir / "SUCCESS.json"
+        success = json.loads(success_path.read_text(encoding="utf-8"))
+        success["artifact_count"] = len(manifest["files"])
+        success["artifact_manifest_sha256"] = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+        success_path.write_text(json.dumps(success), encoding="utf-8")
+
+        inspection = self.evidence.inspect_run(self.run_id)
+        self.assertEqual(inspection["status"], "EVIDENCE_VALID", inspection["errors"])
+        self.assertEqual(self.evidence.artifact(self.run_id, "fragment_evidence").name, "fragment_evidence.tsv.gz")
+        self.assertEqual(self.evidence.artifact(self.run_id, "hsp_evidence").name, "hsp_evidence.tsv.gz")
+        summary = self.analytics.summary(self.run_id)
+        self.assertTrue(summary["validation"]["valid"])
+        self.assertEqual(summary["datasets"]["fragment_evidence"]["artifact"], "fragment_evidence.tsv.gz")
+        rows = self.analytics.dataset(self.run_id, "hsp_evidence")
+        self.assertEqual(rows["total"], len(expected["hsp_evidence.tsv"].splitlines()) - 1)
+
+        from report_details import render_details
+        details = render_details(self.run_dir, json.loads((self.run_dir / "sample_evidence.json").read_text(encoding="utf-8")))
+        self.assertIn("fragment_evidence.tsv.gz", details)
+
     def test_dataset_and_pagination_are_allowlisted(self):
         with self.assertRaises(ValueError):
             self.analytics.dataset(self.run_id, "../../SUCCESS.json")

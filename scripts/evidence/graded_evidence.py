@@ -32,7 +32,9 @@ def support_note(thresholds: tuple[int, int] | None = None) -> str:
 SUPPORT_NOTE = support_note()
 CONTROL_NOTE = ('O numerador do RPM é o máximo de templates por locus do alvo. '
                 'Ele não quantifica o total viral. Sem correspondência por accession '
-                'ou rótulo exato, o suporte do alvo fica como NA.')
+                'ou rótulo exato, o suporte do alvo fica como NA. No controle negativo, '
+                'a falta de locus do alvo conta como zero medido só com busca completa '
+                'e remapeamento executado.')
 
 
 def canonical_level(level: str) -> str:

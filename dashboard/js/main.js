@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { createStore, loadActiveJob, OPTIONAL_EVIDENCE_DEFAULTS } from "./state.js";
+import { createStore, loadActiveJob, loadWizardDraft, persistWizardDraft, OPTIONAL_EVIDENCE_DEFAULTS } from "./state.js";
 import { startRouter } from "./router.js";
 import { normalizeStatus } from "./adapters.js";
 import { getJSON } from "./api.js";
@@ -17,6 +17,7 @@ export const appStore = createStore({
     step: 0, loaded: false, environment: null, databases: [], samples: [],
     database: "", dbQuery: "", sample: "", assembler: "consensus", kmer: "31", hostMode: "none",
     qcAdapterR1: "", qcAdapterR2: "",
+    ...loadWizardDraft(),
   },
 });
 
@@ -131,6 +132,13 @@ function initializeMenu() {
 }
 
 initializeMenu();
-appStore.subscribe(updateContext);
+document.querySelector(".skip-link").addEventListener("click", (event) => {
+  event.preventDefault();
+  document.getElementById("app-main").focus();
+});
+appStore.subscribe((state) => {
+  updateContext(state);
+  persistWizardDraft(state.wizard);
+});
 updateContext(appStore.get());
 startRouter(renderRoute);

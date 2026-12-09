@@ -100,6 +100,49 @@ class InputValidationTests(unittest.TestCase):
                 validation.validate_fastq(truncated)
             self.assertIn("corrompido", str(raised.exception))
 
+    def test_pair_order_and_duplicate_reads_use_the_original_file_labels(self):
+        with tempfile.TemporaryDirectory() as directory:
+            left, right = Path(directory) / "a.fastq", Path(directory) / "b.fastq.gz"
+            labels = ("R1 (primeiro.fastq)", "R2 (segundo.fastq.gz)")
+            for header_a, header_b, error in (
+                ("controle/2", "controle/1", r"R1 .* marcadas como R2"),
+                ("controle 2:N:0:1", "controle 1:N:0:1", r"R1 .* marcadas como R2"),
+                ("controle/1", "controle/1", "FASTQ duplicado"),
+                ("controle", "controle", "FASTQ duplicado"),
+                ("", "controle/2", "Identificador FASTQ ausente"),
+            ):
+                with self.subTest(header_a=header_a, header_b=header_b):
+                    left.write_text(f"@{header_a}\nACGT\n+\nIIII\n", encoding="utf-8")
+                    with gzip.open(right, "wt", encoding="utf-8") as handle:
+                        handle.write(f"@{header_b}\nACGT\n+\nIIII\n")
+                    with self.assertRaisesRegex(ValueError, error):
+                        validation.validate_fastq(left, right, labels=labels)
+            left.write_text("@controle 1:N:0:1\nACGT\n+\nIIII\n", encoding="utf-8")
+            with gzip.open(right, "wt", encoding="utf-8") as handle:
+                handle.write("@controle 2:N:0:1\nACGT\n+\nIIII\n")
+            self.assertEqual(validation.validate_fastq(left, right, labels=labels), 1)
+            right.write_bytes(right.read_bytes()[:-8])
+            with self.assertRaisesRegex(ValueError, r"corrompido.*R2 \(segundo\.fastq\.gz\)"):
+                validation.validate_fastq(left, right, labels=labels)
+
+    def test_invalid_read_symbol_is_an_input_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "controle.fastq"
+            path.write_text("@controle\nAXGT\n+\nIIII\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Símbolo incompatível"):
+                validation.validate_fastq(path)
+            path.write_text("@controle\nAC.T\n+\nIIII\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, r"com '\.' .*converta '\.' em 'N'"):
+                validation.validate_fastq(path)
+
+    def test_pairs_without_mate_marks_cannot_be_checked_for_order(self):
+        # Documented limit: SRA-style or unmarked headers carry no R1/R2 information.
+        with tempfile.TemporaryDirectory() as directory:
+            left, right = Path(directory) / "a.fastq", Path(directory) / "b.fastq"
+            left.write_text("@SRR1.1 1 length=4\nTTGG\n+\nIIII\n", encoding="utf-8")
+            right.write_text("@SRR1.1 1 length=4\nACGT\n+\nIIII\n", encoding="utf-8")
+            self.assertEqual(validation.validate_fastq(left, right), 1)
+
     def test_compressed_fastq_without_records_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "empty.fastq.gz"

@@ -2,7 +2,7 @@
 
 A entrega atual organiza candidatos de alinhamento para revisão humana. Hospedeiro e banco são escolhas da análise. O interesse declarado continua sendo fragmentos de 20–100 pb e poucas leituras.
 
-O caminho dos fragmentos de 20–100 pb é exercitado por testes de software: o ensaio mecânico do CI usa sequências sintéticas aleatórias de 20 a 100 pb, e os testes do Desktop usam fixtures sintéticas de 150 pb. Esses testes mostram que o caminho funciona. **Não demonstram a recuperação de fragmentos de 20–100 pb em amostras**, nem estimam sensibilidade ou precisão.
+O caminho dos fragmentos de 20–100 pb é exercitado por testes de software: o ensaio mecânico do CI usa sequências sintéticas aleatórias de 20 a 100 pb, e os testes do Desktop usam fixtures sintéticas de 150 pb. Esses testes exercitam os cenários cobertos pelas respectivas fixtures. **Não demonstram a recuperação de fragmentos de 20–100 pb em amostras**, nem estimam sensibilidade ou precisão.
 
 ## Domínio de validação
 
@@ -21,7 +21,7 @@ O PASS de 150 pb não entra na linha de 20–100 pb.
 | Técnica, Linux, fixtures de 150 pb no snapshot local 0694ec6 | Desfechos declarados do teste canônico nas duas fixtures sintéticas, com hospedeiro desligado e perfil A | Domínio de 20–100 pb, poucas leituras, matriz ou táxon |
 | Analítica, módulo curto isolado em outra candidata | Auto-recuperação de queries do próprio genoma quando ele está no catálogo daquele ensaio, e hits locais também fora desse desenho, como registro histórico | Fluxo público de ponta a ponta, ranking entre ferramentas, generalização |
 | Real, uma run pública com spike-in no pacote daquele módulo | Alinhamentos de um subconjunto a um catálogo de três referências, sem verdade por read | Desempenho por amostra, coorte, uso clínico |
-| Windows | Candidata 0.2.0: instalador gerado e verificado no CI; instalação e análises positiva, negativa e em lote numa VM Windows com WSL2 na candidata 0.1.7 (`09ae582`) | Instalação deste código num Windows, aceite em Windows limpo (sem WSL), produto instalável aceito |
+| Windows | No CI da base `135350c`, houve geração, conferência e abertura do executável empacotado. A instalação em VM Windows com WSL2 registrada no histórico foi da `0.1.7` (`09ae582`). | Aceite com o instalador final da `0.2.0`: instalação em Windows limpo sem WSL e atualização com WSL existente, verificando a preservação dos dados. |
 | IA / avaliador | Proposta escrita, sem execução neste material | Benefício de um avaliador ou de um modelo de linguagem |
 
 ## Notas sobre comparadores

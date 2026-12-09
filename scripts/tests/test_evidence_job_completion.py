@@ -47,12 +47,12 @@ class EvidenceJobCompletionTests(unittest.TestCase):
                          failure_message="persisted reason", analysis_outcome="NOT_EVALUABLE")
         return state
 
-    def execute(self, state, rc=130, cancel=True, action="evidence_batch"):
+    def execute(self, state, rc=130, cancel=True, action="evidence_batch", output=""):
         if state is not None:
             payload = state if isinstance(state, bytes) else json.dumps(state).encode()
             self.state_path.write_bytes(payload)
         jobs.jobs[self.run_id] = {"status": "queued", "action": action, "output": []}
-        process = SimpleNamespace(stdout=io.StringIO(""), returncode=rc)
+        process = SimpleNamespace(stdout=io.StringIO(output), returncode=rc)
 
         def wait():
             if cancel:
@@ -76,6 +76,35 @@ class EvidenceJobCompletionTests(unittest.TestCase):
         DashboardHandler._do_GET_inner(handler)
         handler.send_response.assert_called_once_with(200)
         return json.loads(handler.wfile.getvalue())
+
+    def test_database_failures_keep_specific_causes_in_the_live_api(self):
+        notices = (
+            ('DATABASE_LIMIT_EXCEEDED', ' records=25001 limit=20000', {'records': 25001, 'limit': 20000}),
+            ('DATABASE_COUNT_UNAVAILABLE', '', None),
+            ('DATABASE_NO_RECORDS', '', None),
+            ('DATABASE_DOWNLOAD_INCOMPLETE', '', None),
+        )
+        for kind, fields, details in notices:
+            with self.subTest(kind=kind):
+                output = (f'[AVISO]       — Diagnóstico anterior.\n'
+                          f'[FATAL]       — [{kind}]{fields} Diagnóstico fictício.\n')
+                self.execute(None, rc=1, cancel=False, action='build_db', output=output)
+                result = self.response()
+                self.assertEqual(result['status'], 'failed')
+                self.assertEqual(result['failure_type'], kind)
+                self.assertEqual(result['failure_details'], details)
+                self.assertIsNone(result['run'])
+
+    def test_limit_without_counts_is_not_reported_as_a_limit(self):
+        output = '[FATAL]       — [DATABASE_LIMIT_EXCEEDED] records= limit=20000 Diagnóstico fictício.\n'
+        self.execute(None, rc=1, cancel=False, action='build_db', output=output)
+        self.assertNotEqual(self.response()['failure_type'], 'DATABASE_LIMIT_EXCEEDED')
+
+    def test_unrelated_database_failure_keeps_its_original_classification(self):
+        self.execute(None, rc=1, cancel=False, action="build_db", output="[FATAL] Download NCBI não validado.\n")
+        result = self.response()
+        self.assertEqual(result["failure_type"], "TOOL_FAILURE")
+        self.assertIsNone(result["failure_details"])
 
     def test_resource_signal_refines_failed_state_and_live_api(self):
         for rc, expected in ((137, 'PROCESS_KILLED'), (143, 'PROCESS_TERMINATED')):

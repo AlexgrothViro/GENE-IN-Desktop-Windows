@@ -28,8 +28,9 @@ class SoftwareVersionTests(unittest.TestCase):
         self.assertEqual(release["integration_base_commit"], "96f0932884ae2e8ebe6b580b0c33fbaffc048266")
         citation_guide = (ROOT / "docs/citacao.md").read_text(encoding="utf-8")
         self.assertNotIn("fb2f57a", citation_guide)
-        self.assertIn("não está neste repositório público", citation_guide)
-        self.assertIn("não está neste repositório público", release["candidate_version_note"])
+        self.assertEqual(release["candidate_version"], "2.0.0rc1")
+        self.assertIn("`build_identity.desktop`", citation_guide)
+        self.assertIn("`build_identity.engine`", citation_guide)
         self.assertIn("version: 0.2.0\n", citation)
         self.assertIn("version: 2.1.0\n", citation)  # the engine it builds on, in references
 

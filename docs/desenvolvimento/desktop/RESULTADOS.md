@@ -2,6 +2,459 @@
 
 A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
 
+## 09/12/2026 — achado 7: o Motor abre as execuções do Desktop
+
+O autor pediu a correção do achado 7 com teste e registro. Revisões de partida: Desktop `3138afa`, Motor `ddca3aa`. Não é mudança científica: nenhum parâmetro, limiar ou regra de decisão mudou. Mudaram a leitura de arquivos no Motor e a mensagem da página nos dois.
+
+### Mudanças
+
+| Onde | Antes | Agora | Motivo |
+|---|---|---|---|
+| Motor: leitura das tabelas (`common.iter_tsv`, `validate_run_artifacts.py`, `evidence_dashboard.py`, `evidence_analytics.py`, `report_details.py`, `apply_control_status.py`, `export_evidence.py`, leitor do grafo de evidências) | Só `.tsv`. A execução do Desktop era recusada com `missing or empty artifact: fragment_evidence.tsv` | `.tsv` ou `.tsv.gz`, com o mesmo código do Desktop. O Motor continua gravando `.tsv` | O Desktop grava `fragment_evidence`, `hsp_evidence` e as tabelas brutas do BLAST compactadas |
+| Os dois: download de tabela pelo painel (`handler.py`) | Um `.tsv.gz` sairia como `text/plain` | `application/gzip`, em anexo | Bytes gzip não devem abrir como texto |
+| Os dois: página de resultados (`adapters.js`, `operational.js`) | Execução recusada pela validação aparecia como "Execução: Falha — A análise não concluiu" e "Interrompida" | "Arquivos não validados: a análise terminou, mas os arquivos não passaram na validação deste aplicativo", com a mensagem da validação, o botão Revalidar arquivos e a data como "Finalizada". A falha real continua com "A análise não concluiu" | A mensagem antiga era falsa e levava a reexecutar sem necessidade |
+
+O cache de otimização da validação no Motor (`optimization_pipeline.py`) não foi alterado: ele só roda sobre execuções do próprio Motor, que gravam `.tsv`. A versão do Desktop desse arquivo também tem uma diferença de regra (`analysis_recovered`), que não é de formato e fica fora deste achado.
+
+A receita do ambiente não mudou, e nenhum script com hash na receita foi alterado.
+
+### Testes que falham na revisão anterior
+
+- **Motor, contra `ddca3aa`:** 4 testes Python falham e passam depois.
+  - `test_evidence_analytics.py`: tabela analítica `.tsv.gz` (copiado do Desktop) e `test_desktop_layout_with_compressed_evidence_tables_is_read`, com `fragment_evidence` e `hsp_evidence` compactadas como o Desktop grava.
+  - `test_validate_run_artifacts_headers.py`: cabeçalho de `hsp_evidence.tsv.gz`.
+  - `tests/evidence_graph/test_mapper.py`: grafo com `fragment_evidence.tsv.gz`.
+- **Motor, reclassificação do lote:** `test_audit_20261202.py` ganhou o teste da tabela de fragmentos compactada, copiado do Desktop. A checagem de texto do mesmo arquivo foi ajustada para a leitura das duas formas.
+- **Os dois, página:** "results distinguish files that failed this app's validation from an analysis that did not finish" (`js_modules.test.mjs`) falha com o `adapters.js` e o `operational.js` anteriores, nos dois repositórios.
+- **Desktop:** recebeu o mesmo teste da execução com tabelas compactadas. Ele passa também antes da mudança, porque o Desktop já lia `.gz`; serve para manter os dois iguais.
+
+### Painel cruzado repetido
+
+`painel_cruzado.sh` agora confere também a mensagem da página e o download da tabela de fragmentos. Mesmas 16 execuções de cada aplicativo da rodada anterior; Desktop `bb9e10c`, Motor `3c1a857`.
+
+| Painel | Execuções de | Validação | Tabelas do explorador | Página | Download de fragmentos |
+|---|---|---|---|---|---|
+| Desktop | Desktop (controle) | 16 de 16 | 16 de 16 | Sem erro; "A análise não concluiu" em 0 | 200, `application/gzip` |
+| Desktop | Motor | 16 de 16 | 16 de 16 | Sem erro | 200, `text/plain` |
+| Motor | Motor (controle) | 16 de 16 | 16 de 16 | Sem erro | 200, `text/plain` |
+| Motor | Desktop | **16 de 16** (antes 0) | **16 de 16** (antes 0) | Sem erro; "A análise não concluiu" em 0 (antes 3 de 3) | 200, `application/gzip` |
+
+- **Mesma leitura nos dois painéis:** para cada produtor, os dois leitores dão o mesmo status, veredito, `unique_templates`, contagem de linhas das 7 tabelas, artefatos ausentes e comparação. Foram 0 diferenças nas 32 leituras.
+- **Mensagem nova no navegador (Motor `1ee4117`):** numa cópia descartável, o `fragment_evidence.tsv.gz` de S1 (Desktop) foi apagado e a execução aberta no painel do Motor. A página mostrou "Arquivos não validados" com a mensagem da validação, Revalidar arquivos e "Finalizada", sem "A análise não concluiu".
+
+### Suítes
+
+- **Motor:** pytest em `scripts/tests` e `tests`: 941 passaram, 4 pulados. Painel (`node --test`): 36 passaram. shellcheck sem aviso.
+- **Desktop:** pytest em `scripts/tests` e `tests`: 976 passaram, 3 pulados. `unittest` de `desktop/tests`: 81 OK. `npm test`: 57 passaram, 11 pulados. Painel: 40 passaram. shellcheck sem aviso em `painel_cruzado.sh`.
+
+### Limites
+
+- Dados sintéticos; no navegador, 3 páginas por combinação e 1 página com arquivo removido.
+- Lotes (`batch_evidence.json`) do Desktop não foram abertos no painel do Motor. A leitura de `fragment_evidence.tsv.gz` na reclassificação do lote tem teste próprio.
+
+## 09/12/2026 — painel de cada aplicativo abrindo as execuções do outro
+
+O autor pediu este teste depois da correção do achado 6. Revisões: Desktop `e701693`, Motor `ddca3aa`. Nada no código foi alterado nesta rodada.
+
+### Método
+
+- **Execuções:** as 16 da comparação repetida (8 cenários × 2 bancos) de cada aplicativo, copiadas para `results/evidence` de uma worktree descartável do outro.
+- **Controle:** cada aplicativo também abriu as próprias execuções.
+- **API:** os serviços que o painel usa: inspeção e validação, resultado, resumo, as 7 tabelas do explorador e os artefatos baixáveis.
+- **Navegador:** Chromium com o painel real.
+  - Desktop: o servidor do aplicativo (`desktop/linux/server.py`), com o cabeçalho de sessão que o aplicativo Windows envia e o `DESKTOP_BUILD.json` gerado como no empacotamento.
+  - Motor: `scripts/ux_dashboard.py`.
+  - Páginas de resultado de S1, S2 e S7 (NCBI).
+- **Scripts:** `comparacao-motor/painel_cruzado.sh`, com `painel_api.py` e `painel_navegador.js`.
+
+### Resultado
+
+| Painel | Execuções de | Validação | Tabelas do explorador | Página de resultado |
+|---|---|---|---|---|
+| Desktop | Desktop (controle) | 16 de 16 válidas | 16 de 16 | Veredito, evidência graduada e dimensões; nenhum erro no console |
+| Desktop | Motor | 16 de 16 válidas | 16 de 16 | Igual ao controle: mesmo veredito, mesma evidência graduada (S1: 58 e 51 templates). No S2, sem suporte medido, não aparece zero falso |
+| Motor | Motor (controle) | 16 de 16 válidas | 16 de 16 | Veredito e dimensões; nenhum erro no console |
+| Motor | Desktop | **0 de 16** (`EVIDENCE_INVALID`) | 0 de 16 | **"Execução: Falha — A análise não concluiu"** nas 3 páginas |
+
+### Achado 7 (Motor): execuções do Desktop recusadas e mostradas como falha
+
+- **Causa:** o Desktop grava `fragment_evidence`, `hsp_evidence` e as tabelas brutas do BLAST como `.tsv.gz`, a economia de disco que só o Desktop tem. A validação de artefatos e o painel do Motor procuram só `.tsv` e recusam a execução com `missing or empty artifact: fragment_evidence.tsv` e `hsp_evidence.tsv`.
+- **Efeito:** a execução está completa e o documento de evidência é aceito pelo validador do Motor (rodada anterior). Mesmo assim, o painel diz que a análise não concluiu, o que é falso. Não há perda de dado nem veredito errado, mas o usuário é levado a crer que precisa reexecutar.
+- **Correção possível:** levar ao Motor a leitura de `.tsv.gz` que o Desktop já tem. Ela fica em `validate_run_artifacts.py`, `evidence_dashboard.py`, `evidence_analytics.py`, `report_details.py`, `apply_control_status.py`, no leitor do grafo de evidência e no cache de otimização. A mensagem de falha também deveria distinguir "formato não reconhecido" de "análise não concluída". Não foi aplicada nesta rodada; foi aplicada na rodada seguinte (seção acima).
+
+### Observações do teste
+
+- **Rota `/api/desktop/graded`:** existe só no servidor do aplicativo Desktop. Aberto por `scripts/ux_dashboard.py`, o painel do Desktop mostra "Evidência graduada indisponível" com o HTML do erro 404 cru, também nas próprias execuções. No aplicativo isso não acontece. É defeito menor de apresentação, só fora do aplicativo.
+- **Status do job:** nos dois painéis aparece "Status técnico do job: Não iniciada", porque as execuções vieram de `run.sh` e não de um job do painel. Isso vale também para o controle.
+- **Limites:** dados sintéticos; 3 páginas por combinação no navegador, mas as 16 execuções pela API. Lotes (`batch_evidence.json`) não foram abertos, porque a comparação não gera lote pelo painel.
+
+## 09/12/2026 — achado 6: um só contrato para métrica não medida
+
+O autor pediu também a correção do achado 6. Base: Desktop `82ebe8e`, Motor `bffea3d`.
+
+### Antes, depois e motivo
+
+- **Antes:** o Motor gravava `0` em métrica não medida (suporte, cobertura, contagem de promoção, concordância de montagem), e o validador dele exigia esse `0`. Por isso recusava todo documento do Desktop, que grava `null`. O Desktop já lia os documentos do Motor como documentos antigos.
+- **Depois:** o Motor adota o contrato do Desktop.
+  - `classify_sample.py` grava `null` e declara `metrics.unavailable_metric_encoding = "null"`.
+  - `evidence_contract.py` é o mesmo arquivo nos dois: recusa `0` onde o documento declara `null`, e aceita `0` em documento sem o campo. Isso cobre os documentos antigos do Motor, inclusive os da candidata 2.1.0 gerados antes desta mudança.
+  - Leitores do Motor que viam o `0`: o gráfico do painel deixa de converter `null` em zero (`number()` em `charts.js`, como no Desktop); o resumo de promoção grava `null`; o laudo mostra "não avaliado" na linha dos gates de promoção. Os textos das ressalvas e o domínio de validação continuam próprios de cada aplicativo.
+- **Motivo:** um zero que não foi medido já tinha aprovado controles no lote (achado 3). Com o mesmo contrato, um aplicativo lê os resultados do outro sem converter ausência em medição.
+
+Nenhuma busca, regra, limiar ou veredito mudou. Muda só como o Motor grava o que não foi medido.
+
+### Testes
+
+| Teste | Na revisão anterior | Agora |
+|---|---|---|
+| `scripts/tests/evidence/test_cross_document_contract.py` (4), idêntico nos dois, com um documento real de cada aplicativo como fixture (cenário S2 da comparação, caminhos locais trocados por neutros) | Motor `bffea3d`: 3 falham. Recusa o documento do Desktop (`must be numeric`), grava `0` e não recusa `0` no documento `null`. Só o documento antigo do Motor passa | 4 passam nos dois |
+| `dashboard/tests/js_modules.test.mjs`, teste novo do gráfico de suporte com `null`, nos dois | Motor: falha, porque o gráfico recebia três zeros | Passa nos dois |
+| Motor: `test_sample_classes`, `test_alpha2_regressions`, `test_scientific_corrections`, `test_evidence_analytics` | Esperavam `0` | Esperam `null` e a recusa de `0` com o marcador |
+| `comparacao-motor/contrato_cruzado.py` sobre os 64 documentos das duas rodadas (antes e depois da mudança) | Validador do Motor `bffea3d`: 16 de 64 aceitos (só os próprios documentos antigos) | Desktop: 64 de 64; Motor: 64 de 64 |
+
+### Comparação repetida
+
+- **Cenários:** nos 16, os vereditos, as métricas e as 9 tabelas são iguais. As diferenças de JSON entre os documentos caíram de 14–144 por cenário para 3–8. Sobram só o texto das ressalvas e os campos `validation_domain` e `validation_domain_not_evaluated`, que só existem no Desktop.
+- **Lotes:** os três continuam com tabelas idênticas byte a byte entre os dois. No lote `ideal`, a amostra termina `CONTROL_NOT_DETECTED` nos dois.
+- O `resumo.json` é desta rodada.
+
+### Verificação
+
+| Verificação | Desktop | Motor |
+|---|---|---|
+| `pytest scripts/tests tests` | 975 passaram, 3 ignorados (antes 971) | 936 passaram, 4 ignorados (antes 932) |
+| `unittest desktop/tests` | OK | — |
+| `npm test` (desktop) | 57 passaram, 11 ignorados | — |
+| `node --test dashboard/tests` | 39 passaram | 35 passaram |
+| `shellcheck --severity=warning` | scripts de `comparacao-motor/` sem aviso | — |
+
+### Limites
+
+- Fora do contrato do documento, as diferenças intencionais continuam (seção da comparação): armazenamento `.tsv.gz` no Desktop e importação do Builder por pasta no Motor, entre outras. O painel de um aplicativo não foi testado abrindo uma pasta de execução do outro; o teste cruzado cobre o validador e a exportação do documento. Testado na rodada seguinte (seção acima): o Motor recusa as execuções do Desktop por causa do `.tsv.gz`.
+- Os demais limites da rodada anterior continuam.
+
+## 09/12/2026 — correções da comparação Desktop × Motor
+
+O autor pediu para corrigir os achados 1 a 5 da comparação (seção abaixo). Cada achado tem um teste que o reproduz e o registro de antes, depois e motivo.
+
+- Base: Desktop `59f05e0`, Motor `457873e`.
+- As correções do Motor copiam o código do Desktop, sem reescrever.
+- O achado 6 (contratos de documento) continua só registrado.
+
+### Antes, depois e motivo
+
+| # | Onde | Antes | Depois | Motivo |
+|---|---|---|---|---|
+| 1 | Motor, `aggregate_hsps.py` | O `sseqid` guardava o invólucro do NCBI (`ref\|NC_900001.1\|`). O remapeamento abortava e os hits ficavam sem rótulo. | `canonical_subject_id` (mesmo código do Desktop) converte para `accession.version` os invólucros `ref`, `gb`, `emb`, `dbj`, `tpg`, `tpe` e `tpd`, com ou sem `gi\|N\|`. Identificadores próprios com `\|` ficam intactos, e os campos brutos do BLAST continuam em `raw_fields`. | Os rótulos, o FASTA e o índice do Bowtie2 usam `accession.version`. |
+| 2 | Motor, `collect_batch_metrics.py` | O numerador do controle positivo era o maior suporte entre todos os candidatos da biblioteca. | Só contam os loci do alvo declarado, pelo identificador da referência ou pelo táxon do painel. Sem eles, o suporte é `NA` e o controle fica `NOT_QUALIFIED`. | Declarado para um vírus ausente, o positivo saía `QUALIFIED` com o suporte de outro vírus. |
+| 3 | Motor, `collect_batch_metrics.py` e `evaluate_controls.py` | Suporte não medido, gravado como `0` no documento, entrava no lote como RPM 0. A amostra ficava `CONTROL_NOT_DETECTED`. | O coletor só lê o suporte com status `SUPPORT_AVAILABLE`; nos outros casos grava `NA`. Com `NA`, o avaliador dá `NOT_EVALUATED` (`MISSING_NORMALIZED_READ_SUPPORT`) e não calcula razão. A codificação do documento do Motor (`0` para métrica não medida) não muda. | Um zero que não foi medido aprovava o controle. A amostra suja S2, sem reads, terminava `DETECTED`. |
+| 4 | Motor, `sample_steps.sh` | O AWK do resgate tomava o spot `.1`/`.2` do SRA como marca do mate: 10 registros, 8 cabeçalhos únicos. A checagem de unicidade abortava o resgate. | `rescue_fastq_to_fasta.py` (o mesmo do Desktop) separa os mates pelo arquivo ou pela descrição do FASTQ e preserva o spot. A unicidade dos `qseqid` é conferida no FASTA temporário, antes de ele substituir o definitivo. A mensagem do Motor para resgate vazio foi mantida. | Todo arquivo pareado do SRA tem os spots 1 e 2. |
+| 5 | Desktop e Motor, `collect_batch_metrics.py` | Um negativo sem locus do alvo recebia `NA`. Uma amostra com 58 RPM medidos e negativo limpo ficava `NOT_EVALUATED`. | Os negativos somam todos os loci do alvo com suporte medido, candidatos e exploratórios. Sem locus do alvo, o negativo conta `0` medido só se `blast_search_complete` for `true` na proveniência e a etapa `read_remapping` estiver `done` em `run_state.json`. Sem isso, continua `NA`. Amostras e positivos continuam contando só os candidatos. | O negativo limpo é o lote bom mais comum. A ausência só vale como medida quando a busca e o remapeamento rodaram. Contar os loci exploratórios no negativo é mais conservador: um hit curto, ou com melhor hit fora do alvo, que tenha reads medidas no negativo agora pesa contra a amostra. |
+
+A regra 5 é científica e está registrada também em `MUDANCAS_CIENTIFICAS.md`. A nota de RPM do laudo (`graded_evidence.py`) passou a dizer quando o negativo sem locus do alvo conta como zero. Nenhum limiar, perfil, busca ou alinhamento mudou. Também não mudaram a revisão científica (`scientific_review_20261202_v1`) e a receita do ambiente, porque nenhum script listado em `sources` mudou. A decisão de criar uma revisão científica nova para a regra 5 fica com o autor.
+
+### Testes que reproduzem
+
+| Teste | No código anterior | Com a correção |
+|---|---|---|
+| Desktop, `scripts/tests/evidence/test_batch_control_support.py` (6) | 2 falham: zero medido no negativo limpo e locus exploratório no negativo | 6 passam |
+| Motor, o mesmo arquivo | 6 falham. O coletor antigo recusa suporte `null` e não separa os alvos | 6 passam |
+| Motor, `test_ncbi_subject_identity.py` (2) | Não carrega: `canonical_subject_id` não existe | 2 passam |
+| Motor, `test_rescue_fastq_to_fasta.py` (14) | Não carrega: o conversor não existe. A checagem do `sample_steps.sh` recusa o padrão `[.][12]` do AWK | 14 passam |
+| Motor, `test_etapa5_artifacts_metrics.py` | Esperava RPM 0 sem candidato e erro com `NA` | Trocado pela versão do Desktop (sem o bloco de `desktop/package.json`). Passa com `tests/test_batch.py`, o lote real |
+
+`comparacao-motor/sra_rescue.sh` agora roda os três conversores sobre os mesmos FASTQs do SRA: o AWK do Motor em `457873e` deu 8 cabeçalhos únicos em 10, o conversor novo do Motor deu 10 em 10, com FASTA idêntico ao do Desktop.
+
+### Comparação repetida
+
+Rodada com os mesmos scripts, semente e ferramentas da seção abaixo. O `resumo.json` foi atualizado.
+
+- **Cenários (8 × 2 bancos):**
+  - Com IDs locais, nada mudou em relação à rodada anterior.
+  - Com accessions do NCBI, o Motor agora termina S1 e S3, que antes abortavam, e o S7 dá `NO_SIGNAL`, que antes dava `REVIEW`. Os 16 vereditos são iguais nos dois, e as 9 tabelas são idênticas em todos.
+  - Sobram diferenças de documento sem efeito no veredito: suporte e cobertura não medidos (`null` no Desktop, `0` no Motor, o achado 6), o texto das ressalvas e o domínio de validação, que só existe no Desktop.
+- **Lotes:** as tabelas de métricas e de controles são idênticas byte a byte entre os dois repositórios.
+
+| Lote | Antes, Desktop | Antes, Motor | Depois, nos dois |
+|---|---|---|---|
+| `certo`: amostra S2, sem reads | Amostra `NOT_EVALUATED`, veredito `REVIEW` | Amostra `CONTROL_NOT_DETECTED`, veredito `DETECTED` | Amostra `NOT_EVALUATED`, veredito `REVIEW` |
+| `alvo_errado`: positivo declarado para o vírus vizinho | Positivo `NA`, `NOT_QUALIFIED` | Positivo 58 RPM, `QUALIFIED` | Positivo `NA`, `NOT_QUALIFIED` |
+| `ideal`: amostra com 58 RPM e negativo limpo | Amostra `NOT_EVALUATED` | Amostra `CONTROL_NOT_DETECTED` | Amostra `CONTROL_NOT_DETECTED` (58 contra 0 RPM) |
+
+### Verificação
+
+Ferramentas instaladas como na rodada anterior: BLAST+ 2.12.0, Bowtie2 2.5.2 e samtools 1.19.2 do Ubuntu, além do BLAST+ 2.17.0 no `PATH`.
+
+| Verificação | Desktop | Motor |
+|---|---|---|
+| `pytest scripts/tests tests` | 971 passaram, 3 ignorados (antes 965) | 932 passaram, 4 ignorados (antes 909) |
+| `unittest desktop/tests` | 81 OK | — |
+| `npm test` (desktop) | 57 passaram, 11 ignorados | — |
+| `node --test dashboard/tests` | 38 passaram | — |
+| `shellcheck --severity=warning` e `bash -n` | scripts de `comparacao-motor/` sem aviso | `sample_steps.sh` sem aviso |
+
+### Limites
+
+- Continuam os limites da comparação: dados sintéticos de um alvo e uma semente, Bowtie2 e samtools fora das versões fixadas e o lote rodado pelos scripts. Somam-se a eles o `tests/test_batch.py` do Motor e o `test_etapa5` dos dois.
+- Nenhum dado real foi reprocessado. A regra 5 muda o resultado de lotes reais com negativo limpo, que antes ficavam `NOT_EVALUATED` e agora podem chegar a `DETECTED`. Vale repetir um lote real conhecido antes da entrega.
+- Achado 6 em aberto nesta rodada: os documentos de um repositório ainda não eram lidos pelo outro. Corrigido na rodada seguinte (seção acima).
+
+## 09/12/2026 — comparação científica Desktop × Motor
+
+Comparação pedida pelo autor depois da revisão de `a4a2ec9`. Ela usou o Desktop em `964f6f2` e o Motor em `3c0771a` (branch do PR #1). Foi feita em duas partes: leitura do código científico regra a regra e execução das duas implementações com as mesmas entradas. Os scripts e o resumo estão em `comparacao-motor/`. Nada no código foi alterado nesta rodada.
+
+### Método
+
+- **Código:** foram comparados todos os arquivos de `scripts/evidence`, `scripts/pipeline` e `config` que diferem. Desde a base comum (`e6a9b1c` do Motor = `c4da44a`), só o Desktop alterou o código científico: o Motor mudou apenas painel, banco, laudo e validação de entrada.
+- **Execução:** foram 8 cenários sintéticos (semente fixa) com dois bancos competitivos. Um usa IDs locais, como o painel de `build_competitive_db.sh`. O outro usa accessions do NCBI, montado com `makeblastdb -parse_seqids`.
+- **Cenários:**
+  - S1, positivo limpo com reads;
+  - S2, amostra suja com hospedeiro, bactéria, vírus 5% divergente e quimera de 15 pb;
+  - S3, negativo sujo com reads;
+  - S4, bloco idêntico entre o alvo e o vírus vizinho;
+  - S5, só fragmentos curtos;
+  - S6, fita reversa;
+  - S7, contig mais próximo do não-alvo;
+  - S8, zero contigs.
+- **Ferramentas:** BLAST+ 2.17.0, a versão fixada no ambiente, extraída do pacote bioconda `blast-2.17.0-h66d330f_0`. Bowtie2 2.5.2 e samtools 1.19.2 do Ubuntu; o ambiente fixa 2.5.5 e 1.24.
+- **Lote:** `collect_batch_metrics.py`, `evaluate_controls.py` e `apply_control_status.py` de cada repositório, sobre as próprias execuções.
+
+### Iguais nos dois
+
+- `evidence_profiles.json`, `evidence_activation.json` e `analysis_profiles.json` são idênticos byte a byte.
+- Os parâmetros do BLAST são os mesmos, assim como o QC padrão (20 pb e Phred 20).
+- O coletor de candidatos tem as mesmas regras: reads de 20–100 pb, não montadas a partir de 20 pb e teto de 250.000.
+- A competição, os loci, a qualificação e os rótulos do veredito têm a mesma lógica.
+- **Com IDs locais, os 8 cenários deram o mesmo veredito nos dois.** As 9 tabelas de cada cenário são idênticas linha a linha: BLAST, fragmentos, HSP, competição, loci, suporte, cobertura e linhagem.
+- No JSON da evidência, as diferenças são só de forma:
+  - métrica não medida grava `null` no Desktop e `0` no Motor;
+  - os textos das ressalvas diferem;
+  - o Desktop tem os campos `validation_domain` e `unavailable_metric_encoding`.
+
+### Achados
+
+| # | Lado | Achado | Evidência | Gravidade |
+|---|---|---|---|---|
+| 1 | Motor | Sem a correção de identidade do NCBI (Desktop, 10/11/2026). Com banco competitivo montado com `-parse_seqids` sobre accessions, o BLAST 2.17 devolve `ref\|NC_900001.1\|`, que não casa com os rótulos. | Reproduzido. S1 e S3 (com reads) abortam com `locus … references unknown sequence ref\|NC_900001.1\|`. Sem reads, todos os hits ficam sem rótulo e a especificidade fica `NOT_EVALUATED`. No S2, contigs de hospedeiro (`NC_900003.1`) e de bactéria viram candidatos qualificados. No S7, o veredito vira `REVIEW` em vez de `NO_SIGNAL`. No S6, o locus do alvo deixa de qualificar. O painel de `build_competitive_db.sh` (IDs `GI2_…`) e o banco de perfil (sem `-parse_seqids`) não são afetados. | Alta quando ocorre |
+| 2 | Motor | O controle positivo usa o maior suporte da biblioteca, e não o suporte do alvo declarado (corrigido no Desktop em 10/11/2026). | Reproduzido. O positivo do S1 declarado para o vírus vizinho, sem suporte, fica `QUALIFIED` com 58 RPM de outro vírus. No Desktop: `NA` e `NOT_QUALIFIED`. | Alta |
+| 3 | Motor | Suporte não medido gravado como `0` entra no lote como medição. | Reproduzido. A amostra suja (S2), sem reads e portanto sem remapeamento, recebe RPM 0 e `CONTROL_NOT_DETECTED`, que conta como controle aprovado, e termina **`DETECTED`**. No Desktop termina `REVIEW` com controle `NOT_EVALUATED`. | Alta |
+| 4 | Motor | No resgate, o spot `.1`/`.2` do SRA é tomado como marca de mate (corrigido no Desktop, `f86b779`). | Reproduzido com o trecho AWK do Motor isolado: 10 registros, 8 cabeçalhos únicos. Os spots 1 e 2 de R1 e R2 colidem e a checagem de unicidade aborta o resgate. Todo arquivo pareado do SRA tem esses spots. Desktop: 10 únicos. | Média |
+| 5 | Desktop | Controle negativo limpo bloqueia o veredito do lote. O coletor grava `NA` quando o negativo não tem locus do alvo, e o avaliador não compara com `NA`. | Reproduzido. Amostra com 58 RPM medidos e negativo sem sinal do alvo resultam em `NOT_EVALUATED` (`MISSING_NORMALIZED_READ_SUPPORT`). No Motor: `CONTROL_NOT_DETECTED`. Os testes do Desktop cobrem o avaliador com `0` no negativo, mas o coletor nunca produz `0` quando falta locus. Assim, o caso mais comum de lote bom não chega a `DETECTED`. | Média-alta |
+| 6 | Ambos | Contratos de documento divergentes. O validador do Motor exige `0` em métrica de candidato não medida e recusaria um documento do Desktop (`null`). O Desktop aceita o `0` do Motor como documento antigo. | Lido no código (`evidence_contract.py`); não executado. | Baixa enquanto um não lê os resultados do outro |
+
+Diferenças intencionais, sem efeito no veredito:
+
+- Só no Desktop:
+  - evidência graduada no laudo;
+  - armazenamento `.tsv.gz` e estimativas de disco com compressão;
+  - Builder como montador;
+  - origem de cada parâmetro na proveniência.
+- Só no Motor:
+  - importação de pasta do Builder (`--builder-dir`);
+  - `GENEIN_ALLOW_TEST_PARAMS`, que aceita um perfil alterado marcado como `EXPERIMENTAL_UNFROZEN_TEST`.
+
+### Testes que só rodam com as ferramentas reais
+
+Com BLAST+ 2.12.0, Bowtie2 2.5.2 e samtools 1.19.2 do Ubuntu instalados, os testes que exigem essas ferramentas passaram a rodar. Sem elas, esses testes eram ignorados aqui e também no job `engineering` da CI, que roda a suíte geral sem instalar essas ferramentas.
+
+Um deles falhava nos dois repositórios: `test_real_host_filter_drops_entire_pair_if_one_mate_maps_host`. Os dois mates não-hospedeiro do dado sintético eram idênticos (75 N com a mesma qualidade). A nova recusa de R1 e R2 com os mesmos registros, de `99a3c3c` no Desktop e `7c32434` no Motor, rejeitava a saída do filtro. A recusa está correta e o defeito era do dado de teste. O mate R2 não-hospedeiro passou a ter uma sequência própria. A regra de validação não mudou.
+
+| Repositório | Antes da correção | Depois |
+|---|---|---|
+| Desktop (`scripts/tests` e `tests`) | 964 passaram, 1 falha, 3 ignorados | 965 passaram, 3 ignorados |
+| Motor (`scripts/tests` e `tests`) | 1 falha em `test_host_filter.py` | 909 passaram, 4 ignorados (fastp real e ferramentas do Builder) |
+
+### Recomendações (não aplicadas nesta rodada)
+
+Aplicadas na rodada seguinte, registrada acima. O Motor manteve `0` no documento; o coletor do lote passou a ler só suporte medido.
+
+- **Motor:** levar as correções 1 a 4 do Desktop, cada uma com o teste que reproduz o achado.
+  - Para o achado 3, é preciso decidir antes: o Motor adota `null` para métrica não medida, como o Desktop, ou o avaliador passa a recusar `0` sem medição.
+- **Desktop (achado 5):** decidir quando a ausência de locus do alvo no negativo conta como medida. Proposta: quando a busca do negativo foi completa e o remapeamento rodou, ausência de locus conta como `0` medido. Sem remapeamento, continua `NA`.
+  - É uma mudança científica: precisa da decisão do autor, de teste e de registro de antes e depois.
+- **Depois das correções:** rodar `comparacao-motor/` de novo até os dois darem o mesmo veredito em todos os cenários e lotes, ou até cada diferença restante estar justificada aqui.
+
+### Limites
+
+- Os dados são sintéticos, de um único alvo e uma única semente.
+- A comparação cobre a etapa de evidência e o lote. Não cobre QC, filtro de hospedeiro, montagem, a fase do Builder nem o comparador do painel.
+- O lote foi rodado pelos scripts diretamente, não pelo comando `genein batch`.
+- Bowtie2 e samtools não são as versões fixadas no ambiente.
+
+## 09/12/2026 — revisão independente de a4a2ec9 (Desktop) e 08366bf (Motor) e correções
+
+Esta revisão foi feita sem depender dos registros anteriores. Cada achado foi conferido no código ou reproduzido em teste. As correções abaixo estão no commit seguinte a `a4a2ec9`. O instalador desse commit ainda não foi gerado nem testado no Windows.
+
+| Achado | Antes | Agora | Motivo |
+|---|---|---|---|
+| Banco anterior ao recibo | Um FASTA de perfil sem `<ref>.ncbi.json` era tratado como não verificado e baixado de novo. Sem rede, a preparação falhava com um banco íntegro no disco. | `adopt_legacy_reference` emite um recibo com `origin: legacy_cache` (registros contados, `search_count` nulo) só quando o BLAST está completo, o manifesto do índice confere o SHA-256 do FASTA e o número de registros do BLAST é igual ao do FASTA. Nada é baixado. Um índice divergente não é adotado. No banco customizado, isso também exige a mesma consulta e o mesmo `NCBI_DB` dos metadados. | A atualização para a 0.2.0 não pode exigir download nem rede para bancos que já funcionavam. |
+| Diagnóstico das falhas do banco | Só o limite tinha marcador. Consulta vazia, contagem indisponível e download inválido apareciam como código de erro genérico. | `fetch_ncbi_fasta` retorna 3 (sem registros), 4 (acima do limite, contagem em `.count`), 5 (contagem indisponível) ou 1 (download não verificado). O `db_manager.sh` grava `[DATABASE_NO_RECORDS]`, `[DATABASE_LIMIT_EXCEEDED] records=N limit=M`, `[DATABASE_COUNT_UNAVAILABLE]` e `[DATABASE_DOWNLOAD_INCOMPLETE]`, sempre informando que o FASTA e o banco anteriores foram preservados. `jobs.py` usa o mesmo leitor do Motor (`database_preparation_failure`). O painel mostra um título para cada causa e mantém **Voltar à seleção do banco**. | Cada causa pede ação diferente do usuário. |
+| Abertura do painel | Uma única leitura lenta de `ready` (cliente `wsl.exe` sem resposta) encerrava a abertura. | `waitForBackend` repete a cada 500 ms até 120 s. Só desiste após 3 tempos esgotados seguidos do cliente ou diante de `HCS_E_CONNECTION_TIMEOUT`/`0x80370109`. Uma resposta comum zera a contagem. | O WSL ocupado responde devagar na primeira leitura, sem estar quebrado. |
+| Falha ao ativar a versão nova | Se a fonte nova não ficava pronta, o Desktop terminava com erro e mantinha o estado apontando para ela. | `activate` guarda a versão ativa anterior. Se a nova não fica pronta e o esquema de dados não mudou, restaura a anterior, apaga a fonte pendente e informa que os dados não foram alterados. Com esquema diferente, não reverte e mostra o erro. | Uma atualização falha não deve deixar o aplicativo inutilizável. |
+| Limpeza do Builder interrompido | `cleanup.sh` só reconhecia `env.interrupted.*`. | Reconhece também `builder-env.interrupted.*`, sem tocar no `builder-env` ativo. | Sobras do Builder ocupavam disco sem aparecer na limpeza. |
+| FASTQ com `.` | A mensagem genérica "Símbolo incompatível" era exibida. | Uma mensagem própria pede a conversão de `.` em `N`. A regra de aceitação não mudou: `.` continua recusado. | É o caso mais comum de símbolo recusado, com correção conhecida. |
+| Ordem R1/R2 | Sem aviso. | O painel e `docs/uso-e-bancos.md` informam que a ordem só é conferida quando os cabeçalhos marcam o membro do par (`/1`, `/2`, `1:N:`). Um teste fixa esse limite. | Arquivos do SRA sem marca passam sem conferência de ordem. |
+| Laudo | O laudo usava "Decoy (configuração da execução)" com termos diferentes dos do comparador, e a montagem `consensus` aparecia sem descrição. | "Banco competitivo (decoy) na execução" com **Configurado**, **Sem banco configurado** ou **Não registrado**, e `consensus` como **MULTI — SPAdes, metaSPAdes e Velvet**. | O laudo e o comparador devem dizer o mesmo. |
+| Limite do envio | `>= 500 MiB` só nos arquivos. Um envio logo abaixo do limite era recusado pelo servidor por causa dos campos do formulário. | Arquivos até 499 MiB, deixando margem para o formulário. | Evitar uma recusa sem explicação. |
+| `desktop/BASE.json` | Dizia que o código era igual ao do Gene-In `e6a9b1c`. | Registra que `db_manager.sh` e `common.sh` divergem desde `3fad551` (recibo, adoção de banco antigo, códigos `[DATABASE_*]`). | A base declarada precisa corresponder ao código. |
+
+Nenhum parâmetro, perfil ou limiar científico mudou nesta rodada. `DB_MAX_SEQUENCES` continua em 20.000. Os hashes `sources` de `desktop/environment-recipe.json` conferem e a versão da receita continua 2, porque nenhum script de instalação ou validação do ambiente mudou.
+
+No Motor (PR de `08366bf`), a contagem e o download agora leem o mesmo resultado de `esearch`, salvo uma vez. Antes eram duas consultas, e um banco do NCBI atualizado entre elas aparecia como download incompleto. O Motor também recebeu as correções compartilhadas: mensagem do `.`, termos do laudo, aviso de R1/R2, margem do envio e ponto final na mensagem genérica de erro.
+
+### Verificação
+
+- Desktop, Python (`scripts/tests` e `tests`): 950 passaram, 18 ignorados (antes desta rodada: 940), nenhuma falha.
+- Desktop, `desktop/tests` (unittest): 81 testes, todos passaram.
+- Desktop, Node (`npm test` em `desktop/`): 68 testes, 57 passaram, 11 ignorados por exigirem Windows, nenhuma falha. Inclui 8 testes novos de abertura e ativação.
+- Painel (`node --test dashboard/tests/*.test.mjs`): 38 no Desktop e 34 no Motor, todos passaram.
+- Motor, Python (`scripts/tests` e `tests`): 895 passaram, 18 ignorados (antes: 890), nenhuma falha.
+- `bash -n` sem erro em `common.sh`, `db_manager.sh` e `cleanup.sh`.
+- Testes novos que reproduzem os achados:
+  - códigos 3, 4 e 5 de `fetch_ncbi_fasta`;
+  - marcadores de cada causa;
+  - banco de perfil antigo reaproveitado sem rede;
+  - índice divergente não adotado;
+  - banco customizado antigo reaproveitado só com a mesma consulta;
+  - leitura da falha pela API do painel;
+  - `builder-env.interrupted`;
+  - termos do laudo;
+  - consulta única no Motor.
+
+Instalação relatada pelo autor no Anexo A da revisão: instalador de `a4a2ec9`, SHA-256 `6df165ad0637a9d527716011cdf857363ec78f1fcfb5bbeda419ef1bba7e44dc`. Esse registro não foi conferido independentemente nesta rodada.
+
+### Pendências para uma entrega estável
+
+- Assinatura de código do instalador.
+- Instalador gerado pela CI (as etapas de empacotamento Windows são ignoradas na CI atual).
+- Instalação em Windows limpo.
+- Atualização sobre uma instalação real com bancos reais, sobretudo bancos anteriores ao recibo.
+- Download real do NCBI com a contagem obrigatória. Os testes usam EDirect simulado.
+- Causa dos travamentos do SPAdes.
+- `RELEASE.json` marcado como `research-release`: decisão do autor.
+
+## 09/12/2026 — WSL e versão do Builder
+
+- O WSL registrou `HCS_E_CONNECTION_TIMEOUT` em mais de uma distribuição. O Desktop distinguia incorretamente esse código como falta de virtualização. A tela agora orienta a verificar novamente e mantém o código no diagnóstico. A consulta inicial à distribuição e as leituras na abertura do painel têm limite de espera. Uma verificação posterior de leitura e gravação de 8 MiB funcionou no disco Linux e no volume Windows. Os registros de montagem anteriores mostram espera em I/O, com ocorrências nos dois volumes. A relação entre o timeout do serviço e o bloqueio do SPAdes segue indeterminada.
+- Enquanto o servidor confirma um cancelamento, o painel mostra a solicitação em andamento, acompanha a resposta e evita um segundo pedido. A execução só aparece como cancelada após confirmação do servidor.
+- O Builder 1.1.0 responde à consulta de versão, mas está fora da lista de compatibilidade desta candidata. A tela de preparação e o painel exibem a versão encontrada e a incluída, 1.0.2, e indicam a opção de instalação. A verificação distingue instalação ausente, incompleta, incompatível ou não verificável. A versão incluída e a lista de compatibilidade permanecem as mesmas.
+
+## 09/12/2026 — correções da auditoria de usabilidade
+
+- A importação confere a ordem dos mates quando marcada nos cabeçalhos, rejeita cópias do mesmo conteúdo e informa o arquivo em que encontrou corrupção. O upload aceita nomes acentuados, informa o limite do envio inteiro e impede seleção simultânea de ZIP e par. As importações do mesmo identificador usam o mesmo lock por amostra.
+- O assistente guarda o rascunho na sessão, corrige o atalho para o conteúdo e valida entradas do formulário antes de iniciar o job. O acompanhamento informa falta de atualizações e preserva o comando de cancelamento. A causa do bloqueio intermitente do SPAdes no WSL permanece em investigação.
+- O laudo identifica o montador selecionado e o estado registrado do decoy. Cada download leva o identificador da execução. O painel oculta o FASTA vazio de montagem. Quando todas as leituras são descartadas, o job termina no QC e guarda os relatórios de diagnóstico como saídas parciais.
+- A preparação opcional do Builder só registra sucesso após a verificação e preserva o prefixo interrompido ao repetir. A interface aponta para a tela de preparação quando o Builder está indisponível. O adaptador desta versão reconhece o 1.0.2 incluído e recusa o wheel avulso 1.1.0. Os testes do Builder usam a verificação de versão real e processos fictícios para as falhas de preparação.
+
+## 08/12/2026 — regressão local da candidata 7723ed2
+
+Passaram 288 testes automatizados (58 Desktop no Windows, 37 JavaScript do painel, 78 Python do Desktop, 114 do backend e 1 cenário do instalador opcional do Builder no WSL) e 24 verificações de navegação e saídas no Chromium de teste. No primeiro percurso, o Chrome do computador inseriu tentativas de carregamento do antivírus que o teste bloqueou. A repetição no Chromium isolado passou também na checagem de rede.
+
+No Electron, as três falhas simuladas de preparação de banco, por limite, retorno vazio e indisponibilidade, exibiram os diagnósticos e recuperaram o formulário enquanto preservavam os arquivos anteriores. O teste de falha durante uma análise manteve o parcial após reabrir e exportou o laudo da reexecução. As duas análises com o controle totalmente artificial executaram no WSL e exportaram pelo Windows, com e sem decoy. As duas conservaram 3.800 de 4.800 leituras e apresentaram os resultados de especificidade correspondentes.
+
+O executável, `app.asar`, `source.tar` e `build.json` extraídos do instalador corresponderam à construção verificada. SHA-256 do instalador `6da7c089e2758b3cfc89e946d446c5ca4f900431cf6b7d1105a46e7ad94620c0`. O caso em Windows limpo e a atualização sobre dados reais ficaram fora desta rodada. O código e o instalador permanecem na mesma candidata. As evidências estão em `verificacao/regressao-desktop-7723ed2` no workspace.
+
+### Atualização local da candidata 7723ed2
+
+O NSIS de `7723ed23aad8a30f538e267ab3d2fbbe5e3f1add` atualizou a instalação local de `7e95033` com código de saída 0. O `build.json`, `app.asar` e `source.tar` instalados conferiram com o recibo da candidata. A fonte corrigida foi ativada na mesma distribuição WSL, reutilizando o prefixo e o esquema de dados.
+
+O perfil principal estava vazio tanto antes como depois. Em um perfil separado de QA, o inventário de metadados foi idêntico antes e depois de ativar a nova fonte e incluiu dois FASTQ artificiais, um marcador fictício de banco e seis laudos de teste. Os inventários incluem caminho relativo, tamanho e data de modificação dos arquivos.
+
+No executável instalado, uma resposta fictícia de 25.001 registros frente ao limite de 20.000 exibiu o diagnóstico e a ação **Voltar à seleção do banco**. A ação retornou ao campo com o texto preservado. O teste isolou o aviso no navegador interno do aplicativo, sem executar a consulta externa.
+
+## 08/12/2026 — retorno do assistente após limite do banco
+
+A versão anterior apresentava uma falha genérica de entrada e oferecia reexecução da amostra ao exceder o limite na preparação do banco. A correção ficou no commit `7723ed23aad8a30f538e267ab3d2fbbe5e3f1add`. O painel exibe as duas contagens e oferece **Voltar à seleção do banco**, com o rascunho vinculado ao job. A ação de reexecutar a amostra continua nos percursos de análise.
+
+No reteste em Electron Windows e WSL, uma resposta fictícia retornou 25.001 registros e o limite foi 20.000. O preparo preservou os arquivos anteriores, não atingiu a etapa de download e o botão recuperou os campos após recarregar a página. Um campo obrigatório vazio foi identificado na própria interface. Passaram 37 testes JavaScript, 11 testes do estado dos jobs e 5 testes de integridade de transferência. O roteiro usou ferramentas de rede simuladas e registrou `reteste.json` em `verificacao/erro-limite-banco`.
+
+## 08/12/2026 — controle artificial ruidoso com processamento real
+
+No Gene-In Desktop 0.2.0 (`7e95033`), o Electron no Windows abriu o painel e submeteu o controle fictício `QA-CONTROLE-RUIDOSO` ao executor real no WSL. O perfil isolado usou somente sequências e referências artificiais, sem consulta a bancos externos. Foram importados uma vez 2.400 pares, dos quais 500 continham leituras de baixa qualidade. Em cada execução, o fastp recebeu 4.800 leituras, conservou 3.800 e descartou 1.000 por baixa qualidade. Os hashes de R1/R2 permaneceram iguais nas duas execuções.
+
+- Sem decoy (`421d0da70ad94a6ab31cea57e589879e`), o laudo registrou um candidato fictício para revisão, com especificidade não avaliada.
+- Com decoy (`8cabc3809fe64c0fbd24464ef5fc5437`), o laudo manteve um candidato fictício para revisão, com atribuição específica à referência artificial do ensaio.
+- Os dois laudos Markdown foram baixados no Electron. O comparador apresentou a configuração de cada execução. O backend concluiu com ressalvas esperadas de remapeamento, cobertura e ausência de controles de lote. O remapeamento foi desligado nas duas execuções para isolar a comparação.
+
+O roteiro de QA inicialmente aguardava uma resposta HTTP quando as opções estavam desligadas. Essa conferência ocorre localmente na interface. O roteiro passou a aguardar a confirmação exibida pelo painel. O reteste passou sem mudança no código do produto. Os laudos e `comparacao.json` estão em `verificacao/e2e-controle-ruidoso/exports/d2cb3d3b` no workspace de verificação.
+
+## 08/12/2026 — fechamento local e recuperação de falha
+
+**Aprovada para entrega local.** Gene-In Desktop 0.2.0 do commit `7e95033c2408db43d165acc17070d08d4a29862c`. Instalador Windows x64 SHA-256 `723d9349a4be3f304216ce6b75e442291ae0c6352c3bda19a8217f5e276d144a`. `app.asar` e `source.tar` da instalação conferiram com o recibo. Os arquivos do painel, servidor, fila e gerenciador usados no perfil isolado conferiram byte a byte com a fonte instalada.
+
+| Verificação | Resultado |
+| --- | --- |
+| Aplicativo instalado | O painel do perfil de QA foi encerrado pela tela de preparação com confirmação de preservação de dados. **Abrir Gene-In** abriu uma nova janela com **Ambiente Pronto** e o Histórico carregou pelo WSL. |
+| Falha e preservação | A execução `13b7e7cc64c348b89a2ae038a6258ac2` gravou um QC JSON fictício e um log, depois encerrou na etapa simulada de montagem (`assembly`) com código `23`. O painel exibiu a falha e as saídas parciais. Os downloads tiveram os mesmos SHA-256 antes de fechar, após reabrir pelo Histórico e após reexecutar. O painel não ofereceu laudo final, conclusão de ausência de candidatos ou link para o R1 limpo ausente nessa tentativa. |
+| Reexecução | **Revisar e reexecutar** reaproveitou a amostra `QA-E2E-a1409241`, os arquivos de entrada e todos os parâmetros submetidos, inclusive o decoy fictício. Após confirmação, a nova execução `4cd7e5cfec2545fdaf939c623a34e878` concluiu e exportou o laudo Markdown. |
+| Com e sem decoy | Mesma amostra e mesmos SHA-256 de entrada. Laudos de `qa-sim-off-214000e0` e `qa-sim-on-e93a1fc5` diferiram apenas em ID, `competition_enabled` e prefixo fictício do banco. O comparador exibiu os dois estados correspondentes. |
+| Testes automatizados | 36 testes JavaScript do painel passaram. No Desktop, 58 passaram, nenhum falhou e 1 teste opcional do Builder foi ignorado. |
+
+A simulação de recuperação usou a fila e o gerenciador de jobs do produto com um subprocesso fictício. O primeiro ensaio já preservava os arquivos, mas o simulador não marcava a etapa em que parou. O roteiro passou a marcar o controle de qualidade como concluído e a montagem como em andamento antes da falha. O reteste passou sem exigir correção no código do produto. A aprovação cobre os percursos locais de software com entradas e laudos fictícios.
+
+Os comprovantes estão na pasta `verificacao/e2e-simulado-decoy/exports` do workspace de verificação. Arquivos `abertura-instalada-7e95033.json`, `recuperacao-a1409241/recuperacao.json` e `1870a0c7/comparacao.json`, acompanhados dos respectivos downloads.
+
+## 08/12/2026 — execução simulada de ponta a ponta com e sem decoy
+
+A cópia isolada do aplicativo usou os recursos verificados da candidata `7e95033` no Electron Windows. O executor de teste simulou apenas a etapa de processamento. A amostra fictícia `QA-E2E-4faec1b6` foi importada uma vez e reselecionada no segundo trabalho. A interface submeteu e acompanhou os dois trabalhos até Concluída. O aplicativo abriu os resultados, exportou os laudos pelo gerenciador de downloads do Electron e mostrou os dois estados do banco competitivo no comparador.
+
+- Sem decoy, `qa-sim-off-04f91d13` registrou `competition_enabled=False` e prefixo vazio. Laudo de 8805 bytes, SHA-256 `986c272b645eb5423bda99c9d8be22800c33ad2513da6ac2ee6b253b6d4677df`.
+- Com decoy, `qa-sim-on-9660d7c3` registrou `competition_enabled=True` e o prefixo fictício `/fixture/banco-decoy`. Laudo de 8823 bytes, SHA-256 `cf0b20d5f9ba547eafc5406213a36f45b1d60373d72d8a9146cbf3ded54032ed`.
+- Os dois SHA-256 de entrada e o desfecho fictício sem sinal recuperado coincidiram. A comparação textual dos laudos apontou diferenças no ID, no parâmetro do decoy e no prefixo do banco. A validação recusou a configuração incompleta e depois um caminho fictício inválido, antes de aceitar os valores do ensaio.
+
+A primeira tentativa do roteiro esperava que a amostra permanecesse selecionada depois da atualização da página de resultados. O roteiro passou a reselecionar explicitamente a mesma amostra na segunda análise. As duas submissões e exportações passaram em seguida. O ensaio cobre o ciclo de software e a rastreabilidade, incluindo o salvamento nativo com destino definido pelo teste.
+
+## 08/12/2026 — rastreabilidade do decoy no comparador
+
+Foram conferidos dois resultados de teste introduzidos no perfil isolado com a mesma amostra fictícia, sem candidatos. Os laudos registraram a configuração informada. O comparador nativo da candidata a16d27c não exibia essa configuração e usava uma mensagem de compatibilidade genérica. A tabela passou a mostrar o estado do banco competitivo a partir da proveniência registrada de cada execução. Registros antigos sem o campo recebem o estado Não registrado. A mensagem de compatibilidade identifica versões e políticas. Os 36 testes JavaScript do painel passaram, incluindo a regressão dos três estados. O ensaio cobre a apresentação e a rastreabilidade da configuração. Sensibilidade, especificidade e efeito biológico do decoy não foram medidos.
+
+Reteste nativo da candidata `7e95033` instalada com o mesmo perfil. O comparador exibiu **Configurado** e **Sem banco configurado** nas linhas respectivas. Os dois casos fictícios mostraram zero candidatos e cobertura não medida. A revisão do assistente mostrou os campos do banco somente quando o decoy foi selecionado.
+
+## 08/12/2026 — aceite do painel e do laudo pelo aplicativo Windows
+
+- Com o WSL2 em NAT, o Windows alcançou o repositório do Ubuntu, mas o WSL, apesar de resolver o nome e alcançar o gateway, teve timeout nas conexões externas. Foi adicionado `networkingMode=mirrored` em `[wsl2]`, com cópia da configuração anterior. O modo foi confirmado após a retomada do WSL em ociosidade. A atualização APT passou a funcionar na distribuição de teste.
+- No instalador `a16d27cca25df5f3651c8fd8f02697b9b6d78f6f`, a preparação pelo botão do aplicativo concluiu e verificou 167 identidades Conda exigidas. O botão **Abrir Gene-In** carregou o painel autenticado no Electron e a barra de contexto exibiu **Ambiente pronto**.
+- O perfil de teste recebeu uma execução fictícia sem candidatos. A tela de resultados verificou os arquivos, exibiu a conclusão nas condições simuladas e abriu o diálogo do Windows para salvar o laudo graduado. O arquivo exportado tem 8430 bytes e SHA-256 `7af127d6c72102ad32dcb2d4e48f1b57d5c645e54a2808bd765e6b04bfdb360b`, idêntico ao conteúdo esperado do gerador de laudos para `qa-windows-cdb5236a`. O teste cobre a preparação do ambiente, a abertura nativa, a apresentação e a exportação do relatório de software. A execução científica do pipeline e o desempenho do decoy ficam fora deste aceite.
+
+## 08/12/2026 — teste funcional do painel 0.2.0
+
+Instalador `a16d27cca25df5f3651c8fd8f02697b9b6d78f6f`, SHA-256 `c5adfcb2ec4a1d8fc84c783df4a2b776fa63fbb28511cbb871f4c63744d0d258`. Máquina Windows 11 26H2, build 26300.9974, 31,2 GiB de RAM e Ubuntu 24.04 no WSL2. Os hashes dos recursos instalados conferiram com o recibo.
+
+O servidor do Desktop e a interface vieram do `source.tar` do instalador e foram executados em uma cópia isolada. O acesso nativo do Windows à porta local do WSL foi recusado. Uma ponte de teste local encaminhou as requisições do Chromium para o servidor real, com a sessão autenticada do painel. A ponte foi encerrada ao fim do teste. Esse arranjo testa o painel e suas rotas HTTP. A abertura pelo Electron, usando a distribuição gerenciada pelo Desktop, continua pendente nesta máquina.
+
+| Cenário | Resultado observado |
+| --- | --- |
+| Sessão, navegação e janela estreita | O servidor exigiu a sessão. As 11 áreas abriram. O menu de 390 px funcionou sem rolagem horizontal global. A sessão final do Chromium não registrou exceções JavaScript nem solicitações fora da origem local. |
+| Ambiente e início da análise | O assistente exibiu as pendências de preparação e deixou desabilitado o início de uma análise. |
+| Comparação competitiva (decoy) e remapeamento | Controles independentes. O painel apontou campos incompletos e o servidor recusou um caminho inexistente. Os testes de componente conferiram seleção, desligamento explícito, arquivos ausentes, componentes alterados e identidade dos arquivos fictícios. |
+| Importação e lote | O par FASTQ fictício entrou com contagem de um par. Formato incorreto recebeu HTTP 400 e upload duplicado recebeu HTTP 409. O manifesto de lote inválido foi recusado. O manifesto válido entrou e pôde ser exportado em TSV. |
+| Resultados e histórico | Execuções concluídas, falhas e canceladas apareceram no histórico. As saídas de falhas e cancelamentos ficaram identificadas como parciais. Um identificador inexistente teve mensagem própria. |
+| Laudos e arquivos | O laudo fictício abriu na prévia e o Markdown baixado manteve os bytes. JSON, TSV e HTML foram entregues como arquivos. O laudo graduado sem candidatos apresentou o mesmo texto no JSON e no Markdown, sem registros de confirmação externa. |
+| Explorador e comparação | Dois resultados artificiais carregaram no comparador com identidades e métricas lado a lado. Os testes de apresentação conferiram unidades e distinguiram valor zero, ausência de medição e execução inconclusiva. |
+| Ciclo de vida e manutenção | Testes de componente cobriram cancelamento, diário, recuperação, preservação em backup, limpeza isolada e instalação simulada do Builder. |
+
+Passaram 24 verificações no navegador e 186 testes de componente selecionados. Um teste Node específico de plataforma foi ignorado. Uma execução inicial da suíte Node falhou ao remover uma pasta temporária no Windows e passou quando repetida em uma pasta temporária dedicada. O ensaio avaliou funcionamento da interface, integridade e apresentação das saídas com arquivos fictícios. Permanecem pendentes a preparação integral do ambiente pela rede do WSL, a abertura nativa no Electron e a execução com os utilitários bioinformáticos instalados.
+
+## 08/12/2026 — instalação no Windows com WSL já ativo
+
+- O NSIS de `3fad551` instalou e o executável abriu a tela de preparação em um perfil isolado. Os hashes de `build.json`, `app.asar` e `source.tar` conferiram com o recibo. Uma tentativa na pasta de trabalho do Codex falhou porque a sandbox do Electron não tinha acesso àquela pasta. A segunda tentativa usou a pasta padrão do instalador.
+- A distribuição de teste foi importada. O WSL resolveu os nomes dos repositórios do Ubuntu, mas as conexões expiraram. A mesma máquina acessou o repositório principal a partir do Windows. O `apt-get update` do build anterior retornou sucesso com avisos, fazendo a etapa seguinte reportar pacotes ausentes.
+- Na correção, qualquer falha ao atualizar os índices APT interrompe a preparação antes da instalação de pacotes. A mensagem indica o problema de rede no WSL e o diagnóstico mantém o erro original. A lista de dependências e a identidade do ambiente permanecem iguais. A abertura do painel completo depende de concluir a preparação do ambiente.
+
+## Reteste da candidata 0.2.0 após a VM Windows
+
+- No build anterior, o instalador opcional do Builder procurava o `micromamba` em `~/.local/bin`. Ele agora usa `bin/micromamba` do runtime ativo. Um teste com ferramentas simuladas verifica a instalação e a reutilização do ambiente do Builder.
+- A preparação de bancos e a referência legada da demonstração comparam o número de registros do FASTA com a contagem da mesma consulta e recusam tentativas com erro de transferência mesmo quando o comando sai com zero. No fluxo do painel, uma divergência no índice temporário impede sua promoção. Os testes cobrem perda de registros, erro com saída zero, reaproveitamento do cache somente após conferência do hash e preservação após falha de ativação. O primeiro teste na VM com o cache antigo precisa validar o download antes de substituí-lo.
+- `CANDIDATO.json` agora inclui `build_json_sha256` calculado a partir de `resources/build.json` no pacote. A geração do recibo exige igualdade entre esse arquivo empacotado e o arquivo original do build.
+- Verificações locais: 12 testes no Ubuntu WSL usando ferramentas simuladas e 58 testes Node aprovados no Windows, com 1 omitido pela plataforma. Permanecem pendentes o reteste desta candidata na VM e a confirmação do download real pelo ambiente da VM. A rodada não executou análises biológicas.
+
+## Desktop 0.2.0: aceite do instalador pendente
+
+- A [CI Windows da base](https://github.com/AlexgrothViro/GENE-IN-Desktop-Windows/actions/runs/46903338081/job/143538636206) gerou o pacote e abriu o executável empacotado. Não executou o instalador NSIS numa VM limpa. O artefato dessa execução não foi publicado pelo workflow.
+- Para preparar uma candidata interna, executar **Desktop Windows** manualmente com **Somente empacotamento e testes do aplicativo Windows** habilitado. O artefato `Gene-In-Desktop-Windows-candidate` é coletado no mesmo job que compilou, verificou e abriu a aplicação, sem recompilar o instalador em outro job. No mesmo job, o instalador NSIS é executado silenciosamente em uma pasta inédita; a identidade e o hash do aplicativo instalado são comparados ao recibo. O aplicativo instalado deve abrir a tela de preparação. A evidência dessa abertura fica em `installed-setup-result.json`. Esse teste não ativa o WSL, não faz upgrade e ainda não foi executado para esta candidata.
+- Conferir se o commit solicitado coincide com `desktop_commit` de `CANDIDATO.json` e de `build.json`. Conferir o SHA-256 do `.exe` com `Get-FileHash -Algorithm SHA256 <caminho-do-exe>` e comparar com `SHA256SUMS.txt`. Guardar os três arquivos com o instalador.
+- Na VM Windows 11 x64, seguir **instalador → menu Iniciar → Preparar o Windows → reiniciar quando solicitado → abrir painel**. Em outro snapshot com WSL disponível e a versão anterior instalada, verificar upgrade, reabertura e preservação de dados de demonstração. Não usar a máquina de produção nem dados reais para o aceite. Registrar build do Windows, commit, SHA-256 e resultado de cada cenário antes de publicar.
+
 ## 01/12/2026 — coletor de qualquer tamanho levado à `main`
 
 O PR #9 foi fundido na branch do PR #8 (`claude/builder-montador`), que já estava na `main`; o coletor não tinha chegado à `main`. Ele entra agora sobre a `main` com o PR #10, com dois ajustes de compatibilidade e sem mudar a rota curta:

@@ -292,7 +292,7 @@ export async function renderSettings(store) {
     const dbTaxid = h("input", { id: "build-db-taxid", type: "text", inputmode: "numeric", placeholder: "12087", "data-kind": "id" });
     dbBuild.append(
       field("Alvo pré-configurado (opcional)", dbName),
-      field("Outro vírus / banco customizado — query NCBI", dbQuery, "Preencha para qualquer vírus fora da lista. Aceita qualquer query NCBI válida."),
+      field("Consulta do banco customizado no NCBI", dbQuery, "O Gene-In confere quantos registros a busca retorna antes de baixar o banco."),
       field("TaxID (opcional)", dbTaxid, "Usado somente se a query estiver vazia; vira txid<N>[Organism:exp]."),
       button("Preparar banco", async () => {
         const target = dbName.value.trim();
@@ -308,8 +308,8 @@ export async function renderSettings(store) {
         else params.db = target;
         try {
           const response = await postJSON("/api/run", { action: "build_db", params });
-          store.set({ pendingDatabase: params.db || "custom", wizard: { dbQuery: params.query || (params.taxid ? `txid${params.taxid}[Organism:exp]` : "") } });
-          activateJob(store, response.job_id, "Preparando banco");
+          const draft = { database: params.db || "custom", dbQuery: params.query || (params.taxid ? `txid${params.taxid}[Organism:exp]` : "") };
+          activateJob(store, response.job_id, "Preparando banco", draft);
         } catch (error) { toast(error.payload?.error || error.payload || error.message, "error"); }
       }),
     );

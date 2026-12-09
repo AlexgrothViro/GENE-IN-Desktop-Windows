@@ -71,56 +71,74 @@ check_blast_database() {
     log_error "Banco BLAST ausente, incompleto ou ilegível no prefixo: $database"
 }
 
-# Download via EDirect with bounded retries. The caller must validate the
-# temporary FASTA before promoting it to the canonical cache.
-fetch_ncbi_fasta() {
-  local output="$1"
-  local ncbi_db="$2"
-  local query="$3"
-  local retmax="${4:-}"
-  local retries="${EDIRECT_RETRIES:-3}"
-  local delay="${EDIRECT_RETRY_DELAY:-5}"
-  local attempt status error_log
+# Read the sequence count from the staged index, not its exit status alone.
+check_blast_record_count() {
+  local prefix="$1" expected="$2" info count
+  info="$(LC_ALL=C blastdbcmd -db "$(blast_db_arg "$prefix")" -info)" || return 1
+  count="$(awk -F ';' '$1 ~ /^[[:space:]]*[0-9][0-9,]*[[:space:]]+sequences?[[:space:]]*$/ {
+    sub(/^[[:space:]]*/, "", $1); sub(/[[:space:]].*$/, "", $1); gsub(/,/, "", $1); print $1; exit
+  }' <<<"$info")"
+  if [[ "$count" != "$expected" ]]; then
+    log_warning "Contagem do índice BLAST: ${count:-indisponível}; contagem esperada: ${expected}."
+    return 1
+  fi
+  log_info "Índice BLAST conferido com ${count} registros."
+}
+
+# The caller passes an unpublished FASTA path. Both its bytes and its receipt
+# are ready only once one complete attempt matches its own search snapshot.
+# Exit status: 0 verified; 1 download not verified; 3 no records; 4 above
+# max_count (the count is written to "${output}.count"); 5 no attempt obtained
+# a search count.
+fetch_ncbi_fasta() (
+  local output="$1" ncbi_db="$2" query="$3" retmax="${4:-}" max_count="${5:-}"
+  local retries="${EDIRECT_RETRIES:-3}" delay="${EDIRECT_RETRY_DELAY:-5}"
+  local attempt count reported scratch counted=0
+  local helper="${BASH_SOURCE[0]%/*}/ncbi_reference.py"
+  local -a fetch_args=(-format fasta)
 
   [[ "$retries" =~ ^[1-9][0-9]*$ ]] || log_error "EDIRECT_RETRIES invalido: $retries (use um inteiro >= 1)"
   [[ "$delay" =~ ^[0-9]+$ ]] || log_error "EDIRECT_RETRY_DELAY invalido: $delay (use segundos inteiros >= 0)"
+  [[ -z "$retmax" || "$retmax" =~ ^[1-9][0-9]*$ ]] || log_error "Limite de download deve ser um inteiro positivo."
+  [[ -z "$max_count" || "$max_count" =~ ^[1-9][0-9]*$ ]] || log_error "DB_MAX_SEQUENCES deve ser um inteiro positivo."
+  [[ -z "$retmax" ]] || fetch_args+=(-stop "$retmax")
 
-  rm -f "$output"
-  error_log="${output}.edirect.stderr.$$"
-  rm -f "$error_log"
+  scratch="$(mktemp -d "${output}.edirect.XXXXXX")" || return 1
+  trap 'rm -f -- "$scratch/search.xml" "$scratch/errors"; rmdir -- "$scratch"' EXIT
   for ((attempt = 1; attempt <= retries; attempt++)); do
-    rm -f "$output"
+    rm -f -- "$output" "${output}.ncbi.json"
     log_info "EDirect tentativa ${attempt}/${retries} (db=${ncbi_db})..."
-    if [[ -n "$retmax" ]]; then
-      if esearch -db "$ncbi_db" -query "$query" -retmax "$retmax" 2>"$error_log" | \
-          efetch -format fasta >> "$output" 2>>"$error_log"; then
-        status=0
-      else
-        status=$?
+    if esearch -db "$ncbi_db" -query "$query" > "$scratch/search.xml" 2> "$scratch/errors" &&
+        count="$(python3 "$helper" count "$scratch/search.xml")"; then
+      counted=1
+      log_info "A consulta encontrou ${count} registros no NCBI."
+      if [[ "$count" == 0 ]]; then
+        log_warning 'A consulta do NCBI não encontrou registros.'
+        return 3
       fi
-    else
-      if esearch -db "$ncbi_db" -query "$query" 2>"$error_log" | \
-          efetch -format fasta >> "$output" 2>>"$error_log"; then
-        status=0
-      else
-        status=$?
+      if [[ -n "$max_count" ]] && (( count > max_count )); then
+        log_warning "A consulta tem ${count} registros, acima do limite ${max_count}. Confira DB_RETMAX ou a consulta."
+        printf '%s\n' "$count" > "${output}.count"
+        return 4
+      fi
+      if efetch "${fetch_args[@]}" < "$scratch/search.xml" > "$output" 2>> "$scratch/errors" &&
+          ! grep -Eiq '^[[:space:]]*(ERROR:|curl:[[:space:]]*\([1-9][0-9]*\))' "$scratch/errors" &&
+          reported="$(python3 "$helper" record "$output" "$ncbi_db" "$query" "$retmax" "$count")"; then
+        log_info "FASTA conferido com ${reported} registros."
+        return 0
       fi
     fi
-    if [[ "$status" -eq 0 && -s "$output" ]] && grep -q '^>' "$output"; then
-      rm -f "$error_log"
-      return 0
-    fi
-    rm -f "$output"
-    if [[ -s "$error_log" ]]; then
-      log_warning "EDirect falhou (status=${status}); detalhe: $(tail -n 1 "$error_log")"
+    rm -f -- "$output" "${output}.ncbi.json"
+    if grep -Eiq '^[[:space:]]*(ERROR:|curl:[[:space:]]*\([1-9][0-9]*\))' "$scratch/errors"; then
+      log_warning 'EDirect registrou falha na consulta ou na transferência. A resposta não foi aceita.'
     else
-      log_warning "EDirect retornou FASTA vazio ou invalido (status=${status})."
+      log_warning 'EDirect não entregou um FASTA verificável.'
     fi
     if (( attempt < retries )); then
       log_info "Aguardando ${delay}s antes de repetir o download..."
       sleep "$delay"
     fi
   done
-  rm -f "$error_log"
+  (( counted )) || return 5
   return 1
-}
+)

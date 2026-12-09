@@ -62,6 +62,8 @@ Na linha do `make`, `DB_QUERY` também é repassado ao gerenciador. Uma consulta
 
 O prefixo lógico do exemplo histórico é `blastdb/ptv`, na pasta da fonte. Para usá-lo na CLI, informe seu caminho absoluto. A CLI não baixa banco automaticamente e exige o manifesto correspondente `<prefixo>.db-manifest.json`. Preserve a estrutura completa do banco e as gerações internas ao copiar; um arquivo `.nin` sozinho é insuficiente. Não crie um manifesto vazio para contornar a validação.
 
+No download pelo NCBI, o gerenciador conta os registros da consulta antes de baixar, para acima de `DB_MAX_SEQUENCES` (20.000 por padrão) e confere se o FASTA recebido tem o mesmo número de registros da contagem, ou de `DB_RETMAX` quando esse limite é usado. O resultado fica num recibo `<referência>.ncbi.json`, ao lado do FASTA. Um banco preparado antes desse recibo é reaproveitado, sem novo download, quando o manifesto do índice registra o mesmo SHA-256 do FASTA e o índice BLAST tem o mesmo número de registros; o recibo dele indica a origem `legacy_cache`. Se a consulta não retornar registros, a contagem não puder ser obtida, o limite for excedido ou o download chegar incompleto, o painel mostra a causa e o FASTA e o banco anteriores são preservados.
+
 Mantenha as versões do banco usadas em análises anteriores. Uma consulta NCBI repetida em outra data pode produzir um conjunto diferente. Conserve também o FASTA original, a consulta, a data, os hashes e os termos de uso das referências.
 
 ## Exemplo paired-end com MULTI
@@ -75,7 +77,7 @@ bash bundle/run.sh genein run \
   --analysis-profile assembly-consensus --evidence-v2 --threads 2
 ```
 
-As entradas FASTQ podem estar comprimidas ou sem compressão. O diretório indicado em `--output-root` não pode existir; cada repetição recebe uma pasta nova. Guarde a pasta inteira depois de concluir.
+As entradas FASTQ podem estar comprimidas ou sem compressão. A importação recusa R1 e R2 iguais e confere a ordem do par quando os cabeçalhos marcam o membro (`/1`, `/2` ou `1:N:…`). Cabeçalhos sem essa marca, como os do SRA, não permitem conferir a ordem: verifique-a antes de importar. Sequências com `.` (base não determinada em arquivos Illumina antigos) são recusadas; converta `.` em `N` nas linhas de sequência. O diretório indicado em `--output-root` não pode existir; cada repetição recebe uma pasta nova. Guarde a pasta inteira depois de concluir.
 
 Para limitar a memória solicitada pelo SPAdes individual:
 
@@ -121,7 +123,7 @@ mkdir -p "$GENEIN_WORK_ROOT/config"
 cp config/picornavirus.env.example "$GENEIN_WORK_ROOT/config/picornavirus.env"
 ```
 
-Sem essa variável, o painel grava em `~/.gene-in/config/picornavirus.env`. `GENEIN_CONFIG_FILE` escolhe outro caminho. O painel não cria `config/picornavirus.env` dentro da fonte. A leitura, no Make, nos scripts e no painel, segue `GENEIN_CONFIG_FILE`, depois o arquivo do diretório de trabalho, depois `~/.gene-in/config/picornavirus.env` e por fim a cópia da fonte. O banco BLAST usa a mesma ordem; o detalhe está no [guia de instalação do motor](https://github.com/AlexgrothViro/Gene-In/blob/main/docs/installation-reproducibility.md). Na 2.0.0 essa leitura ficava só na fonte. Edite a cópia conforme entradas, banco, recursos, hospedeiro e adaptadores da análise. O nome vem do desenvolvimento histórico com picornavírus e não define um alvo universal. Os perfis JSON versionados e os parâmetros científicos devem conservar sua identidade; confira a configuração resolvida nos resultados.
+Sem essa variável, o painel grava em `~/.gene-in/config/picornavirus.env`. `GENEIN_CONFIG_FILE` escolhe outro caminho. O painel não cria `config/picornavirus.env` dentro da fonte. A leitura, no Make, nos scripts e no painel, segue `GENEIN_CONFIG_FILE`, depois o arquivo do diretório de trabalho, depois `~/.gene-in/config/picornavirus.env` e por fim a cópia da fonte. O banco BLAST segue a mesma ordem de leitura. Na 2.0.0 essa leitura ficava só na fonte. Edite a cópia conforme entradas, banco, recursos, hospedeiro e adaptadores da análise. O nome vem do desenvolvimento histórico com picornavírus e não define um alvo universal. Os perfis JSON versionados e os parâmetros científicos devem conservar sua identidade; confira a configuração resolvida nos resultados.
 
 ## Filtro do hospedeiro
 
@@ -204,11 +206,10 @@ Preserve entradas e hashes, configuração resolvida, manifestos dos bancos, log
 
 Não há um requisito universal de RAM, tempo ou disco validado para toda biblioteca. Comece com uma amostra pequena e controles conhecidos. Escolha threads conforme o montador e a capacidade disponível. Só a memória do SPAdes e do metaSPAdes é ajustada automaticamente: `-m` recebe a memória utilizável (a menor entre a memória disponível e o limite do cgroup, menos 1 GiB), um valor maior pedido é reduzido com aviso e, abaixo de 2 GiB, a montagem é recusada. Isso não garante o término.
 
-Uma amostra de 300.000 pares produziu cerca de 30 milhões de HSPs. O diagnóstico usa **45 GB livres no mesmo sistema de arquivos** como aviso para dados desse porte. As etapas pesadas também conferem suas estimativas de espaço antes de iniciar e durante a escrita. Esse valor vem de medições de engenharia guardadas em `docs/desenvolvimento/` no repositório Git; não é garantia de capacidade para qualquer amostra.
+Uma amostra de 300.000 pares produziu cerca de 30 milhões de HSPs. O diagnóstico usa **45 GB livres no mesmo sistema de arquivos** como aviso para dados desse porte. As etapas pesadas também conferem suas estimativas de espaço antes de iniciar e durante a escrita. Esse valor vem de medições de engenharia registradas no desenvolvimento anterior; não é garantia de capacidade para qualquer amostra.
 
 Na 2.0.2, a deduplicação do BLAST do resgate usa SQLite em disco, e exportação e validação do resumo percorrem as linhas sem manter uma lista de todos os hits. O filtro preserva as duas passagens e os hashes em fluxo da 2.0.1; suas alterações melhoram o tratamento de falhas, sem atribuir a ele uma nova redução de RAM. O contrato da entrada permanece: raw ausente encerra com erro; arquivo existente vazio produz somente cabeçalhos. Ainda ficam em memória sequências, metadados, identificadores e o melhor hit de cada candidato. Garanta espaço e permissão de escrita tanto para a saída quanto para o diretório temporário efetivo (`TMPDIR`, quando definido). Falha no banco temporário não aciona uma cópia integral da tabela em memória. O custo de disco e a RAM total continuam dependendo da entrada e das demais ferramentas; veja a [nota da integração](memoria-e-disco.md).
 
-O metaSPAdes preserva o parâmetro `-m 64`; quando ele excede a memória disponível, o programa avisa. A redução automática não foi implementada. O BLAST convencional continua sem divisão em blocos; o bloco de 256 queries pertence à busca curta. O Velvet pode produzir montagens diferentes com as mesmas entradas e configuração. Os limites preservados estão em `docs/desenvolvimento/` no repositório Git.
+O metaSPAdes preserva o parâmetro `-m 64`; quando ele excede a memória disponível, o programa avisa. A redução automática não foi implementada. O BLAST convencional continua sem divisão em blocos; o bloco de 256 queries pertence à busca curta. O Velvet pode produzir montagens diferentes com as mesmas entradas e configuração. Os limites operacionais permanecem documentados nos registros internos da base anterior.
 
 Falhas de memória, espaço ou ferramentas precisam ser resolvidas antes de repetir a análise em uma pasta nova. SIGTERM permite tratamento e limpeza; SIGKILL e desligamento abrupto não podem ser tratados pelo próprio processo.
-

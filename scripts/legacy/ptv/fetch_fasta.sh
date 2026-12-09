@@ -5,6 +5,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPTS_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 REPO_ROOT="$(cd "$SCRIPTS_ROOT/.." && pwd)"
+INCOMING_REF_FASTA="${REF_FASTA:-}"
 
 CONFIG_FILE="${REPO_ROOT}/config/picornavirus.env"
 LEGACY_CONFIG="${REPO_ROOT}/config.env"
@@ -27,14 +28,19 @@ fi
 OUT_FASTA="$1"
 OUT_DIR="$(dirname "$OUT_FASTA")"
 
-if [[ -s "$OUT_FASTA" ]]; then
-  log_info "FASTA já existe e não está vazio: $OUT_FASTA"
+if [[ -n "$INCOMING_REF_FASTA" ]]; then
+  python3 "$SCRIPTS_ROOT/lib/input_validation.py" fasta "$OUT_FASTA"
+  log_info "Usando o FASTA local informado: $OUT_FASTA"
   exit 0
 fi
 
 mkdir -p "$OUT_DIR"
 
 QUERY='"Teschovirus"[Organism]'
+if python3 "$SCRIPTS_ROOT/lib/ncbi_reference.py" cached "$OUT_FASTA" nucleotide "$QUERY" "" >/dev/null; then
+  log_info "Reutilizando FASTA com recibo de download verificado: $OUT_FASTA"
+  exit 0
+fi
 
 have_edirect() {
   command -v esearch >/dev/null 2>&1 && command -v efetch >/dev/null 2>&1
@@ -53,11 +59,12 @@ EOF
   exit 1
 fi
 
-log_info "Baixando sequências de Teschovirus do NCBI (QUERY=${QUERY})..."
-esearch -db nucleotide -query "$QUERY" | efetch -format fasta > "$OUT_FASTA"
-
-if [[ ! -s "$OUT_FASTA" ]]; then
-  log_error "download falhou, $OUT_FASTA está vazio."
+log_info "Baixando a referência da demonstração do NCBI."
+staging="$(mktemp "${OUT_FASTA}.download.XXXXXX")"
+trap 'rm -f -- "$staging" "${staging}.ncbi.json"' EXIT
+if ! fetch_ncbi_fasta "$staging" nucleotide "$QUERY"; then
+  log_error "Download da referência da demonstração não validado. O FASTA anterior foi preservado."
 fi
-
-log_info "FASTA salvo em $OUT_FASTA"
+mv -f -- "$staging" "$OUT_FASTA"
+mv -f -- "${staging}.ncbi.json" "${OUT_FASTA}.ncbi.json"
+log_info "FASTA validado em $OUT_FASTA"

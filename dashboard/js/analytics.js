@@ -335,13 +335,19 @@ export async function renderComparison(selected = [], options = {}) {
         ...options, isPending: (value) => value.runs.some((run) => run.validation.status === "VALIDATION_PENDING"),
       });
       body.append(payload.compatibility.overlay_allowed
-        ? statusPanel("success", "Execuções compatíveis", "Gráficos lado a lado e sobrepostos estão liberados.")
+        ? statusPanel("success", "Versões e políticas compatíveis", "A comparação verificou as versões e a política. Confira a configuração de cada execução na tabela.")
         : statusPanel("blocked", "Sobreposição bloqueada", payload.compatibility.reason));
-      const identities = payload.runs.map((run) => ({ run_id: run.run_id, ...run.metadata, validation: run.validation.status }));
+      const identities = payload.runs.map((run) => {
+        const prefix = run.provenance?.effective_parameters?.pipeline?.evidence?.composite_db;
+        let decoy = "Não registrado";
+        if (typeof prefix === "string") decoy = prefix.trim() ? "Configurado" : "Sem banco configurado";
+        return { run_id: run.run_id, ...run.metadata, decoy, validation: run.validation.status };
+      });
       body.append(dataTable([
         { key: "run_id", label: "Execução" }, { key: "sample_id", label: "Amostra" },
         { key: "pipeline_version", label: "Pipeline" }, { key: "policy_version", label: "Política" },
-        { key: "schema_version", label: "Schema" }, { key: "validation", label: "Validação" },
+        { key: "schema_version", label: "Schema" }, { key: "decoy", label: "Banco competitivo (decoy)" },
+        { key: "validation", label: "Validação" },
       ], identities, "Identidade e compatibilidade"));
       const metricKeys = [...new Set(payload.runs.flatMap((run) => Object.keys(run.metrics || {})))].sort();
       const baseline = payload.runs[0];

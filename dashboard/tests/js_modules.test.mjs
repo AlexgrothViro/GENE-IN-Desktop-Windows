@@ -9,9 +9,9 @@ import { createElement, replaceContent, setText } from "../js/dom.js";
 import { analysisDimensions, outcomePanel } from "../js/components.js";
 import { renderResults, renderTrack } from "../js/operational.js";
 import { parseRoute, routeHref, startRouter } from "../js/router.js";
-import { ACTIVE_JOB_STORAGE_KEY, createStore, loadActiveJob, persistActiveJob } from "../js/state.js";
+import { ACTIVE_JOB_STORAGE_KEY, activateJob, createStore, loadActiveJob, persistActiveJob } from "../js/state.js";
 import { postForm } from "../js/api.js";
-import { provenanceRows, renderAnalytics } from "../js/analytics.js";
+import { provenanceRows, renderAnalytics, renderComparison } from "../js/analytics.js";
 
 test("upload preserves form bytes, reports progress and retains HTTP errors", async () => {
   const previous = globalThis.XMLHttpRequest;
@@ -49,15 +49,67 @@ function fakeDocument() {
   return {
     createElement(tagName) {
       return {
-        tagName: tagName.toUpperCase(), attributes: new Map(), children: [], dataset: {}, className: "", textContent: "",
+        tagName: tagName.toUpperCase(), attributes: new Map(), children: [], events: {}, dataset: {}, className: "", textContent: "",
         setAttribute(name, value) { this.attributes.set(name, String(value)); },
         getAttribute(name) { return this.attributes.get(name) || null; },
-        addEventListener() {}, append(...children) { this.children.push(...children); },
+        addEventListener(name, listener) { this.events[name] = listener; }, append(...children) { this.children.push(...children); },
       };
     },
     createTextNode(value) { return { nodeType: 3, textContent: String(value) }; },
   };
 }
+
+test("a database limit error offers the original selection and does not offer an analysis rerun", async (t) => {
+  const previous = { document: globalThis.document, location: globalThis.location, sessionStorage: globalThis.sessionStorage };
+  globalThis.document = fakeDocument();
+  globalThis.location = { hash: "" };
+  const stored = new Map();
+  globalThis.sessionStorage = { getItem: key => stored.get(key), setItem: (key, value) => stored.set(key, value) };
+  t.after(() => Object.assign(globalThis, previous));
+  const draft = { database: "custom", dbQuery: "selecao-ficticia" };
+  activateJob(createStore({}), "banco-qa", "Preparando banco", draft);
+  const store = createStore({ activeJob: loadActiveJob(), wizard: { sample: "amostra-qa" } });
+  t.mock.method(globalThis, "fetch", async (url) => {
+    assert.equal(url, "/api/job/banco-qa");
+    return Response.json({ action: "build_db", status: "failed", failure_type: "DATABASE_LIMIT_EXCEEDED",
+      failure_details: { records: 25001, limit: 20000 } });
+  });
+
+  const elements = (node) => [node, ...(node.children || []).flatMap(elements)];
+  const nodes = elements(await renderTrack(store, () => {}));
+  assert.ok(nodes.some(node => node.textContent === "Consulta do banco acima do limite"));
+  assert.ok(nodes.some(node => node.textContent.includes("25.001 registros") && node.textContent.includes("20.000")));
+  assert.ok(!nodes.some(node => node.textContent === "Revisar e reexecutar"));
+  nodes.find(node => node.textContent === "Voltar à seleção do banco").events.click();
+  assert.equal(globalThis.location.hash, "#/new");
+  assert.deepEqual(store.get().wizard, { sample: "amostra-qa", loaded: false, step: 1, ...draft });
+  assert.equal(store.get().context.database, "Customizado: selecao-ficticia");
+});
+
+test("other database failures name their cause and keep the way back to the selection", async (t) => {
+  const previous = { document: globalThis.document, location: globalThis.location, sessionStorage: globalThis.sessionStorage };
+  globalThis.document = fakeDocument();
+  globalThis.location = { hash: "" };
+  const stored = new Map();
+  globalThis.sessionStorage = { getItem: key => stored.get(key), setItem: (key, value) => stored.set(key, value) };
+  t.after(() => Object.assign(globalThis, previous));
+  const titles = {
+    DATABASE_COUNT_UNAVAILABLE: "Contagem do banco indisponível",
+    DATABASE_NO_RECORDS: "Consulta do banco sem registros",
+    DATABASE_DOWNLOAD_INCOMPLETE: "Download do banco incompleto ou inválido",
+  };
+  for (const [failure_type, title] of Object.entries(titles)) {
+    activateJob(createStore({}), "banco-qa", "Preparando banco", { database: "ptv", dbQuery: "" });
+    const store = createStore({ activeJob: loadActiveJob(), wizard: {} });
+    t.mock.method(globalThis, "fetch", async () => Response.json({ action: "build_db", status: "failed", failure_type,
+      failure_message: "Mensagem fictícia." }));
+    const elements = (node) => [node, ...(node.children || []).flatMap(elements)];
+    const nodes = elements(await renderTrack(store, () => {}));
+    assert.ok(nodes.some(node => node.textContent === title), failure_type);
+    assert.ok(nodes.some(node => node.textContent === "Voltar à seleção do banco"), failure_type);
+    globalThis.fetch.mock.restore();
+  }
+});
 
 test("tracking opens the matching result and an unknown ID does not substitute another run", async (t) => {
   const previous = globalThis.document;
@@ -89,6 +141,36 @@ test("tracking opens the matching result and an unknown ID does not substitute a
   assert.ok(!captions.some(text => text?.includes("Amostra recente") || text?.includes("Amostra acompanhada")));
   assert.ok(unavailable.some(item => item.getAttribute?.("href") === "#/history"));
   assert.equal(store.get().context.sample, "—");
+});
+
+test("results distinguish files that failed this app's validation from an analysis that did not finish", async (t) => {
+  const previous = globalThis.document;
+  globalThis.document = fakeDocument();
+  t.after(() => { globalThis.document = previous; });
+  const store = createStore({});
+  const message = "A execução não passou na validação integral do contrato Evidence V2 Alpha.2.";
+  t.mock.method(globalThis, "fetch", async (url) => {
+    assert.equal(url, "/api/history");
+    return Response.json({ runs: [
+      { run_id: "fixture-unvalidated", sample: "Amostra", status: "evidence_invalid", evidence_v2: true, run_dir: "fixture-unvalidated",
+        compatibility_status: "EVIDENCE_INVALID", compatibility_message: message, job_status: "done" },
+      { run_id: "fixture-failed", sample: "Amostra", status: "failed", evidence_v2: true, compatibility_status: "INCOMPLETE" },
+    ] });
+  });
+  const elements = (node) => [node, ...(node.children || []).flatMap(elements)];
+  const texts = async (id) => elements(await renderResults(store, id)).map(item => item.textContent || "");
+
+  const unvalidated = await texts("fixture-unvalidated");
+  assert.ok(unvalidated.includes("Arquivos não validados"));
+  assert.ok(unvalidated.some(text => text.startsWith("A análise terminou") && text.includes(message)));
+  assert.ok(!unvalidated.some(text => text.includes("A análise não concluiu")));
+  assert.ok(unvalidated.includes("Revalidar arquivos"));
+  assert.ok(unvalidated.includes("Finalizada") && !unvalidated.includes("Interrompida"));
+
+  const failed = await texts("fixture-failed");
+  assert.ok(failed.some(text => text.includes("A análise não concluiu")));
+  assert.ok(!failed.includes("Arquivos não validados"));
+  assert.ok(failed.includes("Interrompida"));
 });
 
 test("recovery labels never turn a candidate into confirmed viral detection", () => {
@@ -252,10 +334,10 @@ test("sample import remains available in the guided flow", () => {
 test("custom NCBI database remains available outside the catalog", () => {
   const operational = fs.readFileSync(path.join(MODULE_DIR, "operational.js"), "utf8");
   const advanced = fs.readFileSync(path.join(MODULE_DIR, "advanced.js"), "utf8");
-  assert.match(operational, /Outro vírus \/ banco customizado — query NCBI/);
+  assert.match(operational, /Consulta do banco customizado no NCBI/);
   assert.match(operational, /db_query/);
   assert.match(operational, /CUSTOM_DATABASE/);
-  assert.match(advanced, /Outro vírus \/ banco customizado — query NCBI/);
+  assert.match(advanced, /Consulta do banco customizado no NCBI/);
   assert.match(advanced, /build-db-query/);
   assert.match(advanced, /build-db-taxid/);
   assert.match(advanced, /contig-db-query/);
@@ -309,6 +391,45 @@ test("provenance presents build, database hashes and parameter origins as readab
   });
 });
 
+test("comparison shows each recorded decoy configuration and keeps legacy unknowns", async (t) => {
+  const prior = { document: globalThis.document, Node: globalThis.Node, getComputedStyle: globalThis.getComputedStyle };
+  globalThis.document = fakeDocument();
+  globalThis.Node = class {};
+  globalThis.getComputedStyle = () => ({ getPropertyValue: () => "" });
+  t.after(() => Object.assign(globalThis, prior));
+  const ids = ["fixture-on", "fixture-off", "fixture-legacy"];
+  const prefixes = ["/fixture/decoy", "", undefined];
+  const runs = ids.map((run_id, index) => ({
+    run_id,
+    metadata: { sample_id: "Amostra fictícia" },
+    validation: { status: "EVIDENCE_VALID" },
+    provenance: { effective_parameters: { pipeline: { evidence: { composite_db: prefixes[index] } } } },
+    gates: [],
+  }));
+  t.mock.method(globalThis, "fetch", async (url) => {
+    if (url === "/api/history") {
+      return Response.json({ runs: ids.map(run_id => ({ run_id, evidence_v2: true, valid_alpha2: true })) });
+    }
+    assert.match(url, /^\/api\/evidence\/analytics\/compare\?/);
+    return Response.json({ runs, compatibility: { overlay_allowed: true } });
+  });
+  const view = await renderComparison(ids);
+  const elements = (node) => [node, ...(node.children || []).flatMap(elements)];
+  const nodes = elements(view);
+  assert.ok(nodes.some(node => node.textContent === "Versões e políticas compatíveis"));
+  const table = nodes.find(node => node.tagName === "TABLE" && node.children[0].textContent === "Identidade e compatibilidade");
+  assert.ok(table);
+  const headers = table.children[1].children[0].children.map(node => node.textContent);
+  const decoyIndex = headers.indexOf("Banco competitivo (decoy)");
+  assert.ok(decoyIndex >= 0);
+  const rows = table.children[2].children.map(row => row.children.map(cell => cell.children[0].textContent));
+  assert.deepEqual(rows.map(row => [row[0], row[decoyIndex]]), [
+    ["fixture-on", "Configurado"],
+    ["fixture-off", "Sem banco configurado"],
+    ["fixture-legacy", "Não registrado"],
+  ]);
+});
+
 test("visual system exposes one token root and required semantic states", () => {
   const read = (name) => fs.readFileSync(path.join(TEST_DIR, "..", name), "utf8");
   const tokens = read("tokens.css");
@@ -354,4 +475,20 @@ test("interface modules carry no emoji and read chart colors from tokens", () =>
   for (const name of ["--chart-target", "--chart-competitor", "--chart-depth", "--chart-pending", "--success", "--danger"]) {
     assert.match(charts, new RegExp(name));
   }
+});
+
+test("charts keep unmeasured (null) metrics out of the plotted values", async (t) => {
+  const previous = { document: globalThis.document, getComputedStyle: globalThis.getComputedStyle, Plot: globalThis.Plot };
+  let plotted;
+  globalThis.document = { ...fakeDocument(), documentElement: {} };
+  globalThis.getComputedStyle = () => ({ getPropertyValue: () => "" });
+  globalThis.Plot = { barX(data) { plotted = data; return {}; } };  // sem plot(): o gráfico não é montado
+  t.after(() => Object.assign(globalThis, previous));
+  const { supportChart } = await import("../js/charts.js");
+  const text = (node) => [node.textContent || "", ...(node.children || []).map(text)].join(" ");
+  const unmeasured = supportChart([{ locus_id: "L1", unique_templates: null, distinct_starts: null, proper_pair_templates: null }]);
+  assert.match(text(unmeasured), /Suporte não medido/);
+  assert.equal(plotted, undefined);
+  supportChart([{ locus_id: "L1", unique_templates: 0, distinct_starts: 0, proper_pair_templates: 0 }]);
+  assert.deepEqual(plotted.map(row => row.value), [0, 0, 0]);
 });

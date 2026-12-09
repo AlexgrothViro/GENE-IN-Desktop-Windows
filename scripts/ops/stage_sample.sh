@@ -41,6 +41,7 @@ R1=""
 R2=""
 SINGLE=""
 USE_COPY=0
+NO_REPLACE=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -62,6 +63,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --copy)
       USE_COPY=1
+      shift
+      ;;
+    --no-replace)
+      NO_REPLACE=1
       shift
       ;;
     -h|--help)
@@ -95,6 +100,18 @@ fi
 
 RAW_DIR="$(resolve_path "${RAW_DIR:-data/raw}")"
 mkdir -p "$RAW_DIR"
+lock_dir="$(dirname "$RAW_DIR")/.import-locks"
+mkdir -p "$lock_dir"
+exec {sample_lock}>"$lock_dir/$ID.lock"
+flock -n "$sample_lock" || log_error "Já existe uma importação em andamento para a amostra '$ID'."
+
+if [[ "$NO_REPLACE" -eq 1 ]]; then
+  for candidate in "$RAW_DIR/$ID"{,_R1,_R2}.{fastq,fq,fastq.gz,fq.gz}; do
+    if [[ -e "$candidate" || -L "$candidate" ]]; then
+      log_error "Amostra '$ID' já existe. Use outro identificador."
+    fi
+  done
+fi
 
 stage_file() {
   local src="$1"

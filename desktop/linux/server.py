@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from registry import Registry
 from import_job import recover_imports, acknowledge_import_reviews
 from preflight import check as check_desktop_dependencies, dashboard_status
+from builder_status import builder_status
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -33,15 +34,18 @@ from dashboard.server import _ensure_config_env, _windows_listener_ports
 from dashboard.jobs import jobs, jobs_lock, ACTIVE_JOB_STATES, request_job_cancellation, terminate_process_group, launch_claimed_job
 from dashboard.jobs import EVIDENCE_SERVICE
 from dashboard.jobs import resolve_history_file
-from input_validation import validate_sample_id
+from input_validation import validate_run_id, validate_sample_id
 from dashboard.config import get_preflight_status
 REGISTRY = None
 RECOVERED = []
 
 
 def desktop_preflight_status():
-    bundle = os.environ.get('GENEIN_BUNDLE_DIR') or str(Path(sys.executable).parents[2])
-    return dashboard_status(get_preflight_status(), check_desktop_dependencies(ROOT, bundle))
+    bundle = Path(os.environ.get('GENEIN_BUNDLE_DIR') or Path(sys.executable).parents[2])
+    status = dashboard_status(get_preflight_status(), check_desktop_dependencies(ROOT, bundle))
+    status['builder'] = builder_status(bundle)
+    status['builder_available'] = status['builder']['state'] == 'ready'
+    return status
 
 
 def results_directory(value, root=ROOT, work=None):
@@ -227,8 +231,9 @@ class DesktopHandler(DashboardHandler):
 
     @answers_bad_request
     def send_graded_report(self, query):
+        run_id = validate_run_id(query.get('run', [''])[0])
         try:
-            result = annotated(EVIDENCE_SERVICE, query.get('run', [''])[0])
+            result = annotated(EVIDENCE_SERVICE, run_id)
         except ValidationPending as pending:
             # 409, not 400: the request is right, the run is not ready yet.
             return json_response(self, 409, {'error': str(pending), 'status': 'VALIDATION_PENDING'})
@@ -238,7 +243,7 @@ class DesktopHandler(DashboardHandler):
         self.send_response(200)
         self.send_header('Content-Type', 'text/markdown; charset=utf-8')
         self.send_header('Content-Length', str(len(content)))
-        self.send_header('Content-Disposition', 'attachment; filename="laudo-evidencia.md"')
+        self.send_header('Content-Disposition', f'attachment; filename="laudo-evidencia-{run_id}.md"')
         self.end_headers()
         return self.wfile.write(content)
 
@@ -320,6 +325,9 @@ class DesktopHandler(DashboardHandler):
             status = desktop_preflight_status()
             if not status['ok']:
                 return json_response(self, 409, {'error': status['summary'], 'preflight': status})
+            if (params or {}).get('assembler') == 'builder' and not status['builder_available']:
+                return json_response(self, 409, {'error': status['builder']['message'],
+                                                 'code': 'BUILDER_UNAVAILABLE', 'builder': status['builder']})
         if action == 'import_sample':
             sample = str((params or {}).get('sample', ''))
             if sample and sample_exists(sample):

@@ -23,7 +23,10 @@ for tool in gcc git make python3 curl bzip2 tar gzip flock runuser ps; do
   command -v "$tool" >/dev/null 2>&1 || missing_system=1
 done
 if [[ ! -f /etc/genein-system-ready ]] || (( missing_system )); then
-  apt-get update
+  if ! apt-get update --error-on=any; then
+    printf '%s\n' '[ERRO] O WSL não conseguiu atualizar o índice de pacotes do Ubuntu. Verifique a conexão de rede no WSL e tente Preparar / reparar novamente. Consulte o diagnóstico para ver o erro do APT.' >&2
+    exit 2
+  fi
   apt-get install -y ca-certificates curl gcc git make python3 bzip2 tar gzip coreutils findutils passwd util-linux procps
   dpkg-query -W -f='${Package}\t${Version}\n' > /etc/genein-system-packages.tsv
   touch /etc/genein-system-ready

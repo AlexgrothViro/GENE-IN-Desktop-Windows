@@ -67,6 +67,8 @@ export function runIdentity(run = {}) {
     effectiveConfig: run.effective_config || {},
     analysisOutcome: run.analysis_outcome || "",
     reportedConclusion: run.reported_conclusion || "",
+    compatibilityStatus: String(run.compatibility_status || "").toUpperCase(),
+    compatibilityMessage: run.compatibility_message || "",
   };
 }
 

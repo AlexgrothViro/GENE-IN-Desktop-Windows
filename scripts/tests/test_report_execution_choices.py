@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The report shows the recorded assembler and decoy setting with the comparison's wording."""
+import copy
+import json
+from pathlib import Path
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts" / "lib"))
+
+from scripts.evidence.export_evidence import execution_choices, render  # noqa: E402
+
+FIXTURE = ROOT / "scripts" / "tests" / "fixtures" / "legacy_0694ec6_e4canonR_sample_evidence.json"
+
+
+def with_provenance(pipeline=None, evidence=None):
+    data = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    parameters = {}
+    if pipeline is not None:
+        parameters["pipeline"] = pipeline
+    if evidence is not None:
+        parameters["evidence"] = evidence
+    data["provenance"] = {"effective_parameters": parameters}
+    return data
+
+
+def rows(data):
+    return [line for line in render(copy.deepcopy(data), validated=True).splitlines()
+            if line.startswith(("| Montador selecionado", "| Banco competitivo (decoy) na execução"))]
+
+
+class ExecutionChoicesTests(unittest.TestCase):
+    def test_recorded_decoy_states_match_the_comparison(self):
+        cases = (
+            ({"assembler": "velvet", "evidence": {"composite_db": "/ficticio/banco-decoy"}}, ("velvet", "Configurado")),
+            ({"assembler": "velvet", "evidence": {"composite_db": ""}}, ("velvet", "Sem banco configurado")),
+            ({"assembler": "consensus"}, ("MULTI — SPAdes, metaSPAdes e Velvet", "Não registrado")),
+        )
+        for pipeline, expected in cases:
+            with self.subTest(expected=expected):
+                data = with_provenance(pipeline)
+                self.assertEqual(execution_choices(data), expected)
+                self.assertEqual(rows(data), [f"| Montador selecionado | {expected[0]} |",
+                                              f"| Banco competitivo (decoy) na execução | {expected[1]} |"])
+
+    def test_records_without_provenance_say_so(self):
+        data = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        self.assertEqual(execution_choices(data), ("Não registrado", "Não registrado"))
+
+    def test_assembler_text_cannot_break_the_table(self):
+        data = with_provenance({"assembler": "a|b\nc", "evidence": {"composite_db": "x"}})
+        self.assertEqual(execution_choices(data)[0], r"a\|b c")
+
+
+if __name__ == "__main__":
+    unittest.main()

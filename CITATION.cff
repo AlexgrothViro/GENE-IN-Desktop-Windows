@@ -7,10 +7,8 @@ authors:
     given-names: Alexsander
     orcid: "https://orcid.org/0009-0000-3766-6293"
 version: 0.2.0
-date-released: 2026-12-02
 license: GPL-3.0-or-later
-repository-code: "https://github.com/AlexgrothViro/GENE-IN-Desktop-Windows"
-abstract: "Windows installer and application that runs the Gene-In engine (build 2.1.0+desktop.0.2.0) in a WSL2 distribution managed by the app. Gene-In recovers candidate viral sequences from sequencing reads and organizes them for human review, with graded evidence per candidate. It does not assign origin, species or diagnosis. Engineering candidate; validated on synthetic data only."
+abstract: "Windows installer and application that runs the Gene-In engine (build 2.1.0+desktop.0.2.0) in a WSL2 distribution managed by the app. Gene-In recovers candidate viral sequences from sequencing reads and organizes them for human review, with graded evidence per candidate. It does not assign origin, species or diagnosis. Unreleased candidate. Software checks cover synthetic scenarios; biological performance in real samples has not been measured for this version."
 keywords:
   - bioinformatics
   - metagenomics
@@ -24,4 +22,3 @@ references:
       - family-names: Groth
         given-names: Alexsander
     version: 2.1.0
-    repository-code: "https://github.com/AlexgrothViro/Gene-In"

@@ -9,6 +9,7 @@ import time
 import tomllib
 from pathlib import Path
 
+from .referencias import descrever as descrever_referencia
 from .seguranca import escrever_atomico
 from .memoria import gb
 from .montagem import MIN_CONTIG, RESTRITO
@@ -155,6 +156,20 @@ def _parte(valor, total):
     return f"{_n(valor)} ({100 * valor / total:.1f}%)".replace(".", ",") if total else _n(valor)
 
 
+def explicar_sem_registros(le):
+    """Por que nada foi montado, para o aviso do `run` e do `lote`: quando o filtro removeu todos os pares, diz quanto
+    cada índice removeu."""
+    total = le["pares_entrada"]
+    if le["filtro"] and le["pares_filtrados"] == 0:
+        por_indice = "; ".join(f"{e['motivo']} [{', '.join(e['indices'])}]: {_parte(e['pares_removidos'], total)}"
+                               for e in le["filtro"] if e["pares_removidos"])
+        return (f"o filtro removeu todos os {_n(total)} pares ({por_indice}) e nada sobrou para montar. Confira se o "
+                "índice é o certo para esta amostra (o genoma do hospedeiro, nunca o do vírus procurado). Isso não "
+                "estabelece ausência de vírus.")
+    return ("nenhum contig ou fragmento foi montado com os pares que sobraram do filtro. Confira se o índice de "
+            "hospedeiro ou de bactérias é o certo para esta amostra; isso não estabelece ausência de vírus.")
+
+
 def _mpb(bases):
     """Bases em Mpb quando passa de 1 milhão, senão em pb."""
     return f"{bases / 1e6:.1f} Mpb".replace(".", ",") if bases >= 1_000_000 else f"{_n(bases)} pb"
@@ -172,9 +187,27 @@ def texto(r):
     """RESUMO.txt a partir do dicionário do resumo.json: um bloco por assunto, na ordem em que se lê."""
     le, fr = r["leituras"], r.get("fragmentos")
     linhas = [f"Gene-In Builder {r['versao']}: resumo da execução", "", f"STATUS: {r.get('status', 'ok')}", "",
-              *_leituras(le), *_material(le, fr), *_montagem(r, fr), *_conferencia(r, le, fr),
-              *_recursos(r.get("recursos")), *_arquivos(r["arquivos"]), *_uso(le)]
+              *_alertas(r.get("alertas")), *_leituras(le), *_referencias(r), *_material(le, fr), *_montagem(r, fr),
+              *_conferencia(r, le, fr), *_recursos(r.get("recursos")), *_arquivos(r["arquivos"]),
+              *(_uso(le) if r.get("contigs") is not None else [""])]
     return "\n".join(linhas)
+
+
+def _alertas(alertas):
+    return ["ALERTAS", *(f"  {a}" for a in alertas), ""] if alertas else []
+
+
+def _referencias(r):
+    """O que foi usado para remover e o controle negativo: declarado em toda execução."""
+    linhas = ["REFERÊNCIAS USADAS NO FILTRO (acesso e checksum)"]
+    refs = r.get("referencias") or []
+    linhas += [linha for ref in refs for linha in descrever_referencia(ref)] or ["  nenhuma: sem filtro"]
+    faixa = r.get("remocao_esperada")
+    if faixa:
+        linhas.append(f"  remoção esperada para este tipo de amostra: {faixa[0]:g}–{faixa[1]:g}%")
+    controle = r.get("controle_negativo")
+    linhas.append(f"CONTROLE NEGATIVO: {controle}" if controle else "CONTROLE NEGATIVO: nenhum controle negativo declarado")
+    return linhas + [""]
 
 
 def _leituras(le):
@@ -216,6 +249,8 @@ def _material(le, fr):
 def _montagem(r, fr):
     """Contigs >= 200 pb, fragmentos >= 50 pb e restritos."""
     co = r["contigs"]
+    if co is None:
+        return ["MONTAGEM: não rodou (o filtro não deixou nenhum par para o MEGAHIT); nenhum produto foi gravado"]
     linhas = [
         f"CONTIGS >= {MIN_CONTIG} pb (MEGAHIT {r['ferramentas']['megahit']} {' '.join(r['montagem']['argumentos'])}, fixo)",
         f"  total: {_n(co['total'])}   bases: {_n(co['bases'])}   maior: {_n(co['maior'])} pb",
@@ -310,7 +345,7 @@ def _portao_filtro(portao):
     """Uma linha sobre o portão de memória do filtro."""
     estado = portao["estado"]
     if estado == "nao_aplicado":
-        return "NÃO APLICADO (sem filtro)"
+        return f"NÃO APLICADO ({portao.get('motivo') or 'sem filtro'})"
     if estado == "sem_medida":
         return "sem medida da memória disponível nesta máquina; nada foi recusado"
     numeros = (f"estimado {gb(portao['estimado_bytes'])} para o maior índice, de {gb(portao['indice_bytes'])}; "
@@ -325,7 +360,11 @@ def _recursos(rec):
     if not rec:
         return []
     d, m = rec["disco"], rec["memoria"]
-    externos = [f"  memória observada, {nome}: {_kb(kb)}" for nome, kb in sorted(m["pico_por_ferramenta_kb"].items())]
+    proprio = m["pico_programa_kb"]
+    externos = [f"  memória observada, {nome}: {_kb(kb)}" + (" (igual à do próprio programa: herdada no fork; o pico "
+                                                              "real dele pode ter sido menor)"
+                                                              if abs(kb - proprio) <= 0.01 * proprio else "")
+                for nome, kb in sorted(m["pico_por_ferramenta_kb"].items())]
     return ["",
             "RECURSOS: previsto e observado (as previsões são estimativas provisórias, não garantias)",
             f"  disco previsto antes de começar: {gb(d['previsto_bytes'])} (havia {gb(d['livre_no_inicio_bytes'])} livres)",

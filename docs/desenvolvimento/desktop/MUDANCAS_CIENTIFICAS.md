@@ -63,3 +63,39 @@ O cherry-pick `f86b779` (PR #2, origem `ca0e89e`) substitui a conversão AWK que
 Motivo: separar a triagem exploratória de atribuição, suporte medido e registro do ensaio externo. O nível externo passa a `CONFIRMACAO_EXTERNA_REGISTRADA`, com alias de leitura de `CONFIRMADO_EXTERNAMENTE`. O laudo exibe os valores observados por candidato e discrimina zero medido de NA. Dois templates e dois inícios continuam a mesma convenção interna de suporte. O painel e o Markdown mostram a contagem dos sinais por similaridade, com linhas consultáveis em uma seção recolhida. Em lote, o relatório usa a presença e o maior suporte medido da mesma referência nas amostras negativas, separadamente da avaliação de RPM. Nenhum limiar, busca, alinhamento, métrica ou grau computacional foi alterado.
 
 Antes/depois com os mesmos documentos assinados do lote `audit-science-dilutions-71d3816`. Antes todos os sinais ficavam na tabela principal. Depois, `POS_CTRL` tem 821 sinais recolhidos e 6 linhas com suporte, `DIL_000_1` tem 448 sinais recolhidos e zero linhas com suporte, e `DIL_384_1` tem 794 sinais recolhidos e 6 linhas com suporte. Todos esses sinais nível 1 receberam a marca de referência também observada no negativo do lote. Um registro PCR de teste sobre o mesmo candidato passou do rótulo antigo ao novo. Nenhum ensaio externo real foi declarado. Comparação e trechos integrais em `outputs/evidence/approved-report-comparison/`. O laudo de RPM explica o numerador por locus e por que alvo sem correspondência permanece NA.
+
+## 09/12/2026 — Negativo limpo como zero medido no lote
+
+Motivo: a comparação com o Motor de 09/12/2026 (achado 5 em `RESULTADOS.md`) mostrou o problema. Quando o controle negativo não tinha locus do alvo, o coletor gravava `NA`, e o avaliador não compara amostra com negativo `NA`. Uma amostra com 58 RPM medidos e negativo limpo terminava `NOT_EVALUATED` (`MISSING_NORMALIZED_READ_SUPPORT`). O lote bom mais comum nunca chegava a `DETECTED`.
+
+Antes (`collect_batch_metrics.py`): todo papel usava o maior suporte medido entre os candidatos do alvo. Sem candidato do alvo, gravava `NA`.
+
+Depois:
+
+- Os controles negativos (`negative_*`) somam os candidatos e os loci exploratórios do alvo com suporte medido (`SUPPORT_AVAILABLE`).
+- Sem nenhum locus do alvo, o negativo recebe `0` medido só quando:
+  - `provenance.parameters.blast_search_complete` é `true`;
+  - e a etapa `read_remapping` está `done` em `run_state.json`.
+- Faltando qualquer um dos dois, continua `NA`.
+- Um locus do alvo que existe mas não foi medido continua `NA`.
+- Amostras e positivos continuam contando só os candidatos.
+
+O avaliador, as fórmulas, a razão mínima e os limiares não mudaram.
+
+Contar os loci exploratórios no negativo é mais conservador. Um hit curto, ou com melhor hit fora do alvo, que tenha reads do alvo medidas no negativo agora entra no máximo do negativo e pesa contra a amostra.
+
+Antes e depois, com as mesmas execuções sintéticas de `comparacao-motor/` (lote `ideal`: amostra com 58 RPM, negativo S3 sem locus do alvo, busca completa e remapeamento feito):
+
+- antes: amostra `NOT_EVALUATED`, negativo `NA`;
+- depois: amostra `CONTROL_NOT_DETECTED`, negativo `0`.
+
+No lote `certo`, a amostra S2 não tem reads nem remapeamento e continua `NOT_EVALUATED`.
+
+Regressão: `scripts/tests/evidence/test_batch_control_support.py` cobre:
+
+- o zero medido;
+- o `NA` sem remapeamento ou com busca incompleta;
+- o locus exploratório medido no negativo;
+- o numerador da amostra restrito aos candidatos.
+
+Sem a mudança, os testes do zero medido e do locus exploratório falham. O Motor recebeu a mesma regra.

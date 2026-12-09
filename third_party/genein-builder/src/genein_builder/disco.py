@@ -26,6 +26,10 @@ suíno, SRR17241648, sem filtro, quase sem sobreposição entre leituras): no fi
 cerca de 7,4 bytes por base de entrada. O valor usado dá ~1,6× de folga sobre isso. O pico dos temporários do MEGAHIT
 dentro da montagem não foi medido, e nada foi medido em amostra grande.
 
+Índice (`indice` e `catalogo`): `previsto_indice` conta o que a construção grava, a cópia do FASTA em partes (com mais
+de uma parte) e o `.mmi`, a `BYTES_INDICE_POR_BASE`. Esse valor vem de **uma** medida (revisão de QA de 12/2026): o índice da galinha
+(GRCg7b, ~1,05 Gb) ficou com 3,26 GB, ~3,1 bytes por base; o pico da pasta foi 4,59 GB. Não é teto.
+
 O acompanhamento soma os blocos alocados da pasta de saída (como o `du`) a cada `INTERVALO_AMOSTRAGEM` segundos e no
 fim de cada etapa. O maior valor visto é um **pico amostrado**: entre duas amostras o disco pode ter passado disso.
 """
@@ -47,6 +51,8 @@ BYTES_PRODUTOS_POR_BASE = 3      # contigs.fasta + fragmentos.fasta + tabelas, s
 FOLGA = 50_000_000
 BYTES_ASSINATURA = 8             # por par, no temporário da conferência dos pares (apagado antes de criar a saída)
 INTERVALO_AMOSTRAGEM = 5.0       # segundos entre duas amostras do tamanho da pasta de saída
+BYTES_INDICE_POR_BASE = 3.5      # PROVISÓRIO: .mmi do preset sr por base (galinha: ~3,1; ver acima)
+FOLGA_INDICE = 1.2
 _LOTE = 1 << 20
 
 
@@ -125,6 +131,23 @@ def conferir(r1, r2, saida, com_filtro):
             f"a saída pode chegar a ocupar cerca de {gb(necessario)} e só há {gb(ha)} livres no disco de {saida}. "
             "A previsão é uma estimativa conservadora e provisória (supõe que o filtro não remove nada). O que fazer: "
             "libere espaço, ou aponte -o para um disco com mais espaço livre, ou rode uma parte menor das leituras.")
+    return necessario, ha
+
+
+def previsto_indice(bases, partes=1):
+    """Bytes que a construção do índice grava: a cópia do FASTA em partes (com mais de uma parte) e o .mmi."""
+    copia = bases * 1.02 if partes > 1 else 0
+    return int(FOLGA_INDICE * (copia + BYTES_INDICE_POR_BASE * bases) + FOLGA)
+
+
+def conferir_indice(bases, partes, destino):
+    """Erro de uso, antes de criar a pasta do índice, se a previsão não cabe. Devolve (previsto, livre)."""
+    necessario, ha = previsto_indice(bases, partes), livre(destino)
+    if necessario > ha:
+        raise ErroDeUso(
+            f"o índice ({bases} bases, {partes} parte(s)) pode ocupar cerca de {gb(necessario)} e só há {gb(ha)} "
+            f"livres no disco de {destino}. A previsão é uma estimativa provisória. Libere espaço ou aponte -o para "
+            "outro disco.")
     return necessario, ha
 
 

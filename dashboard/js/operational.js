@@ -21,6 +21,38 @@ function databaseReady(wizard) {
   return wizard.database !== CUSTOM_DATABASE || Boolean(String(wizard.dbQuery || "").trim());
 }
 
+function analysisConfigurationIssues(wizard) {
+  const issues = optionalEvidenceIssues(wizard);
+  if (["velvet", "consensus"].includes(wizard.assembler) &&
+      (!/^\d+$/.test(String(wizard.kmer)) || Number(wizard.kmer) < 15 ||
+       Number(wizard.kmer) > 127 || Number(wizard.kmer) % 2 === 0)) {
+    issues.push("k-mer do Velvet deve ser ímpar, entre 15 e 127");
+  }
+  for (const mate of [1, 2]) {
+    const adapter = wizard[`qcAdapterR${mate}`];
+    if (adapter && !/^[ACGTN]{1,500}$/i.test(adapter)) issues.push(`adaptador R${mate} aceita apenas A/C/G/T/N`);
+  }
+  if (wizard.assembler === "builder" && wizard.environment?.builder_available === false) {
+    issues.push("prepare o Gene-In Builder em Ambiente e importação ou escolha outro montador");
+  }
+  return issues;
+}
+
+function builderPreparation(store, rerender) {
+  const explanation = h("div");
+  if (store.get().wizard.environment?.builder_available !== false) return explanation;
+  explanation.append(h("p", { text: store.get().wizard.environment.builder?.message ||
+    "O Builder é opcional. Prepare-o em Gene-In → Ambiente e importação de arquivos." }));
+  if (globalThis.geneinFiles?.showSetup) {
+    explanation.append(button("Abrir preparação do Builder", () => globalThis.geneinFiles.showSetup().catch(error => toast(error.message, "error")), "secondary"));
+  }
+  explanation.append(button("Verificar novamente o Builder", () => {
+    store.set({ wizard: { loaded: false } });
+    rerender();
+  }, "secondary"));
+  return explanation;
+}
+
 export function optionalEvidenceControls(store) {
   const result = h("div", { role: "status", "aria-live": "polite" });
   const root = panel("Verificações adicionais (opcionais)", [
@@ -193,9 +225,14 @@ export function sampleImportCard(store, { onImported, framed = true } = {}) {
     const zip = upload.querySelector("[name='zipfile']")?.files?.[0];
     if (!sample) { toast("Informe o identificador da amostra."); return; }
     if (!(zip || (r1 && r2))) { toast("Envie o par R1/R2 ou um arquivo .zip."); return; }
-    const uploadLimit = 500 * 1024 * 1024;
-    if ([r1, r2, zip].some((file) => file && file.size > uploadLimit)) {
-      toast("Arquivo acima de 500 MB: use Importar por caminho, logo abaixo, que lê o FASTQ direto do disco.", "error");
+    if (zip && (r1 || r2)) {
+      uploadStatus.textContent = "Escolha apenas uma opção: envie o .zip ou selecione o par R1/R2.";
+      return;
+    }
+    // The server limits the whole request; keep room for the form fields around the files.
+    const uploadLimit = 500 * 1024 * 1024 - 1024 * 1024;
+    if ((r1?.size || 0) + (r2?.size || 0) + (zip?.size || 0) > uploadLimit) {
+      uploadStatus.textContent = "Limite de 500 MiB no envio total. Use Caminho local (avançado) logo abaixo.";
       return;
     }
     try {
@@ -229,7 +266,8 @@ export function sampleImportCard(store, { onImported, framed = true } = {}) {
   upload.append(uploadProgress);
   upload.append(
     heading("Importar amostra"),
-    h("p", { text: "Importe os arquivos FASTQ pareados R1/R2 ou um ZIP com esse par, até 500 MB por arquivo. Acima disso, use Importar por caminho, logo abaixo." }),
+    h("p", { text: "Escolha o par R1/R2 ou um ZIP com esse par. O envio inteiro, incluindo o formulário, é limitado a 500 MiB. Para arquivos maiores, use Caminho local (avançado) logo abaixo." }),
+    h("p", { text: "A ordem R1/R2 é conferida quando os cabeçalhos marcam o membro do par (/1, /2 ou 1:N:…). Arquivos sem essa marca, como os do SRA, não permitem a conferência: verifique a ordem antes de importar." }),
     field("Identificador da amostra", h("input", { name: "sample", id: "import-upload-sample", type: "text", required: "required", "data-kind": "id" })),
     field("FASTQ R1", filePicker("r1file", "import-upload-r1", ".fastq,.fq,.fastq.gz,.fq.gz")),
     field("FASTQ R2", filePicker("r2file", "import-upload-r2", ".fastq,.fq,.fastq.gz,.fq.gz")),
@@ -336,7 +374,7 @@ export async function renderNewAnalysis(store, rerender) {
       persistDatabase();
     });
     card.append(field("Banco de referência", select, "A seleção delimita a busca por homologia; não altera limiares científicos."));
-    card.append(field("Outro vírus / banco customizado — query NCBI", query, "Preencha para qualquer vírus fora da lista. Aceita qualquer query NCBI válida; obrigatório se escolher Outro vírus."));
+    card.append(field("Consulta do banco customizado no NCBI", query, "Obrigatória para um banco customizado. O Gene-In confere quantos registros a busca retorna antes de baixar o banco. A amostra é selecionada na próxima etapa."));
     card.append(h("p", { text: "Query é a expressão de busca no NCBI: [Organism] indica o organismo; OR combina alternativas; AND exige ambas as condições; refseq[filter] limita às referências RefSeq. A análise inclui relatórios e rastreabilidade das sequências candidatas." }));
     card.append(h("p", { text: "Bancos não acompanham o pacote. Preparar baixa referências do NCBI e cria índices locais; requer internet, espaço e tempo. Selecionar um banco não o prepara automaticamente nesta tela. Esta tela não importa arquivos FASTA locais." }));
     const dbStatus = h("p");
@@ -348,10 +386,15 @@ export async function renderNewAnalysis(store, rerender) {
     select.addEventListener("change", refreshStatus);
     card.append(dbStatus, button("Preparar banco selecionado", async () => {
       if (!select.value) { toast("Selecione um banco.", "error"); return; }
+      const draft = { database: select.value, dbQuery: query.value.trim() };
+      if (draft.database === CUSTOM_DATABASE && !draft.dbQuery) {
+        toast("Preencha a consulta do banco customizado.", "error");
+        query.focus();
+        return;
+      }
       try {
-        const response = await postJSON("/api/run", { action: "build_db", params: { db: select.value, query: query.value.trim() } });
-        store.set({ pendingDatabase: select.value });
-        activateJob(store, response.job_id, "Preparando banco");
+        const response = await postJSON("/api/run", { action: "build_db", params: { db: draft.database, query: draft.dbQuery } });
+        activateJob(store, response.job_id, "Preparando banco", draft);
       } catch (error) { toast(error.payload?.error || error.message, "error"); }
     }, "secondary"));
   }
@@ -397,6 +440,7 @@ export async function renderNewAnalysis(store, rerender) {
     assembler.value = wizard.assembler;
     assembler.addEventListener("change", () => store.set({ wizard: { assembler: assembler.value } }));
     card.append(field("Montagem", assembler, "MULTI preserva as sequências dos três montadores, inclusive as produzidas por apenas um deles."));
+    if (wizard.environment?.builder_available === false) card.append(builderPreparation(store, rerender));
     const runLabel = h("input", { id: "wizard-label", type: "text", maxlength: "120", value: wizard.label || "" });
     runLabel.addEventListener("change", () => store.set({ wizard: { label: runLabel.value.trim() } }));
     card.append(field("Rótulo desta execução (opcional)", runLabel));
@@ -462,7 +506,7 @@ export async function renderNewAnalysis(store, rerender) {
       event.currentTarget,
     ), "secondary"));
     const missing = [];
-    missing.push(...optionalEvidenceIssues(wizard));
+    missing.push(...analysisConfigurationIssues(wizard));
     if (!wizard.environment?.ok) missing.push("resolver o ambiente");
     if (!databaseReady(wizard)) missing.push(wizard.database === CUSTOM_DATABASE ? "informar a query NCBI do banco customizado" : "selecionar o banco");
     if (!wizard.sample) missing.push("selecionar a amostra");
@@ -472,7 +516,7 @@ export async function renderNewAnalysis(store, rerender) {
   if (wizard.step === 5) {
     card.append(panelHead("6. Execução"));
     const missing = [];
-    missing.push(...optionalEvidenceIssues(wizard));
+    missing.push(...analysisConfigurationIssues(wizard));
     if (!wizard.environment?.ok) missing.push("ambiente pendente");
     if (!databaseReady(wizard)) missing.push(wizard.database === CUSTOM_DATABASE ? "query NCBI do banco customizado" : "banco não selecionado");
     if (!wizard.sample) missing.push("amostra não selecionada");
@@ -496,6 +540,7 @@ export async function renderNewAnalysis(store, rerender) {
       } catch (error) { execute.disabled = false; toast(error.payload?.error || error.payload || error.message, "error"); }
     }, "", { disabled: missing.length ? "disabled" : null, title: missing.length ? `Bloqueado: ${missing.join("; ")}` : null });
     card.append(missing.length ? statusPanel("blocked", "Não é possível executar", `Corrija: ${missing.join("; ")}.`) : statusPanel("success", "Pronto para executar", "A análise usará o perfil configurado e exibirá etapas e tempo decorrido real."), h("div", { class: "gi-btnrow", style: "margin-top: 16px" }, execute));
+    if (wizard.assembler === "builder" && wizard.environment?.builder_available === false) card.append(builderPreparation(store, rerender));
   }
   const controls = h("div", { class: "gi-btnrow", style: "margin-top: 16px" });
   if (wizard.step > 0) controls.append(button("Voltar", () => setStep(wizard.step - 1), "secondary"));
@@ -509,20 +554,51 @@ function logCard(job) {
   return panel("Log técnico", [output]);
 }
 
+function openDatabaseStep(store, draft) {
+  const { database = "", dbQuery = "" } = draft || store.get().wizard || {};
+  store.set({ wizard: { loaded: false, database, dbQuery, step: 1 }, context: { database: databaseSummary({ database, dbQuery }) } });
+}
+
+function databaseFailurePanel(job) {
+  const { records, limit } = job.failure_details || {};
+  if (job.failure_type === "DATABASE_LIMIT_EXCEEDED" && Number.isSafeInteger(records) && Number.isSafeInteger(limit)) {
+    return statusPanel("error", "Consulta do banco acima do limite",
+      `A busca retornou ${records.toLocaleString("pt-BR")} registros, e o Gene-In aceita até ${limit.toLocaleString("pt-BR")} nesta preparação. A preparação parou antes de substituir o banco existente ou analisar a amostra.`);
+  }
+  const title = {
+    DATABASE_COUNT_UNAVAILABLE: "Contagem do banco indisponível",
+    DATABASE_NO_RECORDS: "Consulta do banco sem registros",
+    DATABASE_DOWNLOAD_INCOMPLETE: "Download do banco incompleto ou inválido",
+  }[job.failure_type] || "Falha ao preparar o banco";
+  return statusPanel("error", title, `${job.failure_message || "Preparação interrompida."} Os detalhes estão no log técnico.`);
+}
+
 export async function renderTrack(store, rerender, requestedJobId = "") {
   const root = h("div", { class: "stack" }, [pageHeader("Operação", "Acompanhar", "Etapas e tempo decorrido real. Nenhuma porcentagem ou previsão é inventada.")]);
   let active = store.get().activeJob;
   if (requestedJobId && active?.id !== requestedJobId) {
-    active = persistActiveJob({ id: requestedJobId, status: "queued", startedAt: new Date().toISOString() });
+    active = persistActiveJob({ id: requestedJobId, status: "queued", startedAt: new Date().toISOString(), databaseDraft: null });
     store.set({ activeJob: active });
   }
   if (!active?.id) { root.append(statusPanel("empty", "Nenhuma execução ativa", "Inicie uma nova análise ou escolha uma execução no histórico.")); return root; }
   try {
     const job = await getJSON(`/api/job/${encodeURIComponent(active.id)}`);
     const status = normalizeStatus(job.status);
-    const updated = persistActiveJob({ ...active, ...job, status });
-    store.set({ activeJob: updated, context: { job: jobLabel(status) } });
-    root.append(statusPanel(status, `Status técnico: ${jobLabel(status)}`, `Tempo decorrido: ${elapsed(job.started_at || active.startedAt, job.finished_at || Date.now())}. Este painel descreve o job, não a evidência científica.`));
+    const cancelling = job.status === "cancelling";
+    const statusLabel = cancelling ? "Cancelamento solicitado" : jobLabel(status);
+    const preparingDatabase = job.action === "build_db";
+    const now = Date.now();
+    const stageSignature = JSON.stringify(job.stage_status || []);
+    const progressed = !active.lastProgressAt || job.output !== active.output || stageSignature !== active.stageSignature;
+    const lastProgressAt = progressed ? now : active.lastProgressAt;
+    const updated = persistActiveJob({ ...active, ...job, status, lastProgressAt, stageSignature });
+    store.set({ activeJob: updated, context: { job: statusLabel } });
+    root.append(statusPanel(status, `Status técnico: ${statusLabel}`, `Tempo decorrido: ${elapsed(job.started_at || active.startedAt, job.finished_at || Date.now())}. Este painel descreve o job, não a evidência científica.`));
+    if (cancelling) {
+      root.append(statusPanel("warning", "Aguardando o processo encerrar", "Os arquivos já gravados permanecem disponíveis. Aguarde a confirmação do cancelamento antes de reexecutar."));
+    } else if (status === "running" && now - lastProgressAt >= 5 * 60 * 1000) {
+      root.append(statusPanel("warning", "Cinco minutos sem atualização", "A etapa ainda está ativa. Confira o log técnico e, se necessário, use Cancelar execução antes de reexecutar."));
+    }
     if (job.evidence_v2_status || job.experimental_warning || job.experimental_analysis_outcome) {
       root.append(statusPanel(
         job.experimental_warning ? "not_evaluable" : "done",
@@ -542,10 +618,15 @@ export async function renderTrack(store, rerender, requestedJobId = "") {
       });
       root.append(panel("Etapas", [list]));
     }
+    if (status === "failed" && preparingDatabase) root.append(databaseFailurePanel(job));
     root.append(logCard(job));
     if (status === "failed" && job.run?.run_dir) root.append(panel("Saídas parciais — análise incompleta", [h("p", { text: "Arquivos das etapas concluídas, preservados para inspeção técnica. Não representam resultado final." }), artifactActions({ runDir: job.run.run_dir, paths: job.run.paths || {} })]));
-    if (status === "failed") root.append(statusPanel("error", `Falha na etapa: ${job.failed_stage || "consulte o log"}`, `${job.failure_message || "Processo interrompido."} Código de saída: ${job.returncode ?? "não registrado"}. Tipo técnico: ${job.failure_type || "não informado"}. Preserve o log; confira o índice, o ambiente e a memória disponível antes de tentar novamente. Falha técnica não equivale a ausência de candidatos.`));
-    if (["failed", "cancelled"].includes(status)) root.append(button("Revisar e reexecutar", async () => {
+    if (status === "failed" && !preparingDatabase) root.append(statusPanel("error", `Falha na etapa: ${job.failed_stage || "consulte o log"}`, `${job.failure_message || "Processo interrompido."} Código de saída: ${job.returncode ?? "não registrado"}. Tipo técnico: ${job.failure_type || "não informado"}. Preserve o log; confira o índice, o ambiente e a memória disponível antes de tentar novamente. Falha técnica não equivale a ausência de candidatos.`));
+    if (["failed", "cancelled"].includes(status) && preparingDatabase) root.append(button("Voltar à seleção do banco", () => {
+      openDatabaseStep(store, active.databaseDraft);
+      location.hash = "#/new";
+    }, "secondary"));
+    if (["failed", "cancelled"].includes(status) && !preparingDatabase) root.append(button("Revisar e reexecutar", async () => {
       try {
         const history = await getJSON("/api/history");
         const previous = (history.runs || []).map(runIdentity).find((run) => run.id === active.id);
@@ -553,7 +634,7 @@ export async function renderTrack(store, rerender, requestedJobId = "") {
         reviewRerun(store, previous);
       } catch (error) { toast(error.message, "error"); }
     }, "secondary"));
-    if (status === "running") {
+    if (status === "running" && !cancelling) {
       root.append(h("div", { class: "gi-btnrow" }, button("Cancelar execução", (event) => {
         let close;
         const confirm = button("Confirmar cancelamento", async () => {
@@ -563,11 +644,10 @@ export async function renderTrack(store, rerender, requestedJobId = "") {
         }, "danger");
         close = openModal("Cancelar esta execução?", h("div", {}, [h("p", { text: "O processamento será interrompido. As saídas parciais não constituem resultado final." }), confirm]), event.currentTarget);
       }, "danger")));
-      window.setTimeout(() => { if (location.hash.startsWith("#/track")) rerender(); }, 2000);
     }
-    if (["done", "partial"].includes(status) && job.action === "build_db") {
-      const selected = store.get().pendingDatabase || store.get().wizard.database;
-      store.set({ wizard: { loaded: false, database: selected, step: 1 }, context: { database: selected || "Preparado" } });
+    if (status === "running") window.setTimeout(() => { if (location.hash.startsWith("#/track")) rerender(); }, 2000);
+    if (["done", "partial"].includes(status) && preparingDatabase) {
+      openDatabaseStep(store, active.databaseDraft);
       root.append(statusPanel("success", "Banco preparado", "Volte ao assistente para conferir o banco e continuar a análise."), linkButton("Continuar nova análise", "#/new"));
     } else if (["done", "partial"].includes(status) && (job.run || ["evidence_pipeline", "evidence_batch"].includes(job.action))) {
       root.append(h("div", { class: "gi-btnrow" }, linkButton("Abrir resultados", `#/results?run=${encodeURIComponent(active.id)}`)));
@@ -641,6 +721,17 @@ function gradedContent(graded, sampleIds = []) {
   return content;
 }
 
+const UNVALIDATED_RUN_STATUSES = new Set(["EVIDENCE_INVALID", "LEGACY_INCOMPATIBLE"]);
+
+function revalidateButton(run) {
+  return button("Revalidar arquivos", async () => {
+    try {
+      await getJSON(`/api/evidence/result?run=${encodeURIComponent(run.id)}&refresh=1`);
+      toast("Revalidação solicitada. Atualize os resultados em instantes.");
+    } catch (error) { toast(error.message, "error"); }
+  }, "secondary");
+}
+
 export async function renderResults(store, selectedRunId = "") {
   const root = h("div", { class: "stack" }, [pageHeader("Operação", "Resultados", "Conclusões e artefatos da análise com sua rastreabilidade técnica.")]);
   const history = await getJSON("/api/history").catch(() => ({ runs: [] }));
@@ -664,7 +755,12 @@ export async function renderResults(store, selectedRunId = "") {
   if (run.jobStatus && run.jobStatus !== run.status) {
     root.append(statusPanel("empty", `Status técnico do job: ${jobLabel(run.jobStatus)}`, "O estado do job não é evidência científica."));
   }
-  if (["failed", "cancelled"].includes(run.status)) {
+  if (UNVALIDATED_RUN_STATUSES.has(run.compatibilityStatus)) {
+    // A análise terminou; foram os arquivos que não passaram na validação deste aplicativo.
+    root.append(statusPanel("error", "Arquivos não validados", `A análise terminou, mas os arquivos não passaram na validação deste aplicativo e o resultado não é exibido. ${run.compatibilityMessage}`.trim()));
+    root.append(revalidateButton(run));
+    if (run.runDir) root.append(panel("Arquivos da execução — não validados", [artifactActions(run)]));
+  } else if (["failed", "cancelled"].includes(run.status)) {
     root.append(statusPanel("error", `Execução: ${jobLabel(run.status)}`, "A análise não concluiu. Arquivos parciais servem para inspeção técnica; não constituem resultado final nem ausência de candidatos."));
     if (run.runDir) root.append(panel("Saídas parciais — análise incompleta", [artifactActions(run)]));
   } else if (run.status === "validation_pending") {
@@ -692,12 +788,7 @@ export async function renderResults(store, selectedRunId = "") {
       }
     } catch (error) { root.append(statusPanel("not_evaluable", "Laudo do lote indisponível", error.payload?.error || error.message)); }
   } else if (run.evidence) {
-    root.append(button("Revalidar arquivos", async () => {
-      try {
-        await getJSON(`/api/evidence/result?run=${encodeURIComponent(run.id)}&refresh=1`);
-        toast("Revalidação solicitada. Atualize os resultados em instantes.");
-      } catch (error) { toast(error.message, "error"); }
-    }, "secondary"));
+    root.append(revalidateButton(run));
     try {
       const summary = await getJSON(`/api/evidence/analytics?run=${encodeURIComponent(run.id)}`);
       if (!summary.validation.valid) {
@@ -757,7 +848,7 @@ export async function renderResults(store, selectedRunId = "") {
     root.append(statusPanel("empty", "Resultado de versão anterior", "Este registro não contém o conjunto atual de relatórios de evidência."));
   }
   root.append(h("section", { class: "gi-metrics", "aria-label": "Identificação da execução" }, [
-    metric("Execução", run.id), metric("Amostra", run.sample), metric(["failed", "cancelled"].includes(run.status) ? "Interrompida" : "Finalizada", formatDate(run.finished)),
+    metric("Execução", run.id), metric("Amostra", run.sample), metric(["failed", "cancelled"].includes(run.status) && !UNVALIDATED_RUN_STATUSES.has(run.compatibilityStatus) ? "Interrompida" : "Finalizada", formatDate(run.finished)),
   ]));
   const actions = h("div", { class: "gi-btnrow" });
   if (["failed", "cancelled"].includes(run.status) && run.sample) actions.append(button("Revisar e reexecutar", () => reviewRerun(store, run), "secondary"));

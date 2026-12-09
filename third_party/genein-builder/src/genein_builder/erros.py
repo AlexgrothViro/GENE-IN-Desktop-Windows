@@ -7,3 +7,12 @@ class ErroDeUso(Exception):
 
 class ErroDeExecucao(Exception):
     """Uma etapa falhou depois de começar (ferramenta externa, FASTQ inconsistente). Código de saída 1."""
+
+
+class FiltroRemoveuTudo(ErroDeExecucao):
+    """O filtro removeu todos os pares: nada para o MEGAHIT. O RESUMO (com STATUS falhou) já foi gravado; `resumo`
+    traz o dicionário dele, para o `lote` registrar as contagens."""
+
+    def __init__(self, mensagem, resumo):
+        super().__init__(mensagem)
+        self.resumo = resumo

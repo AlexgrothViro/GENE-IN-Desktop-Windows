@@ -53,6 +53,53 @@ def matches_target(target: str, reference_id: str | None, taxon: str | None) -> 
     return bool(target and (target == reference_id or target == taxon))
 
 
+def search_complete(evidence: dict) -> bool:
+    parameters = evidence.get("provenance", {}).get("parameters", {})
+    return str(parameters.get("blast_search_complete", "")).lower() == "true"
+
+
+def remapping_executed(evidence_dir: Path) -> bool:
+    """True when this run remapped its reads to the panel (stage done, not skipped)."""
+    try:
+        state = json.loads((evidence_dir / "run_state.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return any(
+        isinstance(stage, dict) and stage.get("id") == "read_remapping" and stage.get("status") == "done"
+        for stage in state.get("stages", [])
+    )
+
+
+def target_templates(evidence: dict, evidence_dir: Path, target: str, role: str, sample: str) -> float | None:
+    """Unique templates measured for the target, or None when not measured.
+
+    Samples and positive controls count the target's candidate loci. A negative
+    control counts every locus of the target, exploratory ones included, so a
+    short accidental hit with measured reads is not ignored. A negative without
+    any target locus is a measured zero only when its search was complete and
+    its reads were remapped to the panel; otherwise the value stays NA.
+    """
+    loci = list(evidence["candidates"])
+    if role.startswith("negative_"):
+        loci += list(evidence.get("exploratory_candidates") or [])
+    matching = [
+        locus for locus in loci
+        if matches_target(target, locus.get("reference_id"), locus.get("taxon"))
+    ]
+    measured = [
+        nonnegative_number(locus["support"]["unique_templates"], f"unique template count for sample {sample}")
+        for locus in matching
+        if locus.get("support", {}).get("status") == "SUPPORT_AVAILABLE"
+        and locus["support"].get("unique_templates") is not None
+    ]
+    if measured:
+        return max(measured)
+    if (role.startswith("negative_") and target and not matching
+            and search_complete(evidence) and remapping_executed(evidence_dir)):
+        return 0.0
+    return None
+
+
 def fastq_reads(path: Path) -> int | None:
     if not path.is_file():
         return None
@@ -117,16 +164,7 @@ def collect(
         expected = item.get("expected_target", "").strip()
         batch_targets = positive_targets.get(item["batch_id"], set())
         target = expected or (next(iter(batch_targets)) if len(batch_targets) == 1 else "")
-        target_support = (
-            candidate["support"]["unique_templates"] for candidate in evidence["candidates"]
-            if matches_target(target, candidate.get("reference_id"), candidate.get("taxon"))
-            and candidate["support"]["status"] == "SUPPORT_AVAILABLE"
-            and candidate["support"]["unique_templates"] is not None
-        )
-        templates = max(
-            (nonnegative_number(count, f"unique template count for sample {sample}") for count in target_support),
-            default=None,
-        )
+        templates = target_templates(evidence, evidence_dir, target, item.get("role", ""), sample)
         hashes = []
         fragment_path = evidence_dir / "fragment_evidence.tsv"
         if not fragment_path.is_file() and (evidence_dir / "fragment_evidence.tsv.gz").is_file():

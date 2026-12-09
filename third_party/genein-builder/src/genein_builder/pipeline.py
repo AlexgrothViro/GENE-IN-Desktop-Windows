@@ -3,7 +3,8 @@
 
 Saída (nomes relativos à pasta de saída):
   manifesto_execucao.json           gravado atomicamente desde o início (estado: em_execucao → concluido/falhou)
-  RESUMO.txt, resumo.json           gravados atomicamente no fim; sem eles, a execução não terminou
+  RESUMO.txt, resumo.json           gravados atomicamente no fim; sem eles, a execução não terminou. Também quando o
+                                    filtro remove todos os pares (STATUS falhou, sem produtos de montagem)
   contigs.fasta, contigs.tsv        contigs >= 200 pb (contig_1 .. contig_M)
   fragmentos/fragmentos.fasta, .tsv todos os registros >= 50 pb (contig_1 .. contig_N), com a cobertura de k-mers do MEGAHIT
   fragmentos/fragmentos_restritos.* registros < 50 pb (restrito_1 .. restrito_K), com restricao=ESPECIFICIDADE_NAO_VALIDADA
@@ -16,25 +17,30 @@ Nada sai sem aparecer: todo registro do MEGAHIT vai para fragmentos.fasta ou fra
 entrada é contado como removido pelo filtro (por motivo), montado ou não montado, e o RESUMO.txt mostra a soma. O que
 o programa não regrava (pares removidos pelo filtro) está dito no RESUMO.txt.
 """
+import shutil
 import time
 import sys
 import warnings
 from contextlib import contextmanager
 from functools import partial
 
-from . import __version__, disco, entradas, ferramentas, filtro, memoria, montagem, resumo, seguranca
-from .erros import ErroDeExecucao
+from . import __version__, disco, entradas, ferramentas, filtro, memoria, montagem, referencias, resumo, seguranca
+from .erros import ErroDeExecucao, FiltroRemoveuTudo
 
 
 def executar(r1, r2, saida, hospedeiro=(), contaminantes=(), threads=1, minimap2=None, megahit=None, comando="",
-             ignorar_memoria_montagem=False):
-    """Roda o pipeline e devolve o dicionário do resumo. Valida as entradas e o disco antes de criar a saída."""
+             ignorar_memoria_montagem=False, phix=True, controle_negativo=None, remocao_esperada=None):
+    """Roda o pipeline e devolve o dicionário do resumo. Valida as entradas e o disco antes de criar a saída.
+
+    `phix`: o PhiX embutido entra como último contaminante (`--sem-phix` desliga). `controle_negativo`: texto
+    declarado no RESUMO ("nenhum controle negativo declarado" quando None). `remocao_esperada`: (mín, máx) em %.
+    Se o filtro remove todos os pares, nada sobra para o MEGAHIT e a execução falha (estado `falhou`)."""
     entradas.conferir_saida(saida)  # recusa a saída que já existe ou é link, antes de resolver o caminho;
     # link numa pasta acima (/home → /dados/home, por exemplo) é resolvido abaixo e a saída fica no caminho real
     ferramentas.PICOS_KB.clear()
     r1, r2, saida = map(seguranca.caminho_megahit, (r1, r2, saida))
     antes = _conferir_antes_da_saida(r1, r2, saida, hospedeiro, contaminantes, minimap2, megahit,
-                                     ignorar_memoria_montagem)
+                                     ignorar_memoria_montagem, phix)
     cascata, minimap2, megahit = antes["cascata"], antes["minimap2"], antes["megahit"]
 
     saida = seguranca.criar_diretorio(saida)
@@ -52,8 +58,19 @@ def executar(r1, r2, saida, hospedeiro=(), contaminantes=(), threads=1, minimap2
         etapa = partial(_etapa, manifesto=manifesto, segundos=segundos, amostrador=amostrador)
         try:
             with etapa("filtro"):
+                if phix:
+                    cascata = cascata + [(referencias.MOTIVO_PHIX,
+                                          referencias.indice_phix(minimap2, inter, logs / "minimap2_filtro.log"))]
                 etapas, pares_entrada, sobraram, (f1, f2) = _filtrar(
                     minimap2, cascata, r1, r2, saida, inter, logs / "minimap2_filtro.log", threads)
+                alertas = referencias.alertas(pares_entrada, sobraram, remocao_esperada)
+                if cascata and sobraram == 0:
+                    explicacao = "STATUS falhou: " + resumo.explicar_sem_registros(
+                        dict(pares_entrada=pares_entrada, pares_filtrados=0, filtro=etapas))
+                    r = _resumo_sem_pares(comando, pares_entrada, etapas, cascata, [explicacao, *alertas], antes,
+                                          phix, controle_negativo, remocao_esperada, segundos)
+                    resumo.gravar(saida, r)
+                    raise FiltroRemoveuTudo(explicacao, r)
 
             with etapa("montagem"):
                 portao = _portao_montagem(f1, sobraram, ignorar_memoria_montagem, ja_avaliado=antes["portao_montagem"])
@@ -89,6 +106,10 @@ def executar(r1, r2, saida, hospedeiro=(), contaminantes=(), threads=1, minimap2
                               bases_nao_montadas=bases.get("mantidas", 0)),
                 **_produtos(validados, contigs_200, restritos),
                 arquivos=_arquivos(bool(cascata), (inter / "megahit").exists()),
+                alertas=alertas,
+                referencias=_referencias(antes, phix),
+                controle_negativo=controle_negativo,
+                remocao_esperada=list(remocao_esperada) if remocao_esperada else None,
                 segundos=segundos,
                 recursos=dict(
                     disco=dict(previsto_bytes=antes["disco_previsto"], livre_no_inicio_bytes=antes["disco_livre"],
@@ -101,8 +122,11 @@ def executar(r1, r2, saida, hospedeiro=(), contaminantes=(), threads=1, minimap2
                       restritos=dict(arquivos=ARQUIVOS_RESTRITOS, restricao=montagem.MARCA_RESTRICAO,
                                      comprimento_menor_que_pb=montagem.RESTRITO, registros=len(restritos)))
         except KeyboardInterrupt:
-            # Ctrl+C, SIGTERM ou terminal fechado (o cli converte os sinais): o manifesto não fica em_execucao.
+            # Ctrl+C, SIGTERM ou terminal fechado (o cli converte os sinais): o manifesto não fica em_execucao, e os
+            # intermediários (cópias filtradas, índice do PhiX, pasta do MEGAHIT) saem; logs/ fica.
+            ferramentas.encerrar_ativos()
             manifesto(estado="interrompido", status="falhou", erro="execução interrompida por sinal ou pelo usuário")
+            shutil.rmtree(inter, ignore_errors=True)
             raise
         except Exception as exc:
             manifesto(estado="falhou", status="falhou", erro=str(exc))
@@ -123,24 +147,51 @@ def executar(r1, r2, saida, hospedeiro=(), contaminantes=(), threads=1, minimap2
         return r
 
 
-def _conferir_antes_da_saida(r1, r2, saida, hospedeiro, contaminantes, minimap2, megahit, ignorar_memoria_montagem):
+def _referencias(antes, phix):
+    return antes["referencias"] + ([referencias.origem_phix()] if phix else [])
+
+
+def _resumo_sem_pares(comando, pares_entrada, etapas, cascata, alertas, antes, phix, controle_negativo,
+                      remocao_esperada, segundos):
+    """O resumo de uma execução em que o filtro removeu todos os pares: STATUS falhou, conta fechada, sem montagem."""
+    return dict(
+        versao=__version__, status="falhou", comando=comando, ferramentas=dict(ferramentas.VERSOES),
+        montagem=dict(argumentos=montagem.argumentos(), min_contig=montagem.MIN_CONTIG, min_fragmento=montagem.RESTRITO),
+        leituras=dict(pares_entrada=pares_entrada, filtro=etapas, pares_filtrados=0, pares_montados=0,
+                      pares_nao_montados=0, bases_filtradas=0, bases_nao_montadas=0),
+        contigs=None, fragmentos=None, contigs_restritos=None,
+        arquivos=dict(_arquivos(bool(cascata), False), contigs=None, tabela_contigs=None, fragmentos=None,
+                      restritos=None, nao_montadas=None),
+        alertas=alertas, referencias=_referencias(antes, phix), controle_negativo=controle_negativo,
+        remocao_esperada=list(remocao_esperada) if remocao_esperada else None, segundos=segundos, recursos=None)
+
+
+def _conferir_antes_da_saida(r1, r2, saida, hospedeiro, contaminantes, minimap2, megahit, ignorar_memoria_montagem,
+                             phix=False):
     """Tudo o que pode recusar a execução antes de existir qualquer arquivo de saída: entradas, índices, ferramentas,
     disco, memória do filtro e, sem filtro, memória da montagem. Devolve o que as etapas seguintes usam."""
     entradas.conferir_pares(r1, r2)
     entradas.conferir_saida(saida)
     cascata = [("hospedeiro", i) for i in entradas.resolver_indices(hospedeiro)] + \
+              [(referencias.MOTIVO_MITO, i) for i in entradas.resolver_mitocondrios(hospedeiro)] + \
               [("contaminantes", i) for i in entradas.resolver_indices(contaminantes)]
-    minimap2 = ferramentas.localizar("minimap2", minimap2)
-    megahit = str(seguranca.caminho_megahit(ferramentas.localizar("megahit", megahit)))
-    disco_previsto, disco_livre = disco.conferir(r1, r2, saida, bool(cascata))
+    exes = ferramentas.localizar_todos({"minimap2": minimap2, "megahit": megahit})
+    minimap2, megahit = exes["minimap2"], str(seguranca.caminho_megahit(exes["megahit"]))
+    disco_previsto, disco_livre = disco.conferir(r1, r2, saida, bool(cascata) or phix)
     portao_filtro = memoria.conferir_filtro([indice for _, indice in cascata])
+    if not cascata and phix:
+        portao_filtro = dict(estado="nao_aplicado", motivo=f"só o PhiX embutido, {referencias.PHIX['bases']} pb")
     _avisar(portao_filtro, ignorar_memoria_montagem)
+    # Sem índice dado (no máximo o PhiX, que tira pouco), a montagem recebe quase a entrada toda: os portões da
+    # montagem correm aqui, pela entrada inteira, antes de criar a saída.
     if not cascata:
         memoria.limite_megahit()  # o mínimo operacional precisa caber
     pares = entradas.contar_pares(r1, r2, disco.pasta_existente(saida))   # FASTQ inteiro conferido antes da saída
     portao_montagem = None if cascata else memoria.conferir_montagem(r1, pares, ignorar=ignorar_memoria_montagem)
+    refs = referencias.origens("hospedeiro", hospedeiro) + referencias.origens("contaminantes", contaminantes)
     return dict(cascata=cascata, minimap2=minimap2, megahit=megahit, disco_previsto=disco_previsto,
-                disco_livre=disco_livre, portao_filtro=portao_filtro, portao_montagem=portao_montagem)
+                disco_livre=disco_livre, portao_filtro=portao_filtro, portao_montagem=portao_montagem,
+                referencias=refs)
 
 
 def _avisar(portao_filtro, ignorar_memoria_montagem):

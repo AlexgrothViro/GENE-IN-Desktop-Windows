@@ -1,82 +1,40 @@
-# Gene-In Desktop — análise metagenômica viral no Windows
+# Gene-In Desktop
 
-[![Desktop Windows](https://github.com/AlexgrothViro/GENE-IN-Desktop-Windows/actions/workflows/desktop.yml/badge.svg)](https://github.com/AlexgrothViro/GENE-IN-Desktop-Windows/actions)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/produto-desktop-dark.svg">
+  <img alt="Desktop Windows · v0.2.0" src="docs/assets/produto-desktop-light.svg" width="236" height="24">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/status-candidata-dark.svg">
+  <img alt="Candidata · ainda não publicada" src="docs/assets/status-candidata-light.svg" width="240" height="24">
+</picture>
 
-[English](README.en.md) · [Guia do Desktop](docs/desktop/LEIA-ME.md) · [Motor Gene-In](https://github.com/AlexgrothViro/Gene-In) · [Citação](docs/citacao.md)
+Aplicativo Windows para triagem metagenômica viral que executa o motor embutido do Gene-In (`2.1.0+desktop.0.2.0`) em um ambiente WSL2 próprio. Organiza sequências candidatas para revisão humana e inclui uma rota de busca de fragmentos de 20–100 pb complementar à montagem.
 
-## O que é
+## Status da versão
 
-O Gene-In Desktop é o instalador Windows do [Gene-In](https://github.com/AlexgrothViro/Gene-In). O Gene-In recupera sequências virais candidatas a partir de leituras de sequenciamento e as organiza para revisão humana. O aplicativo abre pelo menu Iniciar, em janela própria. Por baixo, o motor do Gene-In roda numa distribuição WSL2 criada e administrada pelo próprio aplicativo. Esse motor é um build próprio, **2.1.0+desktop.0.2.0**: segue as regras de evidência do motor público 2.1.0 e acrescenta as funções abaixo, por isso não é o mesmo código do repositório do motor. Ubuntu, Debian e outros ambientes WSL que já existam no computador não são alterados.
+**Candidata · ainda não publicada** (`0.2.0`). O instalador final verificável ainda está indisponível. O aceite com o instalador final está pendente em VM Windows, tanto para instalação limpa quanto para atualização com preservação de dados.
 
-Resumo do fluxo: controle de qualidade (fastp) → filtro opcional do hospedeiro (Bowtie2) → montagem (Velvet, SPAdes, metaSPAdes, MULTI ou o montador opcional Gene-In Builder) → fragmentos de 20–100 pb e resgate de leituras → BLAST contra o banco escolhido → relatório de evidência. Cada etapa está explicada em [Como funciona](https://github.com/AlexgrothViro/Gene-In#how-it-works). A recuperação de fragmentos de **20–100 pb** é complementar à montagem.
+## Começar
 
-O Desktop acrescenta ao motor uma **evidência graduada** por candidato, em quatro níveis:
+**[Começar no Windows](docs/COMECAR.md)**. Veja o percurso previsto, do instalador ao menu Iniciar, à preparação do ambiente e à abertura do painel.
 
-| Nível | O que foi observado |
-|---|---|
-| `SINAL_POR_SIMILARIDADE` | Há alinhamento a uma referência do banco. No modo curto, isso também acontece por acaso: amostras sem o alvo produziram centenas de sinais neste nível |
-| `ATRIBUIDO_A_REFERENCIA` | No painel competitivo rotulado, a referência do alvo foi a preferida, sem empate |
-| `SUPORTADO_POR_READS` | Além do anterior, o remapeamento achou pelo menos 2 templates e 2 inícios distintos no locus (valores do perfil ativo, `support`; convenção interna, não limiar de presença) |
-| `CONFIRMACAO_EXTERNA_REGISTRADA` | O usuário registrou um ensaio externo (PCR ou sequenciamento). O Gene-In não verifica esse ensaio |
+[Documentação](docs/README.md) · [Estilo visual](docs/ESTILO.md) · [English (fonte Git)](README.en.md)
 
-Sem painel competitivo e remapeamento, os candidatos ficam no primeiro nível. Similaridade, sozinha, não confirma origem, espécie ou diagnóstico clínico.
+## Requisitos
 
-No nível da amostra, uma análise avulsa (sem controle negativo aprovado no lote) com candidatos fica **para revisão** (`CANDIDATES_FOR_REVIEW`). Um candidato é um locus de pelo menos 20 pb cujo melhor alinhamento é do alvo. Melhor alinhamento de hospedeiro ou contaminante fica num bloco exploratório, fora do resultado. Mudanças da 0.2.0 no [histórico](CHANGELOG.md).
+- **Sistema.** Windows 11 x64 (build `22000` ou posterior), virtualização habilitada e internet para a primeira preparação do ambiente próprio.
+- **Disco.** Pelo menos **4 GB livres** para iniciar a preparação, com aviso abaixo de **12 GB**. Reserve cerca de **45 GB** para amostras maiores e bancos de referência.
+- **Memória.** Recomenda-se **16 GB de RAM** no Windows. A montagem exige pelo menos **2 GiB livres** no ambiente WSL2.
 
-## Instalação
+## Limitações
 
-Requisitos:
+- **Software e VM.** As verificações de empacotamento, recibos e interface com dados fictícios cobrem cenários de software. O teste histórico de VM Windows com WSL2 foi da `0.1.7`. Consulte o [estado da validação](docs/validacao.md).
+- **Ciência.** Os testes sintéticos exercitam cenários definidos. A recuperação de 20–100 pb, a sensibilidade e a especificidade em amostras reais permanecem sem estimativa para esta candidata. A saída apoia triagem humana em pesquisa. Similaridade por si só não estabelece origem, espécie ou diagnóstico.
+- **Bancos e integração.** O instalador não acompanha bancos prontos. O [Builder opcional](docs/desktop/MONTADOR-BUILDER.md) embutido é o `1.1.0`.
 
-- Windows 11 x64 (build 22000 ou posterior) e internet na primeira preparação.
-- **Disco:** a preparação recusa menos de 4 GB livres e avisa abaixo de 12 GB; bancos e análises precisam de espaço extra (para uma amostra de 300.000 pares de leituras, deixe cerca de 45 GB livres).
-- **Memória:** o WSL2 recebe por padrão metade da RAM do Windows, e a montagem precisa de pelo menos 2 GiB livres dentro dele. Sugerimos 16 GB de RAM no computador (8 GB funciona para amostras pequenas). Para mudar o limite do WSL, use `memory=` no arquivo `%UserProfile%\.wslconfig`; o aplicativo não altera esse arquivo.
+## Licença e citação
 
-**Onde obter o instalador.** Ainda não há instalador publicado. Enquanto a candidata 0.2.0 não for aceita, ele é gerado pelo workflow **Desktop Windows** do GitHub Actions deste repositório (artefato `Gene-In-Desktop-Windows-candidate`, guardado por 3 dias, com `SHA256SUMS.txt`). O instalador **não é assinado** (Authenticode): o Windows pode avisar "editor desconhecido". Antes de executar, confira o hash no PowerShell e compare com o `SHA256SUMS.txt` do mesmo artefato ou release:
+Licença [GNU General Public License v3.0 ou posterior](LICENSE). Consulte os [avisos de terceiros](THIRD_PARTY_NOTICES.md), incluindo a licença MIT do montador opcional.
 
-```powershell
-Get-FileHash -Algorithm SHA256 .\Gene-In-Desktop-0.2.0-Windows-x64.exe
-```
-
-1. Execute o instalador `Gene-In-Desktop-<versão>-Windows-x64.exe`.
-2. Abra **Gene-In Desktop** pelo menu Iniciar e siga a ação que a tela de ambiente indicar:
-
-| Estado detectado | Ação na tela |
-|---|---|
-| WSL disponível, com ou sem distribuições | **Preparar / reparar Gene-In Desktop** cria ou recupera o ambiente do aplicativo |
-| WSL ausente | **Habilitar WSL no Windows**. Se o Windows pedir, reinicie e abra o aplicativo de novo |
-| Falha de acesso, serviço ou virtualização | Mostra o erro original, com **Verificar novamente** e **Salvar diagnóstico** |
-| Ambiente já preparado | **Abrir Gene-In** |
-
-3. Clique em **Abrir Gene-In**. O painel abre dentro do aplicativo.
-
-## Primeira análise
-
-1. **Banco.** O instalador não traz bancos. Em **Nova análise → Banco viral**, escolha um perfil ou **Outro vírus — query NCBI** e clique em **Preparar banco selecionado**. As referências são baixadas do NCBI.
-2. **Amostra.** Escolha os FASTQ da mesma amostra. Arquivos grandes podem ser importados em **Gene-In → Ambiente e importação**.
-3. **Configuração.** Escolha o montador. Em **Verificações adicionais**, ligue o painel competitivo (decoy) e o remapeamento quando tiver os arquivos ([manual](docs/decoy-e-remapeamento.md)).
-4. **Resultado.** Confira estado, avisos, nível de evidência e suporte, e exporte as sequências e a proveniência.
-
-As saídas são as mesmas do motor: `candidate_sequences.fa`, `candidate_summary.tsv`, `evidence_report.md` e os demais arquivos ([leitura dos arquivos](docs/uso-e-bancos.md#resultados-e-interpretação)).
-
-## Estado desta versão
-
-Esta é a **candidata de engenharia 0.2.0**. O instalador é gerado e conferido no CI (a cada commit; o artefato sai por *Actions → Desktop Windows → Run workflow*). A instalação e as análises positiva, negativa e em lote foram testadas numa VM Windows com WSL2 na **candidata 0.1.7** (commit `09ae582`); **este código ainda não foi instalado num Windows** (roteiro em [docs/desenvolvimento/desktop/ROTEIRO_TESTE_WINDOWS.md](docs/desenvolvimento/desktop/ROTEIRO_TESTE_WINDOWS.md)). No Linux, o motor e o servidor do aplicativo foram conferidos de ponta a ponta em 01/12/2026. **Ainda faltam:** o teste deste instalador e o aceite em Windows realmente limpo (sem WSL), a rede com proxy institucional e o ensaio completo de cada percurso acessório. Os limites científicos são os mesmos do motor: até agora só há testes em dados sintéticos, e sensibilidade e especificidade em amostras reais ainda não foram medidas ([validação](docs/validacao.md)).
-
-O registro técnico está em [docs/desenvolvimento/desktop/](docs/desenvolvimento/desktop/RESULTADOS.md).
-
-## Documentação
-
-| Para | Documento |
-|---|---|
-| Dados, atualização, reparo, backup e problemas | [Guia do Desktop](docs/desktop/LEIA-ME.md) |
-| Montador opcional Gene-In Builder | [Montador Builder](docs/desktop/MONTADOR-BUILDER.md) |
-| Bancos, entradas e interpretação | [Uso e bancos](docs/uso-e-bancos.md) |
-| Instalação manual, Linux e linha de comando | [Repositório do motor](https://github.com/AlexgrothViro/Gene-In) |
-| Gerar o instalador (`npm ci`, `npm test`, `npm run dist` em `desktop/`) | [Guia do Desktop](docs/desktop/LEIA-ME.md#desenvolvimento-e-pacote) |
-
-## Citação e licença
-
-Cite o Gene-In Desktop com a **versão do Desktop e o commit deste repositório** (o laudo traz os dois em `build_identity`), os bancos e os parâmetros; veja [CITATION.cff](CITATION.cff) e [docs/citacao.md](docs/citacao.md). O commit do motor público não identifica uma análise feita no Desktop.
-
-Copyright © 2026 Alexsander Groth. Distribuído sob a [GNU General Public License v3.0 ou posterior](LICENSE). Componentes de terceiros, incluindo o Gene-In Builder (MIT), mantêm suas licenças; veja [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Cite o Desktop `0.2.0` e o commit registrado no laudo em `build_identity.desktop`. Veja [como citar](docs/citacao.md) e o [CITATION.cff na fonte Git](CITATION.cff).

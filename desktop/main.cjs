@@ -172,6 +172,11 @@ else {
     tray.setContextMenu(Menu.buildFromTemplate([{label:'Mostrar Gene-In',click:()=>openPanel().catch(e=>dialog.showErrorBox('Gene-In',e.message))},{label:'Ambiente e importação',click:showSetup},{label:'Encerrar',click:requestQuit}]));
     tray.on('double-click',()=>{if(main&&!main.isDestroyed())main.show();else showSetup();});
     powerMonitor.on('resume',()=>{if(backend)api('api/desktop/health',{}).catch(e=>log(e.message+'\n'));});
+    ipcMain.handle('dashboard-show-setup',event=>{
+      if(!backend||!main||event.sender!==main.webContents||event.senderFrame!==main.webContents.mainFrame||
+        !sameOrigin(event.senderFrame.url,new URL(backend.url).origin))throw new Error('Solicitação de janela não autorizada.');
+      return showSetup();
+    });
     ipcMain.handle('pick-evidence-file',async(event,kind)=>{
       if(!backend||!main||event.sender!==main.webContents||event.senderFrame!==main.webContents.mainFrame||
         !sameOrigin(event.senderFrame.url,new URL(backend.url).origin))throw new Error('Solicitação de janela não autorizada.');
@@ -196,7 +201,7 @@ else {
         const state=await runtime.status();
         return {...state,log:logBuffer,version:app.getVersion(),dataLocation:runtime.dataLocation(),
           canChooseLocation:!runtime.busy&&!runtime.state.ready&&(state.installed===false||state.wsl===false&&!runtime.state.installLocation),
-          builderInstalled:state.ready?await runtime.builderInstalled():false,
+          builder:state.ready?await runtime.builderStatus():null,
           importJob:backend?activeImport:null};
       },
       prepare:async()=>{
@@ -269,11 +274,11 @@ else {
         return {message:'Local do ambiente e dados: '+await runtime.chooseDataRoot(picked.filePaths[0])};
       },
       'install-builder':async()=>{
-        if(backend)throw new Error('Encerre o painel antes de instalar o montador Builder.');
         const choice=await dialog.showMessageBox(setup,{type:'question',message:'Instalar o montador Gene-In Builder?',
-          detail:'O Builder é um montador adicional, opcional. Ele é instalado num ambiente separado dentro do Gene-In, com MEGAHIT e minimap2 próprios: cerca de 220 MB baixados, e o ambiente científico atual não é alterado nem reinstalado. Depois ele aparece como opção de montador em Nova análise.',
+          detail:'O Builder é opcional e usa um ambiente separado, com cerca de 220 MB de download. Se o painel estiver aberto, a instalação só poderá começar após a conclusão dos trabalhos ativos. Depois, abra o painel e selecione Builder em Nova análise.',
           buttons:['Cancelar','Instalar'],defaultId:0,cancelId:0});
         if(choice.response!==1)return {cancelled:true};
+        await stopBackend();
         return whileAwake(()=>runtime.installBuilder());
       },
       cleanup:async()=>{

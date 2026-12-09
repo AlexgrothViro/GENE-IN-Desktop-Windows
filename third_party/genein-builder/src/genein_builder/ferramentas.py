@@ -3,34 +3,71 @@
 As versões são fixas porque são as únicas testadas. O minimap2 (licença MIT) e o MEGAHIT (GPL-3.0-or-later) são
 usados só como executáveis externos e não são redistribuídos com este programa. O filtro lê o PAF do minimap2,
 inclusive a marca de primário/secundário (`tp:A`). A correção r1299 do minimap2 2.31 muda a escolha entre primário e
-secundário; o efeito disso no filtro não foi medido (ver README, "Limitações").
+secundário; o efeito disso no filtro não foi medido (ver docs/manual.md, "Limitações").
 """
 import os
 import re
 import shutil
 import signal
 import subprocess
+import sys
 from pathlib import Path
 
+from . import __version__, memoria
 from .erros import ErroDeExecucao, ErroDeUso
 
 VERSOES = {"minimap2": "2.28", "megahit": "1.2.9"}
 LINHAS_DO_LOG_NO_ERRO = 15
 ATIVOS = set()   # programas externos ainda em execução (ver encerrar_ativos)
 PICOS_KB = {}    # maior pico de memória (ru_maxrss, kB) por programa externo, pelo nome do executável
+COMO_INSTALAR = ("Para instalar o minimap2 2.28 e o MEGAHIT 1.2.9 (com ou sem conda), rode ./instalar.sh na pasta "
+                 "do genein-builder; se você instalou com conda, abra o ambiente antes: conda activate genein-builder. "
+                 "Depois confira com: genein-builder conferir")
 
 
 def localizar(nome, caminho=None):
     """Caminho do executável `nome`, depois de conferir que a versão é a exigida."""
+    return localizar_todos({nome: caminho})[nome]
+
+
+def localizar_todos(caminhos):
+    """{nome: caminho resolvido} para cada programa de `caminhos` ({nome: caminho dado ou None}). Se algum falta ou
+    tem outra versão, um único erro lista todos, para não descobrir um de cada vez."""
+    achados = {nome: _conferir(nome, caminho) for nome, caminho in caminhos.items()}
+    problemas = [problema for _, problema in achados.values() if problema]
+    if problemas:
+        raise ErroDeUso("; ".join(problemas) + ". " + COMO_INSTALAR)
+    return {nome: exe for nome, (exe, _) in achados.items()}
+
+
+def _conferir(nome, caminho=None):
+    """(caminho resolvido, None) se a versão é a exigida; (None, o problema) se não."""
     exigida = VERSOES[nome]
-    instalar = f"Instale com: mamba install -c conda-forge -c bioconda {nome}={exigida}"
     exe = caminho or shutil.which(nome)
     if not exe or not Path(exe).is_file():
-        raise ErroDeUso(f"{nome} não encontrado{f' em {caminho}' if caminho else ' no PATH'}. {instalar}")
+        return None, f"{nome} {exigida} não encontrado{f' em {caminho}' if caminho else ' no PATH'}"
     achada = versao(exe)
     if achada != exigida:
-        raise ErroDeUso(f"{nome}: é exigida a versão {exigida}, mas {exe} tem {achada or 'versão ilegível'}. {instalar}")
-    return str(Path(exe).resolve())
+        return None, f"{nome}: é exigida a versão {exigida}, mas {exe} tem {achada or 'versão ilegível'}"
+    return str(Path(exe).resolve()), None
+
+
+def conferir_ambiente():
+    """(linhas, pronto): versões, caminhos, memória e CPUs, para `genein-builder conferir` e a `tela`."""
+    linhas = [f"genein-builder {__version__}, Python {sys.version.split()[0]}", ""]
+    pronto = True
+    for nome in VERSOES:
+        exe, problema = _conferir(nome)
+        pronto = pronto and not problema
+        linhas.append(f"[ok] {nome} {VERSOES[nome]}: {exe}" if exe else f"[falta] {problema}")
+    if not pronto:
+        linhas += ["", COMO_INSTALAR]
+    livre = memoria.disponivel()
+    linhas += ["", f"Memória disponível: {memoria.gb(livre) if livre is not None else 'desconhecida'}",
+               f"CPUs: {os.cpu_count()}", "",
+               "No WSL, a memória do Linux é por padrão metade da do Windows (memory= no .wslconfig muda isso).",
+               "Prefira guardar saídas e índices no disco do Linux (~) em vez de /mnt/c."]
+    return linhas, pronto
 
 
 def versao(exe):

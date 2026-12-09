@@ -1,38 +1,37 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Public links point at this repository, not the previous name."""
+"""Check release documentation for links to internal project repositories."""
+import json
 from pathlib import Path
+import re
 import unittest
+from urllib.parse import urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[2]
-URL = "https://github.com/AlexgrothViro/Gene-In"
-# Name of this repository until December 2026; GitHub redirects it.
-PREVIOUS = "https://github.com/AlexgrothViro/GENE-IN-2.0.0"
-OLD = "https://github.com/AlexgrothViro/gene-in-estabilizado"
 
 
 class RepositoryLinkTests(unittest.TestCase):
-    def test_readme_and_metadata_use_this_repository(self):
-        for relative in ("README.md", "README.en.md", "RELEASE.json", "CITATION.cff", "pyproject.toml", "docs/citacao.md"):
-            text = (ROOT / relative).read_text(encoding="utf-8")
-            self.assertIn(URL, text, relative)
-            self.assertNotIn(OLD, text, relative)
+    def test_candidate_docs_do_not_expose_internal_repository_links(self):
+        release = json.loads((ROOT / "RELEASE.json").read_text(encoding="utf-8"))
+        repository = urlsplit(release["repository"])
+        owner, _ = repository.path.strip("/").split("/", 1)
+        internal_link = re.compile(rf"{re.escape(repository.netloc)}/{re.escape(owner)}/", re.IGNORECASE)
+        for relative in (
+            "README.md", "README.en.md", "CHANGELOG.md", "CITATION.cff",
+            "docs/COMECAR.md", "docs/README.md", "docs/citacao.md", "docs/repositorios-e-historico.md",
+        ):
+            with self.subTest(path=relative):
+                text = (ROOT / relative).read_text(encoding="utf-8")
+                self.assertFalse(bool(internal_link.search(text)), "Link interno na documentação da candidata")
 
-    def test_historical_repository_names_are_not_published_as_links(self):
+    def test_historical_repository_names_remain_documented(self):
         names = (
             "GENE_IN-ALPHA", "Gene-in-Alpha-pre-release", "Gene-in-Alpha-2",
             "Gene-In-Limitado", "Gene-in-private", "Gene-In", "Gene-In_1.1", "Gene-In_1.0",
         )
         history = (ROOT / "docs/repositorios-e-historico.md").read_text(encoding="utf-8")
-        readme = (ROOT / "README.md").read_text(encoding="utf-8") + (ROOT / "README.en.md").read_text(encoding="utf-8")
         for name in names:
             self.assertIn(f"`{name}`", history)
-            if name == "Gene-In":
-                # The engine repository took this name in December 2026; links to it are
-                # expected. The old private repository of that name was renamed first.
-                continue
-            self.assertNotIn(f"https://github.com/AlexgrothViro/{name}", history)
-            self.assertNotIn(f"https://github.com/AlexgrothViro/{name}", readme)
         warning = (ROOT / "scripts/ops/check_env.sh").read_text(encoding="utf-8")
         self.assertIn("install_linux.sh", warning)
         self.assertIn("bundle/install_wsl.sh não usam rsync", warning)

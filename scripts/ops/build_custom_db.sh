@@ -42,11 +42,10 @@ log_info "[DB] retmax: $RETMAX"
 log_info "[DB] Baixando FASTA..."
 
 FASTA_TMP="${FASTA}.download.$$"
-trap 'rm -f "$FASTA_TMP"' EXIT
+trap 'rm -f "$FASTA_TMP" "${FASTA_TMP}.ncbi.json"' EXIT
 if ! fetch_ncbi_fasta "$FASTA_TMP" nucleotide "$QUERY" "$RETMAX"; then
   log_error "Download NCBI falhou apos ${EDIRECT_RETRIES:-3} tentativa(s); o FASTA existente nao foi substituido. Revise a conectividade TLS e a query."
 fi
-python3 "${SCRIPTS_ROOT}/lib/input_validation.py" fasta "$FASTA_TMP"
 mv -f "$FASTA_TMP" "$FASTA"
 
 log_info "[DB] Sequências baixadas: $(grep -c '^>' "$FASTA" || true)"
