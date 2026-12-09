@@ -31,7 +31,7 @@ Windows application that runs the embedded Gene-In engine (`2.1.0+desktop.0.2.0`
 
 - Packaging, receipts and the setup interface with dummy data were covered by software checks. The historical Windows VM test with WSL2 used `0.1.7`. See the [validation record](docs/validacao.md).
 - Synthetic tests cover specific scenarios. Recovery of 20–100 bp fragments, sensitivity and specificity in real samples remain unmeasured for this candidate. Outputs support research screening and human review. Similarity alone cannot establish origin, species or diagnosis.
-- Reference databases are prepared separately. The [optional bundled Builder](docs/desktop/MONTADOR-BUILDER.md) is `1.0.2`.
+- Reference databases are prepared separately. The [optional bundled Builder](docs/desktop/MONTADOR-BUILDER.md) is `1.1.0`.
 
 ## License and citation
 

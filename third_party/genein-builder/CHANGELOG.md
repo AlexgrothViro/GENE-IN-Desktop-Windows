@@ -1,5 +1,141 @@
 # Mudanças
 
+## 1.1.0 — 09/12/2026
+
+Primeira versão consolidada da série 1.1. Os limiares do filtro e da montagem não mudam.
+O que entra no filtro por padrão e a saída mudam: PhiX, índice próprio da mitocôndria, RESUMO quando o filtro remove
+tudo e coluna `avisos` no `lote.tsv`. Por isso a versão sobe para 1.1.0, e os consumidores (Motor `2.1.0` e Desktop `0.2.0`) passam a aceitá-la explicitamente.
+
+### Empacotamento e documentação
+
+- `MANIFEST.in` incluído no pacote-fonte (`sdist`) e expressão SPDX `MIT` (`license = "MIT"`, `license-files = ["LICENSE"]`) em `pyproject.toml`.
+- `INSTALACAO.md`: guia passo a passo para computador sem ferramentas prévias (WSL2, Miniforge, login no GitHub enquanto o repositório for privado, teste e atualização) e links no `README.md`.
+
+### Revisão antes da liberação
+
+Limiares do filtro e da montagem não mudam. Mudam: a mitocôndria do hospedeiro no `catalogo` (índice próprio, por
+padrão), o RESUMO quando o filtro remove tudo, as colunas do `lote.tsv` e os portões do `indice`/`catalogo`.
+
+- **`lote` não rotula mais pela posição na planilha**: o nome do `SampleSheet.csv` só vale quando o `Sample_ID` ou o
+  `Sample_Name` da linha do número S casa com o prefixo do arquivo; se não casar, o nome vem do arquivo e o aviso vai
+  ao terminal e à nova coluna `avisos` do `lote.tsv`. A planilha da pasta de cima não é mais usada. Planilha UTF-16 é
+  lida; binária ou sem `[Data]` vira aviso; `Sample_ID` repetido com outro nome vira aviso; acento sai da letra.
+- **Portão de disco do `catalogo`** pelos comprimentos do `assembly_report.txt`, **antes** de baixar o genoma:
+  `.gz` + FASTA + cópia em partes + índice a 3,5 bytes por base, com folga de 20% (antes, 6× o `.gz`: na galinha,
+  previa 1,96 GB e o pico foi 4,59 GB). O portão de memória também corre antes do download.
+- **`indice` e `catalogo` conferem o disco sem `--preservar`** e, se a construção falha ou é interrompida, apagam a
+  pasta nova (antes ficava `partes/` pela metade). A previsão de disco do `--preservar` usa a mesma conta do índice.
+- **Mitocôndria por espécie, por padrão** (`catalogo --sem-mito` desliga): índice próprio `mito.mmi` (registrado e
+  conferido no `indices.json`), com linha própria no RESUMO (`removidos por alinhar a mitocôndrio do hospedeiro`). Da
+  montagem, quando está no FASTA do RefSeq (sai do índice nuclear, sem duplicar: GRCh38, bovino, galinha, cavalo,
+  ovino); RefSeq curado embutido quando a montagem só a declara no GenBank (humano T2T: NC_012920.1; porco:
+  NC_000845.1), conferido pelo md5 da sequência; sem curada (cão), segue sem ela, com aviso.
+- **Alerta de remoção**: o texto diz "limiar convencional, não calibrado em dado real"; no `lote`, com 5 ou mais
+  amostras, aviso para a amostra acima da mediana do lote por mais de 3 MAD (sem piso fixo; MAD zero não avisa).
+- RESUMO: o portão de memória do filtro com só o PhiX diz `NÃO APLICADO (só o PhiX embutido, 5386 pb)`, não "sem
+  filtro"; a memória de um programa externo igual à do próprio programa é marcada como herdada no fork.
+- **Filtro que remove 100%**: além do código `1` e do `estado: falhou`, grava `RESUMO.txt` e `resumo.json` com
+  `STATUS: falhou`, a conta fechada e sem produtos de montagem; o `lote.tsv` traz os pares de entrada e removidos.
+- `catalogo`: diz quantas sequências ficaram no índice, não só quantas saíram.
+- Segurança dos downloads: só HTTPS e só do servidor do NCBI (redirecionamento para outra origem ou para http é
+  recusado); teto de tamanho no download e no FASTA descomprimido (pelo `assembly_report.txt`); o `.parcial` é criado
+  0600 sem seguir link e apagado em qualquer falha; o cache do RefSeq viral é reconferido pelo md5 a cada uso (o
+  trocado é baixado de novo), com aviso de tamanho e lugar antes de baixar; as mensagens dizem "md5 publicado pelo
+  NCBI" em vez de "oficial". SECURITY.md diz o que usa a rede.
+- `instalar.sh`: `curl --proto '=https' --proto-redir '=https'` (e `wget --https-only`); extração conferida membro a
+  membro no Python 3.11.0–3.11.3 (sem o filtro `data`); o shebang do MEGAHIT é trocado sem `sed` (caminho com `|` ou
+  `&`); pergunta antes de mexer no `~/.bashrc` (sem terminal, não mexe); chama o `powershell.exe` pelo caminho
+  completo e o `.bat` chama `%SystemRoot%\System32\wsl.exe`.
+- `tela`: o valor sugerido de um campo vem selecionado (colar um caminho absoluto substitui, sem Ctrl+U); títulos e
+  rodapés cortados terminam em "…" e o rodapé mantém o "Esc volta"; a ajuda não cobre mais o rodapé em 60×16; na
+  pergunta das lanes, `n` segue sem juntar e Esc volta; o comando aparece inteiro em Executando e Terminou; Esc no
+  formulário do catálogo volta à lista; uma confirmação só antes de rodar; campo da mitocôndria no catálogo; um
+  `tela.json` com tipos errados não derruba a tela.
+- Textos: `--help` lista as opções novas e manda ver `COMANDO -h`; `--version` e os erros do argparse em português;
+  a ajuda de `--contaminantes` diz que o PhiX já vem embutido; `catalogo phix` explica que ele já vem; a dica
+  `--hospedeiro` sai com aspas quando precisa; sequências de controle de terminal aparecem escapadas nas mensagens
+  de erro; `--controle-negativo` com quebra de linha ou caractere de controle é recusado.
+- Memória e partes: a sugestão de `--partes` usa a mesma folga de 80% da escolha automática; com partes automáticas,
+  a mensagem não cita um `--partes` que o usuário não passou; o `indice` avisa que mais partes deixam o `run` mais
+  lento.
+- Robustez: FASTA de proteína ou só N é recusado no `indice`; R1/R2 trocados (pelo cabeçalho) dão aviso; FASTQ sem
+  par ganha linha `fora_sem_par` no `lote.tsv`; `indices.json` sem índices é recusado; a pasta de saída do Builder
+  dentro da pasta das amostras não vira amostra; `.gz` truncado sai com código `2` (antes `1`); `-o` numa pasta sem
+  permissão ou abaixo de um arquivo é erro de uso (código `2`), sem `[Errno]`.
+- Interrupção: Ctrl+C no `indice`/`catalogo` apaga a pasta incompleta e a mensagem não cita manifesto; no `run`,
+  `intermediarios/` sai (fica `logs/`); no `lote`, as amostras que não começaram ficam no `lote.tsv` como
+  `nao_iniciada`.
+- WSL: aviso quando `-o` fica em `/mnt/x`.
+- README: `--sem-conda`, `humano-grch38` na lista da `tela`, tabela de opções sem "os dois", mitocôndria por espécie,
+  `lote.tsv`, novas mensagens de erro.
+
+### PhiX, catálogo, `tela`, `lote` e instalador
+
+Limiares do filtro e da montagem não mudam. Muda o que entra no filtro por padrão (o PhiX) e o que acontece quando o
+filtro remove tudo; com `--sem-phix` e sem índice, os produtos são os mesmos da 1.0.2.
+
+- **Filtro que remove 100% dos pares é falha**: nada sobra para o MEGAHIT, o `run` sai com código `1`, o manifesto
+  fica `estado: falhou` (e `status: falhou`, sem string nova de STATUS para o Gene-In) e o `lote.tsv` marca `falhou`,
+  com quanto cada índice removeu. Antes, terminava com `sem_registros` e código `0`.
+- Acima de 99% removido (sem chegar a 100%): só alerta, no terminal, no RESUMO (bloco `ALERTAS`) e no `resumo.json`
+  (`alertas`); código `0`.
+- **PhiX embutido** (phiX174, GCF_000819615.1 / NC_001422.1, md5 oficial do NCBI conferido a cada uso) entra como
+  último contaminante em toda execução, com porcentagem própria no RESUMO; `--sem-phix` desliga (Microviridae). Sem
+  índice do usuário, os portões de memória da montagem continuam antes de criar a saída.
+- RESUMO e `resumo.json` declaram em toda execução as referências usadas no filtro (acesso, FASTA, md5 ou SHA-256,
+  sequências tiradas, mitocôndrio, FASTA preservados) e o controle negativo (`--controle-negativo`; sem ele,
+  "nenhum controle negativo declarado").
+- `--remocao-esperada MIN,MAX` (vazio por padrão): fora da faixa, alerta.
+- `genein-builder catalogo [NOME]`: baixa do FTP do NCBI (pasta com o nome completo) o porco, bovino, galinha, humano
+  (T2T-CHM13v2.0 por padrão; GRCh38.p14 como alternativa), cão, cavalo, ovino ou o UniVec_Core, confere o md5 do
+  `md5checksums.txt` (UniVec_Core: SHA-256 guardado), tira loci alternativos e patches pelo `assembly_report.txt`,
+  diz se o mitocôndrio está no FASTA (não acrescenta) e cria o índice em `~/genein_indices/NOME`.
+- `indice` e `catalogo`: `--partes` automático pela memória livre quando não é dado (`partes_automatico` no
+  `indices.json`); `--preservar-refseq` usa o RefSeq viral inteiro da release atual (md5 do catálogo da release, em
+  cache). O `indices.json` ganha `origem` (FASTA, SHA-256 ou acesso e md5, preservados).
+- `tela`: catálogo em "Preparar um genoma para remover"; campos Remover o PhiX, Controle negativo e Remoção esperada;
+  o resultado de uma execução que falhou mostra o motivo; listas longas rolam e textos longos terminam em "…" na
+  janela mínima (60×16).
+- README: retrovírus endógenos (a máscara preserva as leituras, mas não distingue endógeno de exógeno nem garante a
+  detecção).
+
+- `genein-builder tela`: menus dentro do próprio terminal (curses, da biblioteca padrão do Python; sem navegador,
+  sem porta e sem dependência nova) para montar o `run` e o `indice`, escolher arquivos num navegador de pastas, ver
+  o comando antes de rodar, acompanhar a etapa pelo manifesto, cancelar e abrir o `RESUMO.txt`. A tela roda o próprio
+  `genein-builder` num processo filho: validações, portões, mensagens e manifesto são os da linha de comando. Cancelar
+  ou fechar o terminal manda um único SIGTERM ao filho, que encerra o minimap2 e o MEGAHIT e grava
+  `estado: interrompido`.
+- `instalar.sh`: instala com um comando, sem senha e sem conda obrigatório. Sem conda, usa o Python do sistema
+  (3.11 ou mais novo) e baixa os binários oficiais do minimap2 2.28 e do MEGAHIT 1.2.9, conferidos pelo SHA-256; com
+  conda, usa o `environment.yml`; sem nenhum dos dois, instala o Miniforge depois de perguntar. Cria o comando
+  `genein-builder` em `~/.local/bin` (sem `conda activate`), um atalho que abre a `tela` com dois cliques e roda
+  `genein-builder conferir` no fim. `--remover` desfaz.
+- `genein-builder conferir`: o minimap2, o MEGAHIT, a memória e as CPUs fora da `tela`; código 2 se falta um programa.
+- Ferramenta ausente ou de outra versão: um único erro lista todas, e diz o que fazer sem supor mamba (`instalar.sh`
+  ou `conda activate genein-builder`).
+- `tela`: menu sem nome de comando nos rótulos e com a descrição da opção marcada; Esc no rodapé; conferência do
+  minimap2 e do MEGAHIT ao abrir, com aviso no menu; resultado em linguagem simples (STATUS explicado, pares em
+  `x/y (z%)`, sequências entregues, onde está cada arquivo) antes do `RESUMO.txt`.
+- `pyproject.toml`: extra `[dev]` com o pytest; a suíte roda da pasta do repositório sem `pip install`.
+- README: `instalar.sh` como caminho principal; Python 3.11 ou mais novo (a suíte passa no 3.11 e no 3.13).
+- `genein-builder lote`: acha os pares R1/R2 de uma pasta (Illumina `_S1_L001_R1_001`, `_R1`, `.R1`, `_read1`, `_1`;
+  até duas subpastas) e roda o `run` em cada um, um por vez, com os mesmos índices; uma pasta por amostra e
+  `lote.tsv`. Usa os nomes do `SampleSheet.csv`, ignora `Undetermined`, avisa de pastas de MinION, junta as lanes só
+  com `--juntar-lanes`, aceita caminho do Windows. Uma amostra recusada não para as outras.
+- `tela`: "Montar amostras" aceita uma pasta (tabela com caixas e o `lote`) ou um R1 (o `run`); o `indice` sugere o
+  `--partes` pela memória da máquina; o campo do hospedeiro lista os índices já criados; montar sem hospedeiro pede
+  confirmação; o navegador mostra só pastas e os arquivos do tipo pedido (`t` mostra todos) e escolhe também a pasta
+  de saída; caminho colado do Windows vira `/mnt/...`, com aviso de OneDrive e de rede.
+- Quando nada é montado porque o filtro removeu todos os pares, o aviso do `run`, do `lote` e da `tela` diz quanto
+  cada índice removeu e lembra que o índice deve ser o do hospedeiro, nunca o do vírus (agora com código `1`, acima).
+- Sem `SampleSheet.csv`, o número S do Illumina fica no nome (`porco_S1`, `porco_S2`). A `tela` pede confirmação
+  antes de tirar um índice da lista e avisa quando o hospedeiro fica vazio; avisos longos quebram em até três linhas;
+  os avisos só informativos do lote (MinION, Undetermined) saem como `Obs.` em amarelo. O `instalar.sh` mostra cada
+  SHA-256 conferido. Os testes acham o minimap2 e o MEGAHIT do `instalar.sh` sem conda.
+- Correções: a sugestão do R2 errava em `x_R1_1.fq.gz` (procurava `x_R1_2`) e não reconhecia `read1.fq.gz`; Del
+  numa lista de índices apagava todos (agora tira o último); o README anterior mandava clonar a tag `genein-builder-1.0.2`
+  antes da criação das tags de release.
+
 ## 1.0.2 — 02/12/2026
 
 Limiares, filtro e montagem não mudam: com as mesmas entradas, os produtos são os mesmos da 1.0.1.
@@ -145,11 +281,8 @@ Beta do Builder 3. Qualidade científica avaliada só em simulação; resultados
 - Caminhos passados ao MEGAHIT absolutos e em ASCII seguro; saídas e índices sempre novos e privados; escrita atômica
   e limpeza que não segue links.
 - Terminal avisa `sem_registros` e cita os restritos; mensagens de ajuda e de erro em português.
-- Evidências, benchmarks, configurações e documentos de desenvolvimento ficam na branch `desenvolvimento`
-  (base `4f8fde84a`); a árvore beta tem só programa, exemplos, testes e instruções.
-- Histórico: caminhos pessoais ausentes da árvore atual continuam no commit
-  53ad756e9dfe6b5be03d6afbd3d1193f3264f740, e há e-mails de autoria no histórico. Nada foi reescrito; isso exige
-  decisão do dono.
+- Evidências, benchmarks, configurações e documentos de desenvolvimento ficam no repositório de desenvolvimento,
+  fora do repositório público; a árvore publicada tem só programa, exemplos, testes e instruções.
 
 ## 3.0.0a1 — 10/11/2026
 

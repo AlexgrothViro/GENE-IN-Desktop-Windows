@@ -64,8 +64,8 @@ class RouteTests(unittest.TestCase):
             self.assertEqual(self.call_json('/api/preflight'), (200, {'ok': True, 'summary': 'pronto'}))
 
     def test_incompatible_builder_explains_the_409_before_launch(self):
-        builder = {'state': 'incompatible', 'version': '1.1.0', 'expected_version': '1.0.2',
-                   'message': 'Builder 1.1.0 incompatível. Use a versão incluída (1.0.2).'}
+        builder = {'state': 'incompatible', 'version': '1.2.0', 'expected_version': '1.1.0',
+                   'message': 'Builder 1.2.0 incompatível. Use a versão incluída (1.1.0).'}
         with patch.object(module, 'desktop_preflight_status', return_value={
                 'ok': True, 'builder_available': False, 'builder': builder,
         }), patch.object(module.DashboardHandler, 'start_job') as launch:

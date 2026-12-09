@@ -79,10 +79,10 @@ def estimar(fasta, preservar):
 def previsto_disco(n_janelas, bases_ref):
     """Bytes que a pasta do índice pode chegar a ocupar com `--preservar` (estimativa conservadora e provisória).
 
-    Conta o arquivo de janelas, duas cópias da referência mascarada, o índice (~2× a referência) e uma cópia
-    temporária nas partes, mais folga. Não é uma garantia.
+    Conta o arquivo de janelas, duas cópias da referência mascarada e a construção do índice (`disco.previsto_indice`,
+    com a cópia em partes), mais folga. Não é uma garantia.
     """
-    return int(n_janelas * BYTES_POR_JANELA + 5 * bases_ref + FOLGA_DISCO)
+    return int(n_janelas * BYTES_POR_JANELA + 2 * bases_ref + disco.previsto_indice(bases_ref, 2) + FOLGA_DISCO)
 
 
 def conferir_recursos(fasta, preservar, saida):

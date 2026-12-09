@@ -1,6 +1,8 @@
 """Validação das entradas do `run`, feita antes de criar qualquer arquivo de saída."""
 import hashlib
 import json
+import os
+import re
 import struct
 import sys
 import tempfile
@@ -12,8 +14,21 @@ from .erros import ErroDeExecucao, ErroDeUso
 from .fastq import abrir, nome_par, pares, validar_registro
 
 
-def conferir_fastq(caminho):
-    """Pré-check instantâneo: confere que o arquivo existe e que o primeiro registro é FASTQ válido; devolve o nome do par."""
+_LADO_ILLUMINA = re.compile(r"^([12]):[YN]:")
+
+
+def lado_da_leitura(cabecalho):
+    """'1' ou '2' pelo cabeçalho FASTQ (sufixo /1 ou /2, ou o comentário Illumina '1:N:0:...'); None sem marca."""
+    partes = cabecalho.lstrip("@").split()
+    if partes and partes[0].endswith(("/1", "/2")):
+        return partes[0][-1]
+    m = _LADO_ILLUMINA.match(partes[1]) if len(partes) > 1 else None
+    return m.group(1) if m else None
+
+
+def conferir_fastq(caminho, primeira_linha=None):
+    """Pré-check instantâneo: confere que o arquivo existe e que o primeiro registro é FASTQ válido; devolve o nome do
+    par (e guarda o cabeçalho em `primeira_linha`, uma lista, se dada)."""
     p = Path(caminho)
     if not p.is_file():
         raise ErroDeUso(f"arquivo de leituras não encontrado: {p}")
@@ -28,16 +43,23 @@ def conferir_fastq(caminho):
         validar_registro(linhas, str(p), 1)
     except ErroDeExecucao as e:
         raise ErroDeUso(f"{p} não parece FASTQ válido ({e})")
+    if primeira_linha is not None:
+        primeira_linha.append(linhas[0])
     return nome_par(linhas[0])
 
 
 def conferir_pares(r1, r2):
     if Path(r1).resolve() == Path(r2).resolve():
         raise ErroDeUso("-1 e -2 apontam para o mesmo arquivo; passe o R1 e o R2 da amostra")
-    n1, n2 = conferir_fastq(r1), conferir_fastq(r2)
+    cabecalhos = []
+    n1, n2 = conferir_fastq(r1, cabecalhos), conferir_fastq(r2, cabecalhos)
     if n1 != n2:
         raise ErroDeUso(f"R1 e R2 não começam pelo mesmo par ('{n1}' e '{n2}'): os dois arquivos precisam ter as "
                         "mesmas leituras, na mesma ordem")
+    if [lado_da_leitura(c) for c in cabecalhos] == ["2", "1"]:
+        print(f"AVISO: o cabeçalho de {r1} marca a leitura 2 e o de {r2}, a leitura 1: R1 e R2 parecem trocados. A "
+              "montagem e o filtro não dependem da ordem, mas confira os arquivos (os nomes de saída seguem -1/-2).",
+              file=sys.stderr)
 
 
 BALDES = 256      # arquivos temporários de assinaturas de nomes; a conferência carrega um por vez
@@ -57,9 +79,12 @@ def contar_pares(r1, r2, pasta):
     numa pasta temporária dentro de `pasta` (8 bytes por par em disco, apagados no fim), e a procura de repetidos
     carrega um arquivo por vez. Assinatura repetida é confirmada pelo nome antes de virar erro.
     """
-    with tempfile.TemporaryDirectory(prefix=".genein-nomes-", dir=pasta) as tmp:
-        n = _gravar_assinaturas(r1, r2, Path(tmp))
-        repetidas = _assinaturas_repetidas(Path(tmp))
+    try:
+        with tempfile.TemporaryDirectory(prefix=".genein-nomes-", dir=pasta) as tmp:
+            n = _gravar_assinaturas(r1, r2, Path(tmp))
+            repetidas = _assinaturas_repetidas(Path(tmp))
+    except ErroDeExecucao as e:      # FASTQ truncado ou inválido, achado antes de criar a saída: erro de entrada
+        raise ErroDeUso(str(e)) from e
     nome = _nome_repetido(r1, repetidas) if repetidas else None
     if nome is not None:
         raise ErroDeUso(
@@ -111,9 +136,19 @@ def _nome_repetido(r1, repetidas):
 
 
 def conferir_saida(saida):
+    """Recusa a saída que já existe (ou é link) e a que não daria para criar: a pasta de cima que existe precisa ser
+    uma pasta com permissão de escrita."""
     p = Path(saida)
     if p.exists() or p.is_symlink():
         raise ErroDeUso(f"a saída {p} já existe; escolha outra pasta NOVA e privada")
+    acima = p.absolute().parent
+    while not acima.exists() and acima != acima.parent:
+        acima = acima.parent
+    if not acima.is_dir():
+        raise ErroDeUso(f"não dá para criar a saída {p}: {acima} existe e não é uma pasta. Escolha outro -o.")
+    if not os.access(acima, os.W_OK | os.X_OK):
+        raise ErroDeUso(f"sem permissão de escrita em {acima} para criar a saída {p}. Escolha um -o numa pasta sua "
+                        "(por exemplo, dentro de ~).")
 
 
 def resolver_indices(valores):
@@ -122,7 +157,11 @@ def resolver_indices(valores):
     for v in valores:
         p = Path(v)
         if p.is_dir():
-            indices += _indices_da_pasta(p)
+            da_pasta = _indices_da_pasta(p)
+            if not da_pasta:
+                raise ErroDeUso(f"{p}/indices.json não lista nenhum índice: a pasta está incompleta. Recrie com "
+                                "`genein-builder indice --fasta GENOMA.fna -o PASTA_NOVA`.")
+            indices += da_pasta
         else:
             indices.append(p)
             _conferir_parte_avulsa(p)
@@ -131,6 +170,35 @@ def resolver_indices(valores):
             raise ErroDeUso(f"índice não encontrado: {i}. Crie com `genein-builder indice --fasta GENOMA.fna -o PASTA`")
         conferir_mmi(i)
     return [i.resolve() for i in indices]
+
+
+def resolver_mitocondrios(valores):
+    """O `mito.mmi` de cada pasta de índice que tem a mitocôndria em índice próprio (`catalogo`), conferido como as
+    partes; .mmi avulso não tem."""
+    saida = []
+    for v in valores:
+        p = Path(v)
+        lista = p / "indices.json"
+        if not p.is_dir() or not lista.is_file():
+            continue
+        try:
+            dados = json.loads(lista.read_text())
+        except (OSError, ValueError):
+            continue                                              # resolver_indices já recusou
+        mito = dados.get("mitocondrio") if isinstance(dados, dict) else None
+        if not isinstance(mito, dict) or not mito.get("indice"):
+            continue
+        indice = p / Path(mito["indice"]).name
+        esperado = (dados.get("conferencia") or {}).get(indice.name) or {}
+        if not indice.is_file():
+            raise ErroDeUso(f"{lista} registra a mitocôndria em {indice.name}, que não está na pasta. Recrie o índice "
+                            "com `genein-builder catalogo`.")
+        if indice.stat().st_size != esperado.get("bytes") or sha256_arquivo(indice) != esperado.get("sha256"):
+            raise ErroDeUso(f"o índice {indice} não confere com indices.json (tamanho ou SHA-256 diferente). Recrie o "
+                            "índice com `genein-builder catalogo`.")
+        conferir_mmi(indice)
+        saida.append(indice.resolve())
+    return saida
 
 
 def sha256_arquivo(caminho, bloco=8 * 1024 * 1024):

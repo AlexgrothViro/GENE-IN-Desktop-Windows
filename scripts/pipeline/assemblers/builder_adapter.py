@@ -34,15 +34,15 @@ from pathlib import Path
 
 MIN_PUBLISHED_BP = 20
 EXPECTED_DISTRIBUTION = "genein-builder"
-# 1.0.2 is the vendored Builder (third_party/genein-builder); 1.0.1, 1.0.0 and the release candidate
+# 1.1.0 is the vendored Builder (third_party/genein-builder); 1.0.2, 1.0.1, 1.0.0 and the release candidate
 # 3.0.0b1 share the same command line and stay accepted for installations made before the update.
-EXPECTED_VERSION = "1.0.2"
-PREVIOUS_VERSIONS = ("1.0.1", "1.0.0")
+EXPECTED_VERSION = "1.1.0"
+PREVIOUS_VERSIONS = ("1.0.2", "1.0.1", "1.0.0")
 BETA_VERSION = "3.0.0b1"
 LEGACY_VERSION = "0.4.0"
 MODERN_VERSIONS = (EXPECTED_VERSION, *PREVIOUS_VERSIONS, BETA_VERSION)
 SUPPORTED_VERSIONS = (*MODERN_VERSIONS, LEGACY_VERSION)
-PINNED_BUILDER_COMMIT = "fd3436fa9399744a09b16602222516def8cd9600"
+PINNED_BUILDER_COMMIT = "04798997288d66988960a55a8df42df0ed2a3755"
 MOTORS = ("v1", "megahit")
 # O adaptador não passa -k: o v1 monta com k = 31. O MEGAHIT (padrão da 1.0.0) usa a própria lista de k.
 BUILDER_K = {"v1": "31", "megahit": "NA"}

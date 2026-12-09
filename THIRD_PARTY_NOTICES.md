@@ -11,7 +11,7 @@ O código próprio do Gene-In e do Gene-In Desktop é distribuído sob a [GNU Ge
 | Archivo | fonte WOFF2 local | [SIL OFL 1.1](dashboard/vendor/fonts/LICENSE-archivo.txt) | [Archivo](https://github.com/google/fonts/tree/main/ofl/archivo) |
 | IBM Plex Sans | fonte WOFF2 local | [SIL OFL 1.1](dashboard/vendor/fonts/LICENSE-ibmplexsans.txt) | [IBM Plex Sans](https://github.com/google/fonts/tree/main/ofl/ibmplexsans) |
 | IBM Plex Mono | fonte WOFF2 local | [SIL OFL 1.1](dashboard/vendor/fonts/LICENSE-ibmplexmono.txt) | [IBM Plex Mono](https://github.com/google/fonts/tree/main/ofl/ibmplexmono) |
-| Gene-In Builder | 1.0.2, commit `fd3436f` | [MIT](third_party/genein-builder/LICENSE) | [genein-builder](https://github.com/AlexgrothViro/genein-builder) |
+| Gene-In Builder | 1.1.0, commit `0479899` | [MIT](third_party/genein-builder/LICENSE) | [genein-builder](https://github.com/AlexgrothViro/genein-builder) |
 
 Os arquivos de fonte já estavam presentes na versão anterior. Os avisos oficiais OFL foram incluídos em 08/10/2026; os binários não foram modificados. Os hashes do pacote identificam os arquivos distribuídos.
 

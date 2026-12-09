@@ -25,12 +25,12 @@ class BuilderStatusTests(unittest.TestCase):
             binary.chmod(0o755)
             self.assertEqual(probe.builder_status(root)['state'], 'unverified')
 
-            binary.write_text('#!/bin/sh\n[ "$1" = --version ] || exit 9\necho genein-builder 1.1.0\n')
+            binary.write_text('#!/bin/sh\n[ "$1" = --version ] || exit 9\necho genein-builder 1.2.0\n')
             result = probe.builder_status(root)
             self.assertEqual((result['state'], result['version'], result['expected_version']),
-                             ('incompatible', '1.1.0', '1.0.2'))
+                             ('incompatible', '1.2.0', '1.1.0'))
             self.assertIn('Instalar Builder', result['message'])
-            binary.write_text('#!/bin/sh\n[ "$1" = --version ] || exit 9\necho genein-builder 1.0.2\n')
+            binary.write_text('#!/bin/sh\n[ "$1" = --version ] || exit 9\necho genein-builder 1.1.0\n')
             self.assertEqual(probe.builder_status(root)['state'], 'incomplete')
             for tool in ('minimap2', 'megahit'):
                 path = bin_dir / tool

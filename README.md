@@ -31,7 +31,7 @@ Aplicativo Windows para triagem metagenômica viral que executa o motor embutido
 
 - **Software e VM.** As verificações de empacotamento, recibos e interface com dados fictícios cobrem cenários de software. O teste histórico de VM Windows com WSL2 foi da `0.1.7`. Consulte o [estado da validação](docs/validacao.md).
 - **Ciência.** Os testes sintéticos exercitam cenários definidos. A recuperação de 20–100 pb, a sensibilidade e a especificidade em amostras reais permanecem sem estimativa para esta candidata. A saída apoia triagem humana em pesquisa. Similaridade por si só não estabelece origem, espécie ou diagnóstico.
-- **Bancos e integração.** O instalador não acompanha bancos prontos. O [Builder opcional](docs/desktop/MONTADOR-BUILDER.md) embutido é o `1.0.2`, separado do Builder `1.1.0`.
+- **Bancos e integração.** O instalador não acompanha bancos prontos. O [Builder opcional](docs/desktop/MONTADOR-BUILDER.md) embutido é o `1.1.0`.
 
 ## Licença e citação
 
