@@ -2,6 +2,71 @@
 
 A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
 
+## 09/12/2026 — revisão independente de a4a2ec9 (Desktop) e 08366bf (Motor) e correções
+
+Esta revisão foi feita sem depender dos registros anteriores. Cada achado foi conferido no código ou reproduzido em teste. As correções abaixo estão no commit seguinte a `a4a2ec9`. O instalador desse commit ainda não foi gerado nem testado no Windows.
+
+| Achado | Antes | Agora | Motivo |
+|---|---|---|---|
+| Banco anterior ao recibo | Um FASTA de perfil sem `<ref>.ncbi.json` era tratado como não verificado e baixado de novo. Sem rede, a preparação falhava com um banco íntegro no disco. | `adopt_legacy_reference` emite um recibo com `origin: legacy_cache` (registros contados, `search_count` nulo) só quando o BLAST está completo, o manifesto do índice confere o SHA-256 do FASTA e o número de registros do BLAST é igual ao do FASTA. Nada é baixado. Um índice divergente não é adotado. No banco customizado, isso também exige a mesma consulta e o mesmo `NCBI_DB` dos metadados. | A atualização para a 0.2.0 não pode exigir download nem rede para bancos que já funcionavam. |
+| Diagnóstico das falhas do banco | Só o limite tinha marcador. Consulta vazia, contagem indisponível e download inválido apareciam como código de erro genérico. | `fetch_ncbi_fasta` retorna 3 (sem registros), 4 (acima do limite, contagem em `.count`), 5 (contagem indisponível) ou 1 (download não verificado). O `db_manager.sh` grava `[DATABASE_NO_RECORDS]`, `[DATABASE_LIMIT_EXCEEDED] records=N limit=M`, `[DATABASE_COUNT_UNAVAILABLE]` e `[DATABASE_DOWNLOAD_INCOMPLETE]`, sempre informando que o FASTA e o banco anteriores foram preservados. `jobs.py` usa o mesmo leitor do Motor (`database_preparation_failure`). O painel mostra um título para cada causa e mantém **Voltar à seleção do banco**. | Cada causa pede ação diferente do usuário. |
+| Abertura do painel | Uma única leitura lenta de `ready` (cliente `wsl.exe` sem resposta) encerrava a abertura. | `waitForBackend` repete a cada 500 ms até 120 s. Só desiste após 3 tempos esgotados seguidos do cliente ou diante de `HCS_E_CONNECTION_TIMEOUT`/`0x80370109`. Uma resposta comum zera a contagem. | O WSL ocupado responde devagar na primeira leitura, sem estar quebrado. |
+| Falha ao ativar a versão nova | Se a fonte nova não ficava pronta, o Desktop terminava com erro e mantinha o estado apontando para ela. | `activate` guarda a versão ativa anterior. Se a nova não fica pronta e o esquema de dados não mudou, restaura a anterior, apaga a fonte pendente e informa que os dados não foram alterados. Com esquema diferente, não reverte e mostra o erro. | Uma atualização falha não deve deixar o aplicativo inutilizável. |
+| Limpeza do Builder interrompido | `cleanup.sh` só reconhecia `env.interrupted.*`. | Reconhece também `builder-env.interrupted.*`, sem tocar no `builder-env` ativo. | Sobras do Builder ocupavam disco sem aparecer na limpeza. |
+| FASTQ com `.` | A mensagem genérica "Símbolo incompatível" era exibida. | Uma mensagem própria pede a conversão de `.` em `N`. A regra de aceitação não mudou: `.` continua recusado. | É o caso mais comum de símbolo recusado, com correção conhecida. |
+| Ordem R1/R2 | Sem aviso. | O painel e `docs/uso-e-bancos.md` informam que a ordem só é conferida quando os cabeçalhos marcam o membro do par (`/1`, `/2`, `1:N:`). Um teste fixa esse limite. | Arquivos do SRA sem marca passam sem conferência de ordem. |
+| Laudo | O laudo usava "Decoy (configuração da execução)" com termos diferentes dos do comparador, e a montagem `consensus` aparecia sem descrição. | "Banco competitivo (decoy) na execução" com **Configurado**, **Sem banco configurado** ou **Não registrado**, e `consensus` como **MULTI — SPAdes, metaSPAdes e Velvet**. | O laudo e o comparador devem dizer o mesmo. |
+| Limite do envio | `>= 500 MiB` só nos arquivos. Um envio logo abaixo do limite era recusado pelo servidor por causa dos campos do formulário. | Arquivos até 499 MiB, deixando margem para o formulário. | Evitar uma recusa sem explicação. |
+| `desktop/BASE.json` | Dizia que o código era igual ao do Gene-In `e6a9b1c`. | Registra que `db_manager.sh` e `common.sh` divergem desde `3fad551` (recibo, adoção de banco antigo, códigos `[DATABASE_*]`). | A base declarada precisa corresponder ao código. |
+
+Nenhum parâmetro, perfil ou limiar científico mudou nesta rodada. `DB_MAX_SEQUENCES` continua em 20.000. Os hashes `sources` de `desktop/environment-recipe.json` conferem e a versão da receita continua 2, porque nenhum script de instalação ou validação do ambiente mudou.
+
+No Motor (PR de `08366bf`), a contagem e o download agora leem o mesmo resultado de `esearch`, salvo uma vez. Antes eram duas consultas, e um banco do NCBI atualizado entre elas aparecia como download incompleto. O Motor também recebeu as correções compartilhadas: mensagem do `.`, termos do laudo, aviso de R1/R2, margem do envio e ponto final na mensagem genérica de erro.
+
+### Verificação
+
+- Desktop, Python (`scripts/tests` e `tests`): 950 passaram, 18 ignorados (antes desta rodada: 940), nenhuma falha.
+- Desktop, `desktop/tests` (unittest): 81 testes, todos passaram.
+- Desktop, Node (`npm test` em `desktop/`): 68 testes, 57 passaram, 11 ignorados por exigirem Windows, nenhuma falha. Inclui 8 testes novos de abertura e ativação.
+- Painel (`node --test dashboard/tests/*.test.mjs`): 38 no Desktop e 34 no Motor, todos passaram.
+- Motor, Python (`scripts/tests` e `tests`): 895 passaram, 18 ignorados (antes: 890), nenhuma falha.
+- `bash -n` sem erro em `common.sh`, `db_manager.sh` e `cleanup.sh`.
+- Testes novos que reproduzem os achados:
+  - códigos 3, 4 e 5 de `fetch_ncbi_fasta`;
+  - marcadores de cada causa;
+  - banco de perfil antigo reaproveitado sem rede;
+  - índice divergente não adotado;
+  - banco customizado antigo reaproveitado só com a mesma consulta;
+  - leitura da falha pela API do painel;
+  - `builder-env.interrupted`;
+  - termos do laudo;
+  - consulta única no Motor.
+
+Instalação relatada pelo autor no Anexo A da revisão: instalador de `a4a2ec9`, SHA-256 `6df165ad0637a9d527716011cdf857363ec78f1fcfb5bbeda419ef1bba7e44dc`. Esse registro não foi conferido independentemente nesta rodada.
+
+### Pendências para uma entrega estável
+
+- Assinatura de código do instalador.
+- Instalador gerado pela CI (as etapas de empacotamento Windows são ignoradas na CI atual).
+- Instalação em Windows limpo.
+- Atualização sobre uma instalação real com bancos reais, sobretudo bancos anteriores ao recibo.
+- Download real do NCBI com a contagem obrigatória. Os testes usam EDirect simulado.
+- Causa dos travamentos do SPAdes.
+- `RELEASE.json` marcado como `research-release`: decisão do autor.
+
+## 09/12/2026 — WSL e versão do Builder
+
+- O WSL registrou `HCS_E_CONNECTION_TIMEOUT` em mais de uma distribuição. O Desktop distinguia incorretamente esse código como falta de virtualização. A tela agora orienta a verificar novamente e mantém o código no diagnóstico. A consulta inicial à distribuição e as leituras na abertura do painel têm limite de espera. Uma verificação posterior de leitura e gravação de 8 MiB funcionou no disco Linux e no volume Windows. Os registros de montagem anteriores mostram espera em I/O, com ocorrências nos dois volumes. A relação entre o timeout do serviço e o bloqueio do SPAdes segue indeterminada.
+- Enquanto o servidor confirma um cancelamento, o painel mostra a solicitação em andamento, acompanha a resposta e evita um segundo pedido. A execução só aparece como cancelada após confirmação do servidor.
+- O Builder 1.1.0 responde à consulta de versão, mas está fora da lista de compatibilidade desta candidata. A tela de preparação e o painel exibem a versão encontrada e a incluída, 1.0.2, e indicam a opção de instalação. A verificação distingue instalação ausente, incompleta, incompatível ou não verificável. A versão incluída e a lista de compatibilidade permanecem as mesmas.
+
+## 09/12/2026 — correções da auditoria de usabilidade
+
+- A importação confere a ordem dos mates quando marcada nos cabeçalhos, rejeita cópias do mesmo conteúdo e informa o arquivo em que encontrou corrupção. O upload aceita nomes acentuados, informa o limite do envio inteiro e impede seleção simultânea de ZIP e par. As importações do mesmo identificador usam o mesmo lock por amostra.
+- O assistente guarda o rascunho na sessão, corrige o atalho para o conteúdo e valida entradas do formulário antes de iniciar o job. O acompanhamento informa falta de atualizações e preserva o comando de cancelamento. A causa do bloqueio intermitente do SPAdes no WSL permanece em investigação.
+- O laudo identifica o montador selecionado e o estado registrado do decoy. Cada download leva o identificador da execução. O painel oculta o FASTA vazio de montagem. Quando todas as leituras são descartadas, o job termina no QC e guarda os relatórios de diagnóstico como saídas parciais.
+- A preparação opcional do Builder só registra sucesso após a verificação e preserva o prefixo interrompido ao repetir. A interface aponta para a tela de preparação quando o Builder está indisponível. O adaptador desta versão reconhece o 1.0.2 incluído e recusa o wheel avulso 1.1.0. Os testes do Builder usam a verificação de versão real e processos fictícios para as falhas de preparação.
+
 ## 08/12/2026 — regressão local da candidata 7723ed2
 
 Passaram 288 testes automatizados (58 Desktop no Windows, 37 JavaScript do painel, 78 Python do Desktop, 114 do backend e 1 cenário do instalador opcional do Builder no WSL) e 24 verificações de navegação e saídas no Chromium de teste. No primeiro percurso, o Chrome do computador inseriu tentativas de carregamento do antivírus que o teste bloqueou. A repetição no Chromium isolado passou também na checagem de rede.
@@ -443,16 +508,3 @@ O aceite cobre a reinstalação pelo NSIS e a abertura após reboot com os dados
 ### Recibo individual no Histórico da candidata 0.1.8
 
 A cópia de código registra o recibo individual no snapshot e oferece o download pelo Histórico quando o arquivo existe. O teste com arquivos fictícios conferiu os bytes e o SHA-256 no manifesto. Uma execução sem recibo continua aparecendo sem esse link. O teste do adaptador de estado parcial passou separadamente. A alteração aguarda verificação na interface de um instalador recompilado.
-
-### 09/12/2026 — correções da auditoria de usabilidade
-
-- A importação confere a ordem dos mates quando marcada nos cabeçalhos, rejeita cópias do mesmo conteúdo e informa o arquivo em que encontrou corrupção. O upload aceita nomes acentuados, informa o limite do envio inteiro e impede seleção simultânea de ZIP e par. As importações do mesmo identificador usam o mesmo lock por amostra.
-- O assistente guarda o rascunho na sessão, corrige o atalho para o conteúdo e valida entradas do formulário antes de iniciar o job. O acompanhamento informa falta de atualizações e preserva o comando de cancelamento. A causa do bloqueio intermitente do SPAdes no WSL permanece em investigação.
-- O laudo identifica o montador selecionado e o estado registrado do decoy. Cada download leva o identificador da execução. O painel oculta o FASTA vazio de montagem. Quando todas as leituras são descartadas, o job termina no QC e guarda os relatórios de diagnóstico como saídas parciais.
-- A preparação opcional do Builder só registra sucesso após a verificação e preserva o prefixo interrompido ao repetir. A interface aponta para a tela de preparação quando o Builder está indisponível. O adaptador desta versão reconhece o 1.0.2 incluído e recusa o wheel avulso 1.1.0. Os testes do Builder usam a verificação de versão real e processos fictícios para as falhas de preparação.
-
-### 09/12/2026 — WSL e versão do Builder
-
-- O WSL registrou `HCS_E_CONNECTION_TIMEOUT` em mais de uma distribuição. O Desktop distinguia incorretamente esse código como falta de virtualização. A tela agora orienta a verificar novamente e mantém o código no diagnóstico. A consulta inicial à distribuição e as leituras na abertura do painel têm limite de espera. Uma verificação posterior de leitura e gravação de 8 MiB funcionou no disco Linux e no volume Windows. Os registros de montagem anteriores mostram espera em I/O, com ocorrências nos dois volumes. A relação entre o timeout do serviço e o bloqueio do SPAdes segue indeterminada.
-- Enquanto o servidor confirma um cancelamento, o painel mostra a solicitação em andamento, acompanha a resposta e evita um segundo pedido. A execução só aparece como cancelada após confirmação do servidor.
-- O Builder 1.1.0 responde à consulta de versão, mas está fora da lista de compatibilidade desta candidata. A tela de preparação e o painel exibem a versão encontrada e a incluída, 1.0.2, e indicam a opção de instalação. A verificação distingue instalação ausente, incompleta, incompatível ou não verificável. A versão incluída e a lista de compatibilidade permanecem as mesmas.

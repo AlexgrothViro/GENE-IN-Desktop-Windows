@@ -314,14 +314,22 @@ def classify_evidence_failure(output, returncode=None):
     return "TOOL_FAILURE"
 
 
-def database_limit_details(output):
-    for line in output:
-        warning = re.match(r"^\[AVISO\].*?— A consulta tem ([0-9]{1,15}) registros, acima do limite ([0-9]{1,15})\.", line)
-        if warning:
-            records, limit = map(int, warning.groups())
-            if records > limit > 0:
-                return {"records": records, "limit": limit}
-    return None
+def database_preparation_failure(output):
+    for line in reversed(output):
+        marker = re.match(
+            r"^\[FATAL\].*?— \[(DATABASE_LIMIT_EXCEEDED|DATABASE_COUNT_UNAVAILABLE|DATABASE_NO_RECORDS|DATABASE_DOWNLOAD_INCOMPLETE)\]"
+            r"(?: records=([0-9]{1,15}) limit=([0-9]{1,15}))? ",
+            line,
+        )
+        if not marker:
+            continue
+        kind, records, limit = marker.groups()
+        if kind == "DATABASE_LIMIT_EXCEEDED":
+            if records is None or not int(records) > int(limit) > 0:
+                continue
+            return kind, {"records": int(records), "limit": int(limit)}
+        return kind, None
+    return None, None
 
 
 def read_evidence_job_state(run_id):
@@ -1230,22 +1238,25 @@ def _run_job(job_id, action, params, leases):
                         raise RuntimeError("comparacao concluiu sem artefato promovido valido")
                     jobs[job_id]["run"] = comparison
             else:
-                database_limit = database_limit_details(output_buf) if action == "build_db" else None
-                failure_type = "DATABASE_LIMIT_EXCEEDED" if database_limit else classify_evidence_failure(output_buf, rc)
+                database_failure, details = database_preparation_failure(output_buf) if action == "build_db" else (None, None)
+                failure_type = database_failure or classify_evidence_failure(output_buf, rc)
                 failure_message = {
                     "DATABASE_LIMIT_EXCEEDED": "A consulta ultrapassou o limite de registros para preparar o banco.",
+                    "DATABASE_COUNT_UNAVAILABLE": "Não foi possível confirmar a contagem de registros da consulta. A preparação parou antes do download.",
+                    "DATABASE_NO_RECORDS": "A consulta do banco não retornou registros. Revise a seleção do banco.",
+                    "DATABASE_DOWNLOAD_INCOMPLETE": "O download não pôde ser validado. Os arquivos anteriores foram preservados.",
                     "MEMORY_EXHAUSTED": "Falta de memória durante o processamento. Libere memória antes de repetir.",
                     "PROCESS_KILLED": "Processo morto por SIGKILL. Pode ter sido encerrado pelo sistema por falta de memória ou por uma ação externa; confira o log do sistema.",
                     "PROCESS_TERMINATED": "Processo interrompido por SIGTERM (sinal de término externo).",
                     "QC_NO_READS": "Nenhuma leitura restou após o controle de qualidade. Abra o relatório de QC para conferir as contagens.",
-                }.get(failure_type, f"Processo encerrou com código de erro {rc}")
+                }.get(failure_type, f"Processo encerrou com código de erro {rc}.")
                 jobs[job_id].update({
                     "status": "failed",
                     "failure_type": failure_type,
                     "failure_message": failure_message,
                 })
-                if database_limit:
-                    jobs[job_id]["failure_details"] = database_limit
+                if details is not None:
+                    jobs[job_id]["failure_details"] = details
                 if action in {"evidence_pipeline", "evidence_batch"}:
                     joined_output = "\n".join(output_buf)
                     explicit_stage = None

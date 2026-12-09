@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Use shell doubles to verify transfer and index failures without network access."""
+import json
 import os
 from pathlib import Path
 import shutil
@@ -124,3 +125,122 @@ printf 'staged index\\n' > "${prefix}.nin"
         self.assertEqual(fasta.read_text(encoding="utf-8"), ">old\nACGT\n")
         self.assertEqual(alias.read_text(encoding="utf-8"), "previous alias\n")
         self.assertFalse(fasta.with_suffix(".fa.ncbi.json").exists())
+
+
+@unittest.skipUnless(os.name != "nt" and shutil.which("bash"), "requires a Unix shell")
+class ReferenceDiagnosticsAndLegacyTests(unittest.TestCase):
+    setUp = ReferenceIntegrityTests.setUp
+    tool = ReferenceIntegrityTests.tool
+    command = ReferenceIntegrityTests.command
+    index_tools = ReferenceIntegrityTests.index_tools
+    previous_database = ReferenceIntegrityTests.previous_database
+
+    def fetch_status(self, max_count=""):
+        fasta = self.work / "download.fa"
+        result = self.command(["bash", "-c", 'source scripts/lib/common.sh; fetch_ncbi_fasta "$1" nucleotide fixture "" "$2"',
+                               "bash", str(fasta), max_count])
+        return fasta, result
+
+    def test_fetch_reports_no_records_limit_and_missing_count_separately(self):
+        self.tool("esearch", "printf '<ENTREZ_DIRECT><Count>0</Count></ENTREZ_DIRECT>\\n'\n")
+        fasta, result = self.fetch_status()
+        self.assertEqual(result.returncode, 3, result.stderr)
+
+        self.tool("esearch", "printf '<ENTREZ_DIRECT><Count>25001</Count></ENTREZ_DIRECT>\\n'\n")
+        fasta, result = self.fetch_status("20000")
+        self.assertEqual(result.returncode, 4, result.stderr)
+        self.assertEqual(Path(str(fasta) + ".count").read_text(encoding="utf-8").strip(), "25001")
+
+        self.tool("esearch", "echo 'curl: (6) Could not resolve host' >&2\nexit 1\n")
+        fasta, result = self.fetch_status()
+        self.assertEqual(result.returncode, 5, result.stderr)
+
+    def test_database_manager_marks_each_cause_for_the_panel(self):
+        cases = (
+            ("printf '<ENTREZ_DIRECT><Count>0</Count></ENTREZ_DIRECT>\\n'\n", {}, "[DATABASE_NO_RECORDS]"),
+            ("printf '<ENTREZ_DIRECT><Count>25001</Count></ENTREZ_DIRECT>\\n'\n", {}, "[DATABASE_LIMIT_EXCEEDED] records=25001 limit=20000 "),
+            ("exit 1\n", {}, "[DATABASE_COUNT_UNAVAILABLE]"),
+            ("printf '<ENTREZ_DIRECT><Count>3</Count></ENTREZ_DIRECT>\\n'\n", {"FIXTURE_NCBI_CASE": "partial"}, "[DATABASE_DOWNLOAD_INCOMPLETE]"),
+        )
+        for esearch, settings, marker in cases:
+            with self.subTest(marker=marker):
+                self.tool("esearch", esearch)
+                result = self.command(["bash", "scripts/ops/db_manager.sh", "setup-blast"], DB="ptv", **settings)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(marker, result.stderr)
+                self.assertEqual(list((self.work / "data" / "ref").glob("*.count")), [])
+
+    def legacy_database(self, index_count):
+        fasta, alias = self.previous_database()
+        self.index_tools(index_count, "exit 0\n")
+        manifest = self.work / "blastdb" / "ptv.index-manifest.json"
+        written = self.command(["python3", "scripts/evidence/index_cache.py", "--write", "--manifest", str(manifest),
+                                "--reference", str(fasta), "--builder", "makeblastdb"])
+        self.assertEqual(written.returncode, 0, written.stderr)
+        marker = self.root / "esearch-called"
+        self.tool("esearch", f"touch '{marker}'\necho 'curl: (6) Could not resolve host' >&2\nexit 1\n")
+        return fasta, marker
+
+    def test_legacy_reference_with_matching_index_is_reused_without_network(self):
+        fasta, marker = self.legacy_database(1)
+        result = self.command(["bash", "scripts/ops/db_manager.sh", "setup-blast"], DB="ptv")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Nada foi baixado", result.stdout)
+        self.assertFalse(marker.exists())
+        self.assertEqual(fasta.read_text(encoding="utf-8"), ">old\nACGT\n")
+        receipt = json.loads(fasta.with_suffix(".fa.ncbi.json").read_text(encoding="utf-8"))
+        self.assertEqual((receipt["origin"], receipt["search_count"], receipt["records"]), ("legacy_cache", None, 1))
+        again = self.command(["bash", "scripts/ops/db_manager.sh", "setup-blast"], DB="ptv")
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertFalse(marker.exists())
+
+    def test_legacy_reference_with_divergent_index_is_not_adopted(self):
+        fasta, marker = self.legacy_database(2)
+        result = self.command(["bash", "scripts/ops/db_manager.sh", "setup-blast"], DB="ptv")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue(marker.exists())
+        self.assertIn("[DATABASE_COUNT_UNAVAILABLE]", result.stderr)
+        self.assertEqual(fasta.read_text(encoding="utf-8"), ">old\nACGT\n")
+        self.assertFalse(fasta.with_suffix(".fa.ncbi.json").exists())
+
+    def test_legacy_custom_database_is_reused_only_for_the_same_query(self):
+        query = '"Fixture virus"[Organism]'
+        fasta = self.work / "data" / "ref" / "custom.fa"
+        fasta.parent.mkdir(parents=True)
+        fasta.write_text(">old\nACGT\n", encoding="utf-8")
+        blast = self.work / "blastdb" / "custom"
+        blast.parent.mkdir()
+        (blast.parent / "custom.nal").write_text("previous alias\n", encoding="utf-8")
+        (blast.parent / "custom.db-manifest.json").write_text(json.dumps(
+            {"query_source": {"query": query, "ncbi_db": "nucleotide"}}), encoding="utf-8")
+        bowtie = self.work / "bowtie2" / "custom"
+        bowtie.parent.mkdir()
+        for suffix in ("1", "2", "3", "4", "rev.1", "rev.2"):
+            (bowtie.parent / f"custom.{suffix}.bt2").write_text("index\n", encoding="utf-8")
+        # The custom metadata lives in the source tree: run a copy of the scripts.
+        repo = self.root / "repo"
+        shutil.copytree(ROOT / "scripts", repo / "scripts", ignore=shutil.ignore_patterns("tests", "__pycache__"))
+        metadata = repo / "db" / "custom" / "metadata.json"
+        metadata.parent.mkdir(parents=True)
+        metadata.write_text(json.dumps({"db": "custom", "db_query": query, "ncbi_db": "nucleotide"}), encoding="utf-8")
+        self.index_tools(1, "exit 0\n")
+        self.tool("bowtie2-build", "echo 'bowtie2-build fixture'\n")
+        written = self.command(["python3", "scripts/evidence/index_cache.py", "--write", "--manifest",
+                                str(blast.parent / "custom.index-manifest.json"), "--reference", str(fasta),
+                                "--builder", "makeblastdb", "--builder", "bowtie2-build"])
+        self.assertEqual(written.returncode, 0, written.stderr)
+        marker = self.root / "esearch-called"
+        self.tool("esearch", f"touch '{marker}'\nexit 1\n")
+        def manager(selected):
+            return subprocess.run(["bash", "scripts/ops/db_manager.sh", "setup"], cwd=repo, check=False, text=True,
+                                  capture_output=True, env={**self.env, "DB": "custom", "DB_QUERY": selected})
+        same = manager(query)
+        self.assertEqual(same.returncode, 0, same.stderr)
+        self.assertIn("Reutilizando cache", same.stdout)
+        self.assertFalse(marker.exists())
+        fasta.with_suffix(".fa.ncbi.json").unlink()
+        other = manager('"Other"[Organism]')
+        self.assertNotEqual(other.returncode, 0)
+        self.assertTrue(marker.exists())
+        self.assertFalse(fasta.with_suffix(".fa.ncbi.json").exists())
+        self.assertEqual(fasta.read_text(encoding="utf-8"), ">old\nACGT\n")

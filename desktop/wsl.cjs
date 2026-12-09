@@ -50,6 +50,7 @@ function wslDiagnostic(error){
 // Windows reports these conditions in the user's language; the error codes are stable across languages.
 const NO_DISTRIBUTIONS=/WSL_E_DEFAULT_DISTRO_NOT_FOUND|has no installed distributions|não tem distribuições instaladas|no tiene distribuciones instaladas/i;
 const WSL_ABSENT=/WSL_E_WSL_OPTIONAL_COMPONENT_REQUIRED|0x8007019e|optional component is not enabled|componente opcional|Windows Subsystem for Linux is not installed|Subsistema do Windows para Linux não está instalado|Subsistema de Windows para Linux no está instalado/i;
+const WSL_SERVICE_TIMEOUT=/HCS_E_CONNECTION_TIMEOUT|0x80370109/i;
 const WSL_TIMEOUT=/HCS_E_CONNECTION_TIMEOUT|0x80370109|wsl\.exe não respondeu em \d+ s/i;
 const WSL_FAILURES=[
   ['timeout',WSL_TIMEOUT,'O WSL excedeu o tempo de resposta. Aguarde alguns segundos e clique em “Verificar novamente”. Se o erro voltar, salve o diagnóstico.'],
@@ -90,6 +91,27 @@ async function probeWsl(execute=run){
     catch(version){return wslFailure(detail+'\n'+String(version?.message||version).trim());}
   }
   return wslFailure(detail,undefined,listing?.timedOut?'timeout':undefined);
+}
+// Waits for the backend's ready file. One slow wsl.exe read is retried, as before
+// the timeouts existed; the WSL service's own timeout code, or several reads in a
+// row without an answer, stop the wait with the WSL diagnosis.
+async function waitForBackend({read,check,failure,stderr,timeoutMs=120000,slowLimit=3,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=Date.now}){
+  const deadline=now()+timeoutMs;let slow=0;
+  while(now()<deadline){
+    if(WSL_SERVICE_TIMEOUT.test(stderr()))throw new Error(stderr().trim());
+    const ended=failure();if(ended)throw ended;
+    try{
+      const url=await read();slow=0;
+      const result=await check(url);
+      if(result)return result;
+    }catch(error){
+      if(WSL_SERVICE_TIMEOUT.test(error.message))throw error;
+      if(error.timedOut||WSL_TIMEOUT.test(error.message)){if(++slow>=slowLimit)throw error;}
+      else slow=0;
+    }
+    await pause(500);
+  }
+  throw new Error('O painel não respondeu. Tente abrir novamente. Se persistir, confira no diagnóstico se o ambiente iniciou e se o WSL encaminha localhost ao Windows (localhostForwarding em .wslconfig).');
 }
 async function hash(file) { const h=createHash('sha256');for await(const b of createReadStream(file))h.update(b);return h.digest('hex'); }
 async function authenticateBackend(url,token,request=fetch){
@@ -306,13 +328,7 @@ class WslRuntime {
       await this.exec(['test','-x','/home/genein/runtimes/'+build.environment_id+'/env/bin/python'],{onLog:()=>{}});
       const preflight=await this.preflight(this.state.pendingSource,'/home/genein/runtimes/'+build.environment_id);
       if(!preflight.ready)throw new Error(preflight.message);
-      const prior=this.state.source;
-      if(prior&&prior!==this.state.pendingSource)this.state.previous={source:prior,bundle:this.state.bundle,sourceHash:this.state.sourceHash,sessionProtocol:this.state.sessionProtocol||1,dataSchema:this.state.dataSchema||1};
-      this.state.source=this.state.pendingSource;this.state.sourceHash=identity;
-      this.state.bundle='/home/genein/runtimes/'+build.environment_id;
-      this.state.sessionProtocol=build.session_protocol;this.state.dataSchema=build.data_schema;
-      this.state.ready=true;this.state.phase='ready';await this.save();
-      const status=await this.status();if(!status.ready)throw new Error(status.message);
+      const status=await this.activate(identity,build);
       if(this.state.windowsSetup){delete this.state.windowsSetup;await this.save();}
       this.log('Preparação concluída.\n');return status;
     } catch(error){
@@ -320,6 +336,30 @@ class WslRuntime {
       if(diagnostic.phase==='windows-restart-required')throw new Error(diagnostic.message,{cause:error});
       throw error;
     } finally {this.busy=false;}
+  }
+  // Switches to the prepared version; if it does not come up and the data schema is
+  // unchanged, the version that was active is restored.
+  async activate(identity,build){
+    const prior=this.state.source;
+    // What was active before the switch; restored if the new version does not come up.
+    const active=prior&&this.state.ready&&prior!==this.state.pendingSource?{source:prior,bundle:this.state.bundle,sourceHash:this.state.sourceHash,sessionProtocol:this.state.sessionProtocol||1,dataSchema:this.state.dataSchema||1}:null;
+    if(active)this.state.previous=active;
+    this.state.source=this.state.pendingSource;this.state.sourceHash=identity;
+    this.state.bundle='/home/genein/runtimes/'+build.environment_id;
+    this.state.sessionProtocol=build.session_protocol;this.state.dataSchema=build.data_schema;
+    this.state.ready=true;this.state.phase='ready';await this.save();
+    const status=await this.status();
+    if(!status.ready){
+      // Same data schema only: the previous version can read the data as it is.
+      if(active&&active.dataSchema===build.data_schema){
+        Object.assign(this.state,{source:active.source,bundle:active.bundle,sourceHash:active.sourceHash,sessionProtocol:active.sessionProtocol,dataSchema:active.dataSchema,ready:true,phase:'ready'});
+        delete this.state.pendingSource;await this.save();
+        this.log('A versão nova não ficou pronta: '+status.message+'\nA versão anterior foi reativada; os dados não foram alterados.\n');
+        throw new Error('A versão nova não ficou pronta e a versão anterior foi reativada. Seus dados não foram alterados. Consulte o diagnóstico e tente Preparar/reparar novamente. Detalhe: '+status.message);
+      }
+      throw new Error(status.message);
+    }
+    return status;
   }
   async validateBackupDestination(destination,includeBanks=false){
       linuxPath(destination);
@@ -426,26 +466,20 @@ class WslRuntime {
         if(!/^\d+$/.test(ticks))throw new Error('A versão anterior requer identificação Windows disponível.');
         child.stdin.end('export GENEIN_DESKTOP_TOKEN='+token+'\nexport GENEIN_DESKTOP_OWNER_PID='+process.pid+'\nexport GENEIN_DESKTOP_OWNER_TICKS='+ticks+'\n'+script);
       }
-      const deadline=Date.now()+60000;
-      while(Date.now()<deadline) {
-        if(WSL_TIMEOUT.test(stderr))throw new Error(stderr.trim());
-        if(launchError||child.exitCode!==null||child.signalCode)throw launchError||new Error('O ambiente encerrou antes de abrir o painel. Consulte o diagnóstico.');
-        try {
-          const url=await this.exec(['cat',ready],{onLog:()=>{},timeout:5000});
+      return await waitForBackend({
+        stderr:()=>stderr,
+        failure:()=>launchError||(child.exitCode!==null||child.signalCode?new Error('O ambiente encerrou antes de abrir o painel. Consulte o diagnóstico.'):null),
+        read:()=>this.exec(['cat',ready],{onLog:()=>{},timeout:5000}),
+        check:async url=>{
           if(!validBackend(url))throw new Error('Endereço de inicialização inválido.');
           await authenticateBackend(url,token);
           const response=await fetch(url+'api/desktop/health',{headers:{'X-GeneIn-Session':token},signal:AbortSignal.timeout(1500)});
           const health=await response.json();
-          if(response.ok&&health.protocol===1){
-            await this.exec(['rm','-f',ready],{onLog:()=>{},timeout:5000}).catch(error=>this.log('Registro de abertura: '+error.message+'\n'));
-            return {url,token,child};
-          }
-        } catch(error) {
-          if(WSL_TIMEOUT.test(error.message))throw error;
-        }
-        await new Promise(r=>setTimeout(r,500));
-      }
-      throw new Error('O painel não respondeu. Tente abrir novamente. Se persistir, confira no diagnóstico se o ambiente iniciou e se o WSL encaminha localhost ao Windows (localhostForwarding em .wslconfig).');
+          if(!response.ok||health.protocol!==1)return null;
+          await this.exec(['rm','-f',ready],{onLog:()=>{},timeout:5000}).catch(error=>this.log('Registro de abertura: '+error.message+'\n'));
+          return {url,token,child};
+        },
+      });
     }catch(error){
       child.stdin.end();
       if(child.exitCode===null&&!child.signalCode)child.kill();
@@ -458,4 +492,4 @@ class WslRuntime {
     }
   }
 }
-module.exports={WslRuntime,run,hash,download,decode,probeWsl,validateState,authenticateBackend,wslDiagnostic,wslFailure};
+module.exports={WslRuntime,run,hash,download,decode,probeWsl,validateState,authenticateBackend,wslDiagnostic,wslFailure,waitForBackend};

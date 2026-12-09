@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Frees only incomplete dependency prefixes that prepare.sh set aside as
-# runtimes/<id>/env.interrupted.<n>. It never touches apps/<hash> (whose data
+# runtimes/<id>/env.interrupted.<n>, and Builder prefixes that install-builder.sh
+# set aside as runtimes/<id>/builder-env.interrupted.<n>. It never touches apps/<hash> (whose data
 # directories are bind mounts of work/), work/ itself or a completed env.
 set -euo pipefail
 mode="$1"; home="$2"
@@ -10,7 +11,7 @@ list() {
   [[ -d "$runtimes" && ! -L "$runtimes" ]] || return 0
   # find does not follow links: a linked prefix or parent is never listed.
   find "$runtimes" -mindepth 2 -maxdepth 2 -type d -regextype posix-extended \
-    -regex '.*/[a-f0-9]{64}/env\.interrupted\.[0-9]+' -print0
+    -regex '.*/[a-f0-9]{64}/(builder-)?env\.interrupted\.[0-9]+' -print0
 }
 case "$mode" in
   measure)

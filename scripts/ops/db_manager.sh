@@ -98,7 +98,7 @@ db_manager_cleanup() {
       rm -f -- "${REF_FASTA}.ncbi.json"
     fi
   fi
-  rm -f -- "${PREVIOUS_FASTA:-}" "${PREVIOUS_RECEIPT:-}" "${REF_TMP:-}" "${REF_TMP:+${REF_TMP}.ncbi.json}" "${NORMALIZED_FASTA:-}"
+  rm -f -- "${PREVIOUS_FASTA:-}" "${PREVIOUS_RECEIPT:-}" "${REF_TMP:-}" "${REF_TMP:+${REF_TMP}.ncbi.json}" "${REF_TMP:+${REF_TMP}.count}" "${NORMALIZED_FASTA:-}"
   if [[ -n "${BLAST_BUILD_DIR:-}" && -d "${BLAST_BUILD_DIR}" ]]; then
     rm -rf -- "${BLAST_BUILD_DIR}"
   fi
@@ -358,12 +358,30 @@ blast_database_complete() {
   validate_blast_database "$BLAST_DB"
 }
 
+# A reference prepared before download receipts existed is reused, not fetched
+# again, when the BLAST index manifest records this FASTA's SHA-256 and the
+# index holds the same number of records. It then gets a receipt of origin
+# legacy_cache. The caller has already checked that the query is the same.
+adopt_legacy_reference() {
+  local records
+  [[ "$MANAGED_REFERENCE" -eq 1 && -z "$NCBI_RECORDS" && -s "$REF_FASTA" && ! -e "${REF_FASTA}.ncbi.json" ]] || return 1
+  blast_database_complete || return 1
+  python3 "$INDEX_CACHE_HELPER" --manifest "$INDEX_MANIFEST" --reference "$REF_FASTA" --builder makeblastdb || return 1
+  records="$(python3 "$NCBI_REFERENCE_HELPER" adopt "$REF_FASTA" "$NCBI_DB" "$DB_QUERY" "$DB_RETMAX")" || return 1
+  if ! check_blast_record_count "$BLAST_DB" "$records"; then
+    rm -f -- "${REF_FASTA}.ncbi.json"
+    return 1
+  fi
+  NCBI_RECORDS="$records"
+  log_info "Referência preparada antes do recibo de download reaproveitada: o FASTA, o manifesto do índice e a contagem de ${records} registros conferem. Nada foi baixado."
+}
+
 if [[ "$LOCAL_REFERENCE" -eq 0 && "$DB" == "custom" ]]; then
   METADATA_DIR="${REPO_ROOT}/db/custom"
   METADATA_FILE="${METADATA_DIR}/metadata.json"
 
   cache_valid=1
-  if [[ -s "$REF_FASTA" && -f "$METADATA_FILE" && ( "$MANAGED_REFERENCE" -eq 0 || -n "$NCBI_RECORDS" ) ]] && \
+  if [[ -s "$REF_FASTA" && -f "$METADATA_FILE" ]] && \
       blast_database_complete && bowtie2_index_complete "$BOWTIE2_INDEX"; then
 
     if METADATA_FILE="$METADATA_FILE" GENERATION_MANIFEST="$BLAST_GENERATION_MANIFEST" \
@@ -389,7 +407,9 @@ try:
 except Exception:
     sys.exit(1)
 ' 2>/dev/null; then
-      cache_valid=0
+      if [[ "$MANAGED_REFERENCE" -eq 0 || -n "$NCBI_RECORDS" ]] || adopt_legacy_reference; then
+        cache_valid=0
+      fi
     fi
   fi
 
@@ -405,6 +425,10 @@ except Exception:
     REFRESH_CUSTOM=1
     # have been built and validated successfully.
   fi
+fi
+
+if [[ "$DB" != "custom" ]]; then
+  adopt_legacy_reference || true
 fi
 
 mkdir -p "$(dirname "$REF_FASTA")" "$(dirname "$BLAST_DB")" "$(dirname "$BOWTIE2_INDEX")"
@@ -430,9 +454,20 @@ if [[ "$MANAGED_REFERENCE" -eq 1 && ( -z "$NCBI_RECORDS" || "$REFRESH_CUSTOM" -e
   fi
   log_info "Baixando FASTA (NCBI_DB=${NCBI_DB}; DB_QUERY=${DB_QUERY}${DB_RETMAX:+; DB_RETMAX=${DB_RETMAX}})..."
   REF_TMP="$(mktemp "${REF_FASTA}.download.XXXXXX")"
-  if ! fetch_ncbi_fasta "$REF_TMP" "$NCBI_DB" "$DB_QUERY" "$DB_RETMAX" "$LIMIT"; then
-    log_error "Download NCBI não validado. O FASTA e o banco anteriores foram preservados; veja o diagnóstico acima."
-  fi
+  FETCH_STATUS=0
+  fetch_ncbi_fasta "$REF_TMP" "$NCBI_DB" "$DB_QUERY" "$DB_RETMAX" "$LIMIT" || FETCH_STATUS=$?
+  # The bracketed codes are read by the dashboard; keep them stable.
+  case "$FETCH_STATUS" in
+    0) ;;
+    3) log_error "[DATABASE_NO_RECORDS] A consulta do banco não retornou registros. Revise a consulta; o FASTA e o banco anteriores foram preservados." ;;
+    4)
+      QUERY_COUNT="$(cat -- "${REF_TMP}.count" 2>/dev/null || true)"
+      rm -f -- "${REF_TMP}.count"
+      log_error "[DATABASE_LIMIT_EXCEEDED] records=${QUERY_COUNT} limit=${LIMIT} A consulta excedeu o limite de preparação do banco. O FASTA e o banco anteriores foram preservados."
+      ;;
+    5) log_error "[DATABASE_COUNT_UNAVAILABLE] Não foi possível obter a contagem da consulta no NCBI. A preparação parou antes do download; o FASTA e o banco anteriores foram preservados." ;;
+    *) log_error "[DATABASE_DOWNLOAD_INCOMPLETE] O download não pôde ser validado. O FASTA e o banco anteriores foram preservados; veja o diagnóstico acima." ;;
+  esac
   NCBI_RECORDS="$(python3 "$NCBI_REFERENCE_HELPER" cached "$REF_TMP" "$NCBI_DB" "$DB_QUERY" "$DB_RETMAX")"
   REFERENCE_FOR_BUILD="$REF_TMP"
 else

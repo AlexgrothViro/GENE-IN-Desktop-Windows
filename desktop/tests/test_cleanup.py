@@ -27,6 +27,9 @@ class CleanupTests(unittest.TestCase):
             return path
         remove.append(write(f'runtimes/{RUNTIME}/env.interrupted.1700000000000000000/bin/python', 'x'*1000))
         remove.append(write(f'runtimes/{OTHER}/env.interrupted.42/lib/file', 'y'*500))
+        remove.append(write(f'runtimes/{RUNTIME}/builder-env.interrupted.1700000000000000001/bin/minimap2', 'z'*300))
+        keep.append(write(f'runtimes/{RUNTIME}/builder-env/bin/genein-builder'))      # the active Builder
+        keep.append(write(f'runtimes/{RUNTIME}/other-env.interrupted.3/file'))         # not a known prefix
         keep.append(write(f'runtimes/{RUNTIME}/env/bin/python'))
         keep.append(write(f'runtimes/{RUNTIME}/.ready'))
         keep.append(write(f'runtimes/{RUNTIME}/mamba/pkgs/cache'))
@@ -49,8 +52,8 @@ class CleanupTests(unittest.TestCase):
             result = run('measure', home)
             self.assertEqual(result.returncode, 0, result.stderr)
             size, count = map(int, result.stdout.split())
-            self.assertEqual(count, 2)
-            self.assertGreaterEqual(size, 1500)
+            self.assertEqual(count, 3)
+            self.assertGreaterEqual(size, 1800)
             self.assertTrue(all(path.exists() for path in keep+remove))
 
     def test_remove_deletes_only_quarantined_prefixes(self):
@@ -58,7 +61,7 @@ class CleanupTests(unittest.TestCase):
             home = Path(directory)
             keep, remove = self.tree(home)
             result = run('remove', home)
-            self.assertEqual((result.returncode, result.stdout.strip()), (0, '2'), result.stderr)
+            self.assertEqual((result.returncode, result.stdout.strip()), (0, '3'), result.stderr)
             self.assertFalse(any(path.exists() for path in remove))
             self.assertTrue(all(path.exists() for path in keep))
             self.assertTrue((home/f'runtimes/{RUNTIME}/env.interrupted.5').is_symlink())

@@ -86,6 +86,9 @@ def _read_fastq_record(handle: TextIO, path: Path | str, record_no: int):
     if not sequence:
         raise ValueError(f"Sequência vazia em {path}, registro {record_no}. Corrija o registro ou importe novamente o FASTQ original.")
     if not re.fullmatch(r"[ACGTURYSWKMBDHVNacgturyswkmbdhvn]+", sequence):
+        if re.fullmatch(r"[ACGTURYSWKMBDHVNacgturyswkmbdhvn.]+", sequence):
+            raise ValueError(f"Sequência FASTQ com '.' em {path}, registro {record_no}. Arquivos Illumina antigos usam '.' "
+                             "para base não determinada; converta '.' em 'N' nas linhas de sequência e importe de novo.")
         raise ValueError(f"Símbolo incompatível na sequência FASTQ em {path}, registro {record_no}. Confira o arquivo original.")
     if len(sequence) != len(quality):
         raise ValueError(f"Sequência/qualidade com tamanhos diferentes em {path}, registro {record_no}. Corrija o registro ou importe novamente o FASTQ original.")

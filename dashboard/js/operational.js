@@ -229,8 +229,9 @@ export function sampleImportCard(store, { onImported, framed = true } = {}) {
       uploadStatus.textContent = "Escolha apenas uma opção: envie o .zip ou selecione o par R1/R2.";
       return;
     }
-    const uploadLimit = 500 * 1024 * 1024;
-    if ((r1?.size || 0) + (r2?.size || 0) + (zip?.size || 0) >= uploadLimit) {
+    // The server limits the whole request; keep room for the form fields around the files.
+    const uploadLimit = 500 * 1024 * 1024 - 1024 * 1024;
+    if ((r1?.size || 0) + (r2?.size || 0) + (zip?.size || 0) > uploadLimit) {
       uploadStatus.textContent = "Limite de 500 MiB no envio total. Use Caminho local (avançado) logo abaixo.";
       return;
     }
@@ -266,6 +267,7 @@ export function sampleImportCard(store, { onImported, framed = true } = {}) {
   upload.append(
     heading("Importar amostra"),
     h("p", { text: "Escolha o par R1/R2 ou um ZIP com esse par. O envio inteiro, incluindo o formulário, é limitado a 500 MiB. Para arquivos maiores, use Caminho local (avançado) logo abaixo." }),
+    h("p", { text: "A ordem R1/R2 é conferida quando os cabeçalhos marcam o membro do par (/1, /2 ou 1:N:…). Arquivos sem essa marca, como os do SRA, não permitem a conferência: verifique a ordem antes de importar." }),
     field("Identificador da amostra", h("input", { name: "sample", id: "import-upload-sample", type: "text", required: "required", "data-kind": "id" })),
     field("FASTQ R1", filePicker("r1file", "import-upload-r1", ".fastq,.fq,.fastq.gz,.fq.gz")),
     field("FASTQ R2", filePicker("r2file", "import-upload-r2", ".fastq,.fq,.fastq.gz,.fq.gz")),
@@ -563,7 +565,12 @@ function databaseFailurePanel(job) {
     return statusPanel("error", "Consulta do banco acima do limite",
       `A busca retornou ${records.toLocaleString("pt-BR")} registros, e o Gene-In aceita até ${limit.toLocaleString("pt-BR")} nesta preparação. A preparação parou antes de substituir o banco existente ou analisar a amostra.`);
   }
-  return statusPanel("error", "Falha ao preparar o banco", `${job.failure_message || "Preparação interrompida."} Os detalhes estão no log técnico.`);
+  const title = {
+    DATABASE_COUNT_UNAVAILABLE: "Contagem do banco indisponível",
+    DATABASE_NO_RECORDS: "Consulta do banco sem registros",
+    DATABASE_DOWNLOAD_INCOMPLETE: "Download do banco incompleto ou inválido",
+  }[job.failure_type] || "Falha ao preparar o banco";
+  return statusPanel("error", title, `${job.failure_message || "Preparação interrompida."} Os detalhes estão no log técnico.`);
 }
 
 export async function renderTrack(store, rerender, requestedJobId = "") {

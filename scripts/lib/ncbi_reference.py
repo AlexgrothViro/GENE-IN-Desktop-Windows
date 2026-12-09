@@ -38,8 +38,24 @@ def write_receipt(path: Path, database: str, query: str, limit: int | None, tota
     expected = expected_records(total, limit)
     if count != expected:
         raise ValueError(f"Download incompleto: {expected} registro(s) esperados e {count} recebidos no FASTA.")
-    meta = {"database": database, "query": query, "limit": limit, "search_count": total,
-            "records": count, "sha256": digest(path)}
+    meta = {"origin": "ncbi_download", "database": database, "query": query, "limit": limit,
+            "search_count": total, "records": count, "sha256": digest(path)}
+    sidecar(path).write_text(json.dumps(meta, ensure_ascii=False) + "\n", encoding="utf-8")
+    return count
+
+
+def adopt_receipt(path: Path, database: str, query: str, limit: int | None) -> int:
+    """Receipt for a reference prepared before receipts existed.
+
+    The caller adopts it only after the BLAST index manifest has matched the
+    FASTA SHA-256 and the index holds the same number of records. The NCBI
+    search count of that old download is unknown and stays null.
+    """
+    if sidecar(path).exists():
+        raise ValueError("A referência já tem recibo.")
+    count = validate_fasta(path)
+    meta = {"origin": "legacy_cache", "database": database, "query": query, "limit": limit,
+            "search_count": None, "records": count, "sha256": digest(path)}
     sidecar(path).write_text(json.dumps(meta, ensure_ascii=False) + "\n", encoding="utf-8")
     return count
 
@@ -49,8 +65,12 @@ def cached_records(path: Path, database: str, query: str, limit: int | None) -> 
     if not isinstance(data, dict):
         raise ValueError("Recibo de referência inválido.")
     total, count = data.get("search_count"), data.get("records")
-    if (type(total) is not int or type(count) is not int or count <= 0
-            or count != expected_records(total, limit)
+    if data.get("origin") == "legacy_cache":
+        counted = total is None and type(count) is int and count > 0
+    else:
+        counted = (type(total) is int and type(count) is int and count > 0
+                   and count == expected_records(total, limit))
+    if (not counted
             or (data.get("database"), data.get("query"), data.get("limit")) != (database, query, limit)
             or data.get("sha256") != digest(path)):
         raise ValueError("O FASTA ou a consulta diverge do recibo de download.")
@@ -61,7 +81,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     actions = parser.add_subparsers(dest="action", required=True)
     actions.add_parser("count").add_argument("path", type=Path)
-    for operation in ("record", "cached"):
+    for operation in ("record", "cached", "adopt"):
         action = actions.add_parser(operation)
         action.add_argument("path", type=Path)
         action.add_argument("database")
@@ -77,6 +97,8 @@ def main() -> int:
             limit = int(args.limit) if args.limit else None
             if args.action == "record":
                 print(write_receipt(args.path, args.database, args.query, limit, args.total))
+            elif args.action == "adopt":
+                print(adopt_receipt(args.path, args.database, args.query, limit))
             else:
                 print(cached_records(args.path, args.database, args.query, limit))
     except (OSError, ValueError, ElementTree.ParseError) as error:

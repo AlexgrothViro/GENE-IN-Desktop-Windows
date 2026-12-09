@@ -131,6 +131,17 @@ class InputValidationTests(unittest.TestCase):
             path.write_text("@controle\nAXGT\n+\nIIII\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "Símbolo incompatível"):
                 validation.validate_fastq(path)
+            path.write_text("@controle\nAC.T\n+\nIIII\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, r"com '\.' .*converta '\.' em 'N'"):
+                validation.validate_fastq(path)
+
+    def test_pairs_without_mate_marks_cannot_be_checked_for_order(self):
+        # Documented limit: SRA-style or unmarked headers carry no R1/R2 information.
+        with tempfile.TemporaryDirectory() as directory:
+            left, right = Path(directory) / "a.fastq", Path(directory) / "b.fastq"
+            left.write_text("@SRR1.1 1 length=4\nTTGG\n+\nIIII\n", encoding="utf-8")
+            right.write_text("@SRR1.1 1 length=4\nACGT\n+\nIIII\n", encoding="utf-8")
+            self.assertEqual(validation.validate_fastq(left, right), 1)
 
     def test_compressed_fastq_without_records_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:

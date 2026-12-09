@@ -87,10 +87,13 @@ check_blast_record_count() {
 
 # The caller passes an unpublished FASTA path. Both its bytes and its receipt
 # are ready only once one complete attempt matches its own search snapshot.
+# Exit status: 0 verified; 1 download not verified; 3 no records; 4 above
+# max_count (the count is written to "${output}.count"); 5 no attempt obtained
+# a search count.
 fetch_ncbi_fasta() (
   local output="$1" ncbi_db="$2" query="$3" retmax="${4:-}" max_count="${5:-}"
   local retries="${EDIRECT_RETRIES:-3}" delay="${EDIRECT_RETRY_DELAY:-5}"
-  local attempt count reported scratch
+  local attempt count reported scratch counted=0
   local helper="${BASH_SOURCE[0]%/*}/ncbi_reference.py"
   local -a fetch_args=(-format fasta)
 
@@ -107,14 +110,16 @@ fetch_ncbi_fasta() (
     log_info "EDirect tentativa ${attempt}/${retries} (db=${ncbi_db})..."
     if esearch -db "$ncbi_db" -query "$query" > "$scratch/search.xml" 2> "$scratch/errors" &&
         count="$(python3 "$helper" count "$scratch/search.xml")"; then
+      counted=1
       log_info "A consulta encontrou ${count} registros no NCBI."
       if [[ "$count" == 0 ]]; then
         log_warning 'A consulta do NCBI não encontrou registros.'
-        return 1
+        return 3
       fi
       if [[ -n "$max_count" ]] && (( count > max_count )); then
         log_warning "A consulta tem ${count} registros, acima do limite ${max_count}. Confira DB_RETMAX ou a consulta."
-        return 1
+        printf '%s\n' "$count" > "${output}.count"
+        return 4
       fi
       if efetch "${fetch_args[@]}" < "$scratch/search.xml" > "$output" 2>> "$scratch/errors" &&
           ! grep -Eiq '^[[:space:]]*(ERROR:|curl:[[:space:]]*\([1-9][0-9]*\))' "$scratch/errors" &&
@@ -134,5 +139,6 @@ fetch_ncbi_fasta() (
       sleep "$delay"
     fi
   done
+  (( counted )) || return 5
   return 1
 )

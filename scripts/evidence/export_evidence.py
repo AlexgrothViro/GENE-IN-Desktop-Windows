@@ -198,18 +198,26 @@ def render_provenance(provenance: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+ASSEMBLER_LABELS = {"consensus": "MULTI — SPAdes, metaSPAdes e Velvet"}
+
+
 def execution_choices(data):
+    """Assembler and competitive-database (decoy) setting as recorded in provenance.
+
+    The decoy wording matches the run comparison in the dashboard.
+    """
     provenance = data.get("provenance") or {}
     parameters = provenance.get("effective_parameters") or provenance.get("parameters") or {}
     pipeline = parameters.get("pipeline") or {}
     evidence = pipeline.get("evidence") or parameters.get("evidence") or {}
     setting = evidence.get("composite_db")
-    decoy = "Sem registro"
+    decoy = "Não registrado"
     if isinstance(setting, str):
-        decoy = "Ligado" if setting.strip() else "Desligado"
+        decoy = "Configurado" if setting.strip() else "Sem banco configurado"
     assembler = pipeline.get("assembler")
     if not isinstance(assembler, str) or not assembler.strip():
-        assembler = "Sem registro"
+        assembler = "Não registrado"
+    assembler = ASSEMBLER_LABELS.get(assembler.strip(), assembler)
     return assembler.replace("|", r"\|").replace("\n", " ").replace("\r", " "), decoy
 
 
@@ -341,7 +349,7 @@ Leitura em camadas: candidato, atribuição no catálogo informado, suporte obse
 | Rótulo para revisão | `{public_review_label(data['evidence_level'])}` (não representa confirmação viral) |
 | Qualificação da amostra | `{qualification}` |
 | Montador selecionado | {selected_assembler} |
-| Decoy (configuração da execução) | {decoy_setting} |
+| Banco competitivo (decoy) na execução | {decoy_setting} |
 | Especificidade no painel | `{specificity}` |
 | Cobertura | `{coverage}` |
 | Controles | `{controls}` |

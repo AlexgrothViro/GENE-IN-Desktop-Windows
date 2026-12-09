@@ -86,6 +86,31 @@ test("a database limit error offers the original selection and does not offer an
   assert.equal(store.get().context.database, "Customizado: selecao-ficticia");
 });
 
+test("other database failures name their cause and keep the way back to the selection", async (t) => {
+  const previous = { document: globalThis.document, location: globalThis.location, sessionStorage: globalThis.sessionStorage };
+  globalThis.document = fakeDocument();
+  globalThis.location = { hash: "" };
+  const stored = new Map();
+  globalThis.sessionStorage = { getItem: key => stored.get(key), setItem: (key, value) => stored.set(key, value) };
+  t.after(() => Object.assign(globalThis, previous));
+  const titles = {
+    DATABASE_COUNT_UNAVAILABLE: "Contagem do banco indisponível",
+    DATABASE_NO_RECORDS: "Consulta do banco sem registros",
+    DATABASE_DOWNLOAD_INCOMPLETE: "Download do banco incompleto ou inválido",
+  };
+  for (const [failure_type, title] of Object.entries(titles)) {
+    activateJob(createStore({}), "banco-qa", "Preparando banco", { database: "ptv", dbQuery: "" });
+    const store = createStore({ activeJob: loadActiveJob(), wizard: {} });
+    t.mock.method(globalThis, "fetch", async () => Response.json({ action: "build_db", status: "failed", failure_type,
+      failure_message: "Mensagem fictícia." }));
+    const elements = (node) => [node, ...(node.children || []).flatMap(elements)];
+    const nodes = elements(await renderTrack(store, () => {}));
+    assert.ok(nodes.some(node => node.textContent === title), failure_type);
+    assert.ok(nodes.some(node => node.textContent === "Voltar à seleção do banco"), failure_type);
+    globalThis.fetch.mock.restore();
+  }
+});
+
 test("tracking opens the matching result and an unknown ID does not substitute another run", async (t) => {
   const previous = globalThis.document;
   globalThis.document = fakeDocument();

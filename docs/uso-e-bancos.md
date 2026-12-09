@@ -62,6 +62,8 @@ Na linha do `make`, `DB_QUERY` também é repassado ao gerenciador. Uma consulta
 
 O prefixo lógico do exemplo histórico é `blastdb/ptv`, na pasta da fonte. Para usá-lo na CLI, informe seu caminho absoluto. A CLI não baixa banco automaticamente e exige o manifesto correspondente `<prefixo>.db-manifest.json`. Preserve a estrutura completa do banco e as gerações internas ao copiar; um arquivo `.nin` sozinho é insuficiente. Não crie um manifesto vazio para contornar a validação.
 
+No download pelo NCBI, o gerenciador conta os registros da consulta antes de baixar, para acima de `DB_MAX_SEQUENCES` (20.000 por padrão) e confere se o FASTA recebido tem o mesmo número de registros da contagem, ou de `DB_RETMAX` quando esse limite é usado. O resultado fica num recibo `<referência>.ncbi.json`, ao lado do FASTA. Um banco preparado antes desse recibo é reaproveitado, sem novo download, quando o manifesto do índice registra o mesmo SHA-256 do FASTA e o índice BLAST tem o mesmo número de registros; o recibo dele indica a origem `legacy_cache`. Se a consulta não retornar registros, a contagem não puder ser obtida, o limite for excedido ou o download chegar incompleto, o painel mostra a causa e o FASTA e o banco anteriores são preservados.
+
 Mantenha as versões do banco usadas em análises anteriores. Uma consulta NCBI repetida em outra data pode produzir um conjunto diferente. Conserve também o FASTA original, a consulta, a data, os hashes e os termos de uso das referências.
 
 ## Exemplo paired-end com MULTI
@@ -75,7 +77,7 @@ bash bundle/run.sh genein run \
   --analysis-profile assembly-consensus --evidence-v2 --threads 2
 ```
 
-As entradas FASTQ podem estar comprimidas ou sem compressão. O diretório indicado em `--output-root` não pode existir; cada repetição recebe uma pasta nova. Guarde a pasta inteira depois de concluir.
+As entradas FASTQ podem estar comprimidas ou sem compressão. A importação recusa R1 e R2 iguais e confere a ordem do par quando os cabeçalhos marcam o membro (`/1`, `/2` ou `1:N:…`). Cabeçalhos sem essa marca, como os do SRA, não permitem conferir a ordem: verifique-a antes de importar. Sequências com `.` (base não determinada em arquivos Illumina antigos) são recusadas; converta `.` em `N` nas linhas de sequência. O diretório indicado em `--output-root` não pode existir; cada repetição recebe uma pasta nova. Guarde a pasta inteira depois de concluir.
 
 Para limitar a memória solicitada pelo SPAdes individual:
 
