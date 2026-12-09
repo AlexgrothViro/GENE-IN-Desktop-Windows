@@ -35,8 +35,12 @@ status = collections.Counter(run.get("status", "EXCEÇÃO") for run in api["runs
 errors = collections.Counter(e for run in api["runs"] for e in run.get("errors", []))
 tables = sum(1 for run in api["runs"] if run.get("datasets"))
 problems = sorted({p for run in nav.get("runs", []) for p in run["problems"]})
+pages = nav.get("runs", [])
+downloads = sorted({f"{r['fragmentDownload']['status']} {r['fragmentDownload']['contentType']}" for r in pages})
 print(f"{nav.get('label')}: {dict(status)}; tabelas lidas em {tables}/{len(api['runs'])}; "
-      f"navegador: {len(nav.get('runs', []))} páginas, problemas {problems or 'nenhum'}")
+      f"navegador: {len(pages)} páginas, problemas {problems or 'nenhum'}; "
+      f"'A análise não concluiu' em {sum(r['analysisNotFinished'] for r in pages)}, "
+      f"'Arquivos não validados' em {sum(r['unvalidatedFiles'] for r in pages)}; download de fragmentos: {downloads}")
 for error, count in errors.most_common(3):
     print(f"  {count}× {error}")
 PY

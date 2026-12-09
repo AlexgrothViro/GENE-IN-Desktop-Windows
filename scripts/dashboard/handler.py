@@ -528,9 +528,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 ctype = "application/json; charset=utf-8"
             elif target.suffix in {".bam", ".bai"}:
                 ctype = "application/octet-stream"
+            elif target.suffix == ".gz":
+                # Tabela gravada compactada (.tsv.gz): baixar, nunca exibir bytes gzip como texto.
+                ctype = "application/gzip"
             else:
                 ctype = "text/plain; charset=utf-8"
-            return serve_file(self, target, ctype, download=query_one(query, "type") in {
+            return serve_file(self, target, ctype, download=target.suffix == ".gz" or query_one(query, "type") in {
                 "candidate_fasta", "candidate_sequences", "candidate_queries",
             })
         # P&D experimental (mapeamento direto): descoberta somente-leitura,

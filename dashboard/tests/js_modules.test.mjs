@@ -143,6 +143,34 @@ test("tracking opens the matching result and an unknown ID does not substitute a
   assert.equal(store.get().context.sample, "—");
 });
 
+test("results distinguish files that failed this app's validation from an analysis that did not finish", async (t) => {
+  const previous = globalThis.document;
+  globalThis.document = fakeDocument();
+  t.after(() => { globalThis.document = previous; });
+  const store = createStore({});
+  const message = "A execução não passou na validação integral do contrato Evidence V2 Alpha.2.";
+  t.mock.method(globalThis, "fetch", async (url) => {
+    assert.equal(url, "/api/history");
+    return Response.json({ runs: [
+      { run_id: "fixture-unvalidated", sample: "Amostra", status: "evidence_invalid", evidence_v2: true, run_dir: "fixture-unvalidated",
+        compatibility_status: "EVIDENCE_INVALID", compatibility_message: message, job_status: "done" },
+      { run_id: "fixture-failed", sample: "Amostra", status: "failed", evidence_v2: true, compatibility_status: "INCOMPLETE" },
+    ] });
+  });
+  const elements = (node) => [node, ...(node.children || []).flatMap(elements)];
+  const texts = async (id) => elements(await renderResults(store, id)).map(item => item.textContent || "");
+
+  const unvalidated = await texts("fixture-unvalidated");
+  assert.ok(unvalidated.includes("Arquivos não validados"));
+  assert.ok(unvalidated.some(text => text.startsWith("A análise terminou") && text.includes(message)));
+  assert.ok(!unvalidated.some(text => text.includes("A análise não concluiu")));
+  assert.ok(unvalidated.includes("Revalidar arquivos"));
+
+  const failed = await texts("fixture-failed");
+  assert.ok(failed.some(text => text.includes("A análise não concluiu")));
+  assert.ok(!failed.includes("Arquivos não validados"));
+});
+
 test("recovery labels never turn a candidate into confirmed viral detection", () => {
   assert.equal(evidenceLabel("DETECTED"), "Candidatos para revisão humana");
   assert.equal(evidenceLabel("EVIDENCE_RECOVERED"), "Candidatos para revisão humana");

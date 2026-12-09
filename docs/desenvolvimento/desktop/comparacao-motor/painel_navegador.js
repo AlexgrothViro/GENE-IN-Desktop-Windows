@@ -48,8 +48,16 @@ const [python, root, label, outDir, ...runs] = process.argv.slice(2);
     const text = (await page.locator('main').innerText().catch(() => page.locator('body').innerText())).replace(/\s+/g, ' ');
     const pick = (re) => (text.match(re) || [null])[0];
     await page.screenshot({ path: `${outDir}/${label}-${run}.png`, fullPage: true });
+    // Download da tabela de fragmentos pela rota do painel (.tsv ou .tsv.gz, conforme o produtor).
+    const fragmentDownload = await page.evaluate(async (id) => {
+      const r = await fetch(`/api/evidence/artifact?run=${encodeURIComponent(id)}&type=fragment_evidence`);
+      return { status: r.status, contentType: r.headers.get('content-type'), disposition: r.headers.get('content-disposition') };
+    }, run);
     result.runs.push({
       run,
+      fragmentDownload,
+      analysisNotFinished: /A análise não concluiu/.test(text),
+      unvalidatedFiles: /Arquivos não validados/.test(text),
       invalid: /incompat|inválid|NOT_EVALUABLE|não avaliável/i.test(text),
       excerpt: text.slice(text.indexOf('Atualizar resultados') >= 0 ? text.indexOf('Atualizar resultados') : 0, 2600),
       outcome: pick(/Candidatos para revis[^.]{0,80}|Nenhum candidato[^.]{0,80}|Sem sinal[^.]{0,40}/),
