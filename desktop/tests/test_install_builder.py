@@ -19,6 +19,34 @@ def executable(path: Path, text: str) -> None:
 
 @unittest.skipUnless(os.name != "nt" and shutil.which("bash"), "requires a Unix shell")
 class BuilderInstallationTests(unittest.TestCase):
+    def test_failed_validation_preserves_the_prefix_and_retry_rebuilds_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, runtime = root / "source", root / "runtime"
+            target = runtime / "builder-env"
+            (source / "third_party" / "genein-builder" / "src").mkdir(parents=True)
+            (source / "third_party" / "builder-env.linux-64.explicit.txt").write_text("fixture\n", encoding="utf-8")
+            executable(runtime / "env" / "bin" / "python",
+                       'test "$2" = check && test "$(cat \"${GENEIN_BUILDER_BIN}.version\")" = ready\n')
+            executable(runtime / "bin" / "micromamba", '''set -eu
+mkdir -p "$4/bin"
+for tool in python genein-builder minimap2 megahit; do
+  printf '#!/bin/sh\\nexit 0\\n' > "$4/bin/$tool"
+  chmod +x "$4/bin/$tool"
+done
+printf '%s\\n' "$FIXTURE_VERSION" > "$4/bin/genein-builder.version"
+''')
+            def install(version):
+                return subprocess.run(["bash", str(SCRIPT), str(source), str(runtime)],
+                                      env={**os.environ, "FIXTURE_VERSION": version}, capture_output=True)
+
+            self.assertNotEqual(install("invalid").returncode, 0)
+            self.assertFalse((target / ".builder-ready").exists())
+            self.assertEqual(install("ready").returncode, 0)
+            self.assertTrue((target / ".builder-ready").is_file())
+            archived, = runtime.glob("builder-env.interrupted.*")
+            self.assertEqual((archived / "bin/genein-builder.version").read_text().strip(), "invalid")
+
     def test_optional_installer_uses_the_active_runtime_and_reuses_installed_builder(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

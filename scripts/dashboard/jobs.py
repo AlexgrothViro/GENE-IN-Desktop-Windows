@@ -296,6 +296,8 @@ def mark_cancellation_failure(job_id, action, message) -> None:
 def classify_evidence_failure(output, returncode=None):
     """Map early process failures to stable machine-readable categories."""
     full_text = "\n".join(output or []).lower()
+    if "[qc_no_reads]" in full_text:
+        return "QC_NO_READS"
     if any(token in full_text for token in ("out of memory", "out-of-memory", "memoryerror", "cannot allocate memory", "std::bad_alloc", "oom-kill")):
         return "MEMORY_EXHAUSTED"
     if returncode in {-9, 137} or "sigkill" in full_text:
@@ -573,9 +575,10 @@ def snapshot_run_artifacts(metadata):
                 (find_log_path(metadata), "run.log"),
             ]
             targets.append((work / "tmp" / f"{sample}.resolved_config.json", "resolved_config.json"))
+            qc_suffix = "_fastp-diagnostic" if metadata.get("failure_type") == "QC_NO_READS" else "_fastp"
             targets.extend([
-                (work / "results/qc" / f"{sample}_fastp.html", "qc.html"),
-                (work / "results/qc" / f"{sample}_fastp.json", "qc.json"),
+                (work / "results/qc" / f"{sample}{qc_suffix}.html", "qc.html"),
+                (work / "results/qc" / f"{sample}{qc_suffix}.json", "qc.json"),
                 (work / "data/cleaned" / f"{sample}_R1.clean.fastq.gz", "cleaned_R1.fastq.gz"),
                 (work / "data/cleaned" / f"{sample}_R2.clean.fastq.gz", "cleaned_R2.fastq.gz"),
             ])
@@ -646,6 +649,7 @@ def history_artifact_paths(run_dir):
         key: filename
         for key, filename in filenames.items()
         if (run_dir / filename).is_file()
+        and (key != "run_assembly_contigs_fasta" or (run_dir / filename).stat().st_size > 0)
     }
 
 
@@ -794,7 +798,7 @@ def build_command(action, params, *, custom_database_prefix=None):
         r2 = resolve_dashboard_fastq_path(params.get("r2"))
         # Call the staging script directly: make would expand $(...) and backticks
         # inside the R1/R2 values before bash ever sees them.
-        cmd = ["bash", "scripts/ops/stage_sample.sh", "--id", sample, "--r1", r1, "--r2", r2]
+        cmd = ["bash", "scripts/ops/stage_sample.sh", "--id", sample, "--r1", r1, "--r2", r2, "--no-replace"]
         if _truthy_flag(params.get("copy")):
             cmd.append("--copy")
 
@@ -1233,6 +1237,7 @@ def _run_job(job_id, action, params, leases):
                     "MEMORY_EXHAUSTED": "Falta de memória durante o processamento. Libere memória antes de repetir.",
                     "PROCESS_KILLED": "Processo morto por SIGKILL. Pode ter sido encerrado pelo sistema por falta de memória ou por uma ação externa; confira o log do sistema.",
                     "PROCESS_TERMINATED": "Processo interrompido por SIGTERM (sinal de término externo).",
+                    "QC_NO_READS": "Nenhuma leitura restou após o controle de qualidade. Abra o relatório de QC para conferir as contagens.",
                 }.get(failure_type, f"Processo encerrou com código de erro {rc}")
                 jobs[job_id].update({
                     "status": "failed",
@@ -1258,6 +1263,7 @@ def _run_job(job_id, action, params, leases):
                     "id": job_id, "run_id": job_id, "sample": params["sample"],
                     "action": action, "params": params, "status": jobs[job_id]["status"],
                     "partial": True, "work_root": extra_env.get("GENEIN_WORK_ROOT"),
+                    "failure_type": jobs[job_id].get("failure_type"),
                     "log_file": str(log_file), "finished_at": jobs[job_id]["finished_at"],
                 })
                 jobs[job_id]["run"] = {"run_dir": Path(run_dir).name, "paths": history_artifact_paths(Path(run_dir))}

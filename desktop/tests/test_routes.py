@@ -65,18 +65,19 @@ class RouteTests(unittest.TestCase):
 
     def test_graded_report_as_json_markdown_and_error(self):
         result = {'report': '# Laudo\nção\n', 'records': []}
+        route = '/api/desktop/graded?run=run-test-0001'
         with patch.object(module, 'annotated', return_value=result) as annotated:
-            self.assertEqual(self.call_json('/api/desktop/graded?run=r1'), (200, result))
-            annotated.assert_called_with(module.EVIDENCE_SERVICE, 'r1')
-            status, headers, content = self.call('/api/desktop/graded?run=r1&format=md')
+            self.assertEqual(self.call_json(route), (200, result))
+            annotated.assert_called_with(module.EVIDENCE_SERVICE, 'run-test-0001')
+            status, headers, content = self.call(route + '&format=md')
         self.assertEqual(status, 200)
         self.assertEqual(headers['Content-Type'], 'text/markdown; charset=utf-8')
-        self.assertEqual(headers['Content-Disposition'], 'attachment; filename="laudo-evidencia.md"')
+        self.assertEqual(headers['Content-Disposition'], 'attachment; filename="laudo-evidencia-run-test-0001.md"')
         self.assertEqual(content.decode('utf-8'), result['report'])
         with patch.object(module, 'annotated', side_effect=KeyError('run')):
-            self.assertEqual(self.call_json('/api/desktop/graded?run=r1'), (400, {'error': "'run'"}))
+            self.assertEqual(self.call_json(route), (400, {'error': "'run'"}))
         with patch.object(module, 'annotated', side_effect=module.ValidationPending('em andamento')):
-            self.assertEqual(self.call_json('/api/desktop/graded?run=r1'),
+            self.assertEqual(self.call_json(route),
                              (409, {'error': 'em andamento', 'status': 'VALIDATION_PENDING'}))
 
     def test_health_get_lists_active_and_interrupted_work(self):

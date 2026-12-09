@@ -19,6 +19,7 @@ import tempfile
 import traceback
 import uuid
 import zipfile
+from contextlib import contextmanager
 from datetime import datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler
@@ -210,6 +211,24 @@ def cleanup_temp_files():
     return {"freed_bytes": freed, "errors": errors, "success": len(errors) == 0}
 
 
+@contextmanager
+def sample_upload_lock(sample):
+    lock_dir = REPO_ROOT / "data" / ".import-locks"
+    lock_dir.mkdir(parents=True, exist_ok=True)
+    with (lock_dir / f"{sample}.lock").open("a+b") as lock:
+        lock.seek(0)
+        try:
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            raise FileExistsError(f"Já existe uma importação em andamento para a amostra '{sample}'.") from error
+        yield
+
+
 def import_uploaded_files(sample, r1_name, r1_data, r2_name, r2_data, replace=False):
     sample = require_sample_id(sample)
     if not validate_fastq_name(r1_name) or not validate_fastq_name(r2_name):
@@ -225,7 +244,9 @@ def import_uploaded_files(sample, r1_name, r1_data, r2_name, r2_data, replace=Fa
     incoming_dir.mkdir(parents=True, exist_ok=True)
     out_r1 = raw_dir / f"{sample}_R1.fastq.gz"
     out_r2 = raw_dir / f"{sample}_R2.fastq.gz"
-    if not replace and (out_r1.exists() or out_r2.exists()):
+    known_fastqs = (raw_dir / f"{sample}{mate}{extension}" for mate in ("", "_R1", "_R2")
+                    for extension in (".fq", ".fastq", ".fq.gz", ".fastq.gz"))
+    if not replace and any(os.path.lexists(file) for file in known_fastqs):
         raise FileExistsError(f"Amostra '{sample}' já existe; confirme substituição explicitamente")
 
     import gzip
@@ -244,7 +265,7 @@ def import_uploaded_files(sample, r1_name, r1_data, r2_name, r2_data, replace=Fa
         else:
             with gzip.open(tmp_r2, "wb") as handle:
                 handle.write(r2_data)
-        count = validate_fastq(tmp_r1, tmp_r2)
+        count = validate_fastq(tmp_r1, tmp_r2, labels=(f"R1 ({Path(r1_name).name})", f"R2 ({Path(r2_name).name})"))
         metadata = {
             "sample_id": sample,
             "read_count_pairs": count,
@@ -258,26 +279,29 @@ def import_uploaded_files(sample, r1_name, r1_data, r2_name, r2_data, replace=Fa
         }
         metadata_path = incoming_dir / f"{sample}.json"
         backups = []
-        promoted = []
-        try:
-            for target in (out_r1, out_r2):
-                if target.exists():
-                    backup = temp_dir / f"backup-{target.name}"
-                    os.replace(target, backup)
-                    backups.append((backup, target))
-            for source, target in ((tmp_r1, out_r1), (tmp_r2, out_r2)):
-                os.replace(source, target)
-                promoted.append(target)
-            atomic_json(metadata_path, metadata)
-            for backup, _ in backups:
-                backup.unlink(missing_ok=True)
-        except Exception:
-            for target in promoted:
-                target.unlink(missing_ok=True)
-            for backup, target in reversed(backups):
-                if backup.exists():
-                    os.replace(backup, target)
-            raise
+        with jobs_lock:
+            if replace and any(item.get("sample") == sample and item.get("status") in ACTIVE_JOB_STATES for item in jobs.values()):
+                raise FileExistsError("Amostra em processamento; aguarde antes de substituir as entradas.")
+            promoted = []
+            try:
+                for target in (out_r1, out_r2):
+                    if target.exists():
+                        backup = temp_dir / f"backup-{target.name}"
+                        os.replace(target, backup)
+                        backups.append((backup, target))
+                for source, target in ((tmp_r1, out_r1), (tmp_r2, out_r2)):
+                    os.replace(source, target)
+                    promoted.append(target)
+                atomic_json(metadata_path, metadata)
+                for backup, _ in backups:
+                    backup.unlink(missing_ok=True)
+            except Exception:
+                for target in promoted:
+                    target.unlink(missing_ok=True)
+                for backup, target in reversed(backups):
+                    if backup.exists():
+                        os.replace(backup, target)
+                raise
 
 
 def import_zip_sample(sample, zip_bytes, replace=False):
@@ -301,12 +325,10 @@ def import_zip_sample(sample, zip_bytes, replace=False):
                 raise ValueError("arquivo ZIP possui razao de compressao incompatível com upload seguro")
             names = [info.filename for info in infos]
             fastqs = [n for n in names if validate_fastq_name(n.lower())]
-            r1_candidates = [n for n in fastqs if "r1" in n.lower()]
-            r2_candidates = [n for n in fastqs if "r2" in n.lower()]
-            if len(r1_candidates) != 1:
-                raise ValueError("R1 não encontrado no .zip")
-            if len(r2_candidates) != 1:
-                raise ValueError("R2 não encontrado no .zip")
+            r1_candidates = [n for n in fastqs if "r1" in Path(n).name.lower()]
+            r2_candidates = [n for n in fastqs if "r2" in Path(n).name.lower()]
+            if len(fastqs) != 2 or len(r1_candidates) != 1 or len(r2_candidates) != 1 or r1_candidates == r2_candidates:
+                raise ValueError("O .zip deve conter exatamente dois FASTQ distintos identificados como R1 e R2. Confira os nomes dos arquivos dentro do .zip.")
 
             r1_name = r1_candidates[0]
             r2_name = r2_candidates[0]
@@ -816,48 +838,45 @@ class DashboardHandler(BaseHTTPRequestHandler):
         raw_body = self.rfile.read(content_length)
 
         msg_text = f"Content-Type: {content_type}\r\n\r\n".encode() + raw_body
-        msg = email.parser.BytesParser(policy=email.policy.compat32).parsebytes(msg_text)
+        message = email.parser.BytesParser(policy=email.policy.default).parsebytes(msg_text)
+        if not message.is_multipart():
+            return text_response(self, HTTPStatus.BAD_REQUEST, "Formulário de upload inválido.")
 
         fields = {}
-        for part in msg.get_payload():
-            if not hasattr(part, 'get_payload'):
-                continue
-            cd = part.get("Content-Disposition", "")
-            name = None
-            filename = None
-            for item in cd.split(";"):
-                item = item.strip()
-                if item.startswith('name="'):
-                    name = item[6:-1]
-                elif item.startswith('filename="'):
-                    filename = item[10:-1]
-            if name:
-                payload = part.get_payload(decode=True)
-                fields[name] = {"data": payload, "filename": filename}
+        for part in message.iter_parts():
+            name = part.get_param("name", header="content-disposition")
+            if name in {"sample", "r1file", "r2file", "zipfile", "replace"}:
+                if name in fields:
+                    return text_response(self, HTTPStatus.BAD_REQUEST, f"Campo de upload repetido: {name}.")
+                fields[name] = {"data": part.get_payload(decode=True), "filename": part.get_filename()}
 
         sample = (fields.get("sample", {}).get("data") or b"").decode("utf-8", errors="replace").strip()
         if not sample:
             return text_response(self, HTTPStatus.BAD_REQUEST, "Campo obrigatório: sample")
 
         try:
-            zip_field = fields.get("zipfile")
-            r1_field = fields.get("r1file")
-            r2_field = fields.get("r2file")
-            replace = (fields.get("replace", {}).get("data") or b"").decode().lower() == "true"
-            if replace and any(item.get("sample") == sample and item.get("status") in ACTIVE_JOB_STATES for item in jobs.values()):
-                raise ValueError("Amostra em processamento; aguarde antes de substituir as entradas.")
+            sample = require_sample_id(sample)
+            with sample_upload_lock(sample):
+                zip_field = fields.get("zipfile")
+                r1_field = fields.get("r1file")
+                r2_field = fields.get("r2file")
+                replace = (fields.get("replace", {}).get("data") or b"").decode().lower() == "true"
+                if (zip_field and zip_field.get("filename") and
+                        any(field and field.get("filename") for field in (r1_field, r2_field))):
+                    return text_response(self, HTTPStatus.BAD_REQUEST, "Escolha apenas uma opção: envie o .zip ou selecione o par R1/R2.")
 
-            if zip_field and zip_field.get("filename") and zip_field.get("data"):
-                import_zip_sample(sample, zip_field["data"], replace=replace)
-            elif (r1_field and r1_field.get("filename") and r1_field.get("data")
-                  and r2_field and r2_field.get("filename") and r2_field.get("data")):
-                import_uploaded_files(
-                    sample,
-                    r1_field["filename"], r1_field["data"],
-                    r2_field["filename"], r2_field["data"], replace=replace
-                )
-            else:
-                return text_response(self, HTTPStatus.BAD_REQUEST, "Envie R1/R2 ou arquivo .zip")
+                if zip_field and zip_field.get("filename") and zip_field.get("data"):
+                    import_zip_sample(sample, zip_field["data"], replace=replace)
+                elif (r1_field and r1_field.get("filename") and r1_field.get("data")
+                      and r2_field and r2_field.get("filename") and r2_field.get("data")):
+                    import_uploaded_files(
+                        sample,
+                        r1_field["filename"], r1_field["data"],
+                        r2_field["filename"], r2_field["data"], replace=replace
+                    )
+                else:
+                    return text_response(self, HTTPStatus.BAD_REQUEST, "Envie R1/R2 ou arquivo .zip")
+                metadata = json.loads((REPO_ROOT / "data/incoming" / f"{sample}.json").read_text())
         except FileExistsError as exc:
             logger.warning("Amostra duplicada no upload '%s': %s", sample, exc)
             return text_response(self, HTTPStatus.CONFLICT, str(exc))
@@ -865,7 +884,6 @@ class DashboardHandler(BaseHTTPRequestHandler):
             logger.warning("Erro no upload de amostra '%s': %s", sample, exc)
             return text_response(self, HTTPStatus.BAD_REQUEST, str(exc))
         logger.info("Upload importado com sucesso: sample='%s'", sample)
-        metadata = json.loads((REPO_ROOT / "data/incoming" / f"{sample}.json").read_text())
         return json_response(self, HTTPStatus.OK, {
             "message": f"Amostra importada: {sample}",
             "sample_id": sample,

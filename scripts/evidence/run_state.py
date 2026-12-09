@@ -39,7 +39,7 @@ STAGE_STATUSES = {"pending", "running", "done", "warning", "blocked", "failed", 
 FAILURE_TYPES = {
     "DEPENDENCY_MISSING", "CONFIG_INVALID", "INPUT_INVALID", "TOOL_FAILURE",
     "ARTIFACT_INVALID", "CANCELLED", "CANCELLATION_FAILED", "UNKNOWN",
-    "MEMORY_EXHAUSTED", "PROCESS_KILLED", "PROCESS_TERMINATED",
+    "MEMORY_EXHAUSTED", "PROCESS_KILLED", "PROCESS_TERMINATED", "QC_NO_READS",
 }
 STAGES = [
     ("input_validation", "Validação da entrada"),

@@ -198,6 +198,21 @@ def render_provenance(provenance: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def execution_choices(data):
+    provenance = data.get("provenance") or {}
+    parameters = provenance.get("effective_parameters") or provenance.get("parameters") or {}
+    pipeline = parameters.get("pipeline") or {}
+    evidence = pipeline.get("evidence") or parameters.get("evidence") or {}
+    setting = evidence.get("composite_db")
+    decoy = "Sem registro"
+    if isinstance(setting, str):
+        decoy = "Ligado" if setting.strip() else "Desligado"
+    assembler = pipeline.get("assembler")
+    if not isinstance(assembler, str) or not assembler.strip():
+        assembler = "Sem registro"
+    return assembler.replace("|", r"\|").replace("\n", " ").replace("\r", " "), decoy
+
+
 def render(
     data: dict,
     *,
@@ -215,6 +230,7 @@ def render(
     specificity = data["specificity"].get("status", "NOT_EVALUATED")
     coverage = data["coverage"].get("status", "NOT_EVALUATED")
     controls = data["controls"].get("status", "NOT_EVALUATED")
+    selected_assembler, decoy_setting = execution_choices(data)
     candidates = data.get("candidates", [])
     exploratory = data.get("exploratory_candidates") or []
     metrics = data.get("metrics") or {}
@@ -324,6 +340,8 @@ Leitura em camadas: candidato, atribuição no catálogo informado, suporte obse
 | Recuperação | {evidence_label(data)} |
 | Rótulo para revisão | `{public_review_label(data['evidence_level'])}` (não representa confirmação viral) |
 | Qualificação da amostra | `{qualification}` |
+| Montador selecionado | {selected_assembler} |
+| Decoy (configuração da execução) | {decoy_setting} |
 | Especificidade no painel | `{specificity}` |
 | Cobertura | `{coverage}` |
 | Controles | `{controls}` |

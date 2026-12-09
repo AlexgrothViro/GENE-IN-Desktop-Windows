@@ -160,6 +160,23 @@ promote_qc_outputs() {
   done
 }
 
+require_qc_reads() {
+  local detail remaining
+  if detail="$(python3 "${SCRIPTS_ROOT}/lib/input_validation.py" fastq "$@" 2>&1)"; then
+    return 0
+  fi
+  if [[ "$detail" == *"FASTQ sem registros:"* ]] &&
+     remaining="$(python3 "${SCRIPTS_ROOT}/lib/input_validation.py" fastp-json "$WORK_DIR/fastp.json" --reads-after)" &&
+     [[ "$remaining" == 0 && -s "$WORK_DIR/fastp.html" ]]; then
+    promote_qc_outputs \
+      "$WORK_DIR/fastp.html" "${QC_REPORT_DIR}/${SAMPLE}_fastp-diagnostic.html" \
+      "$WORK_DIR/fastp.json" "${QC_REPORT_DIR}/${SAMPLE}_fastp-diagnostic.json"
+    log_error "[QC_NO_READS] Nenhuma leitura restou após o controle de qualidade. Confira as contagens no relatório de QC."
+  fi
+  printf '%s\n' "$detail" >&2
+  return 1
+}
+
 log_info "[fastp] sample=${SAMPLE}  threads=${THREADS}"
 log_info "[fastp] min_len=${QC_MIN_LEN}  qualified_quality_phred=${QC_MIN_QUAL}"
 
@@ -177,7 +194,7 @@ FASTP_COMMON=(
 if [[ -n "$RAW_SINGLE" ]]; then
   log_info "[fastp] entrada single-end: ${RAW_SINGLE}"
   fastp --in1 "$RAW_SINGLE" --out1 "$WORK_DIR/single.fastq.gz" "${FASTP_COMMON[@]}"
-  python3 "${SCRIPTS_ROOT}/lib/input_validation.py" fastq "$WORK_DIR/single.fastq.gz" >/dev/null
+  require_qc_reads "$WORK_DIR/single.fastq.gz"
   [[ -s "$WORK_DIR/fastp.html" ]] || log_error "fastp não gerou relatório HTML válido."
   python3 "${SCRIPTS_ROOT}/lib/input_validation.py" fastp-json "$WORK_DIR/fastp.json" >/dev/null
   promote_qc_outputs \
@@ -194,8 +211,7 @@ else
     --out1 "$WORK_DIR/R1.fastq.gz" --out2 "$WORK_DIR/R2.fastq.gz" \
     --detect_adapter_for_pe --correction --overlap_len_require 30 \
     "${FASTP_COMMON[@]}"
-  python3 "${SCRIPTS_ROOT}/lib/input_validation.py" fastq "$WORK_DIR/R1.fastq.gz" \
-    --mate "$WORK_DIR/R2.fastq.gz" >/dev/null
+  require_qc_reads "$WORK_DIR/R1.fastq.gz" --mate "$WORK_DIR/R2.fastq.gz"
   [[ -s "$WORK_DIR/fastp.html" ]] || log_error "fastp não gerou relatório HTML válido."
   python3 "${SCRIPTS_ROOT}/lib/input_validation.py" fastp-json "$WORK_DIR/fastp.json" >/dev/null
   promote_qc_outputs \

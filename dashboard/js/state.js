@@ -4,6 +4,40 @@ function isPlainObject(value) {
 }
 
 export const ACTIVE_JOB_STORAGE_KEY = "genein.activeJob.v1";
+const WIZARD_STORAGE_KEY = "genein.wizard.v1";
+const WIZARD_DRAFT_FIELDS = [
+  "step", "database", "dbQuery", "sample", "assembler", "kmer", "hostMode", "hostName",
+  "hostIndexPrefix", "qcAdapterR1", "qcAdapterR2", "label", "role", "batchId", "expectedTarget",
+  "competitionEnabled", "competitionDb", "competitionLabels", "remappingEnabled",
+  "remappingReference", "remappingIndex", "libraryMode",
+];
+
+function wizardDraft(value) {
+  const draft = {};
+  for (const key of WIZARD_DRAFT_FIELDS) {
+    const field = value?.[key];
+    if (key === "step") {
+      if (Number.isInteger(field) && field >= 0 && field <= 5) draft.step = field;
+    } else if (typeof field === "string" || typeof field === "boolean" || field === null) {
+      draft[key] = field;
+    }
+  }
+  return draft;
+}
+
+export function loadWizardDraft(storage = globalThis.sessionStorage) {
+  try {
+    return wizardDraft(JSON.parse(storage?.getItem(WIZARD_STORAGE_KEY) || "null"));
+  } catch (_) {
+    return {};
+  }
+}
+
+export function persistWizardDraft(wizard, storage = globalThis.sessionStorage) {
+  try {
+    storage?.setItem(WIZARD_STORAGE_KEY, JSON.stringify(wizardDraft(wizard)));
+  } catch (_) {}
+}
 
 export const OPTIONAL_EVIDENCE_DEFAULTS = {
   competitionEnabled: null, competitionDb: null, competitionLabels: null,

@@ -211,6 +211,7 @@
 .gi-masthead .gi-btn--primary { background: var(--cyan); color: var(--petrol); }
 .gi-masthead .gi-btn--primary:hover { background: var(--on-petrol); }
 .gi-masthead .gi-btn--quiet { color: var(--on-petrol); }
+.gi-masthead a[href="/help"] { color: var(--on-petrol); }
 .gi-masthead :focus-visible { outline-color: var(--pollen); }
 @media (max-width: 720px) { .gi-masthead { grid-template-columns: 1fr; } .gi-masthead__img { min-height: 140px; order: -1; } .gi-masthead__text { padding: var(--space-4) var(--space-2); } .gi-masthead__text h1 { font-size: 32px; line-height: 36px; } }
 

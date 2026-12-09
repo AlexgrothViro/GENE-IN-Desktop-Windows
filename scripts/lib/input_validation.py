@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import argparse
 import gzip
+from contextlib import closing
+from itertools import zip_longest
 import json
 import re
 import sys
@@ -66,11 +68,11 @@ def _open_text(path: Path) -> TextIO:
     return path.open("r", encoding="utf-8", errors="strict")
 
 
-def _corrupt_fastq(path: Path) -> ValueError:
+def _corrupt_fastq(path: Path | str) -> ValueError:
     return ValueError(f"{CORRUPT_FASTQ} ({path})")
 
 
-def _read_fastq_record(handle: TextIO, path: Path, record_no: int):
+def _read_fastq_record(handle: TextIO, path: Path | str, record_no: int):
     lines = [handle.readline() for _ in range(4)]
     if not any(lines):
         return None
@@ -83,66 +85,88 @@ def _read_fastq_record(handle: TextIO, path: Path, record_no: int):
         raise ValueError(f"FASTQ inválido em {path}, registro {record_no}: terceira linha deve iniciar com '+'. Corrija o registro ou importe novamente o FASTQ original.")
     if not sequence:
         raise ValueError(f"Sequência vazia em {path}, registro {record_no}. Corrija o registro ou importe novamente o FASTQ original.")
+    if not re.fullmatch(r"[ACGTURYSWKMBDHVNacgturyswkmbdhvn]+", sequence):
+        raise ValueError(f"Símbolo incompatível na sequência FASTQ em {path}, registro {record_no}. Confira o arquivo original.")
     if len(sequence) != len(quality):
         raise ValueError(f"Sequência/qualidade com tamanhos diferentes em {path}, registro {record_no}. Corrija o registro ou importe novamente o FASTQ original.")
-    return header[1:].split()[0], sequence
+    names = header[1:].split(maxsplit=2)
+    if not names:
+        raise ValueError(f"Identificador FASTQ ausente em {path}, registro {record_no}.")
+    return names[0], sequence, header, quality
 
 
 def _pair_id(value: str) -> str:
     return re.sub(r"(?:[/._][12])$", "", value)
 
 
-def iter_fastq(path: Path) -> Iterator[tuple[str, str]]:
-    """Stream validated reads, including gzip and an empty post-filter file."""
+def _mate_number(record, label, record_no):
+    name, _, header, _ = record
+    suffix = re.search(r"/([12])$", name)
+    fields = header.split(maxsplit=2)
+    casava = re.fullmatch(r"([12]):[YN]:\d+:\S*", fields[1]) if len(fields) > 1 else None
+    if suffix and casava and suffix[1] != casava[1]:
+        raise ValueError(f"Identificadores de mate contraditórios em {label}, registro {record_no}.")
+    return (suffix or casava)[1] if suffix or casava else None
+
+
+def _validate_pair(left, right, labels, record_no):
+    for record, label, expected in zip((left, right), labels, ("1", "2")):
+        declared = _mate_number(record, label, record_no)
+        if declared is not None and declared != expected:
+            if left == right:
+                raise ValueError(f"FASTQ duplicado: {labels[0]} e {labels[1]} têm o mesmo membro no registro {record_no}.")
+            raise ValueError(f"{label} contém leituras marcadas como R{declared}, registro {record_no}. Confira a ordem R1/R2.")
+
+
+def _fastq_records(path, label):
     try:
         with _open_text(path) as handle:
             record_no = 1
             while True:
-                record = _read_fastq_record(handle, path, record_no)
+                record = _read_fastq_record(handle, label, record_no)
                 if record is None:
                     return
                 yield record
                 record_no += 1
     except (UnicodeDecodeError, EOFError, OSError, zlib.error) as exc:
-        raise _corrupt_fastq(path) from exc
+        raise _corrupt_fastq(label) from exc
 
 
-def validate_fastq(path: Path, mate: Path | None = None) -> int:
-    if not path.is_file() or path.stat().st_size == 0:
-        raise ValueError(f"FASTQ ausente ou vazio: {path}")
-    if mate is not None and (not mate.is_file() or mate.stat().st_size == 0):
-        raise ValueError(f"FASTQ mate ausente ou vazio: {mate}")
+def iter_fastq(path: Path) -> Iterator[tuple[str, str]]:
+    """Stream validated reads, including gzip and an empty post-filter file."""
+    for name, sequence, _, _ in _fastq_records(path, path):
+        yield name, sequence
+
+
+def validate_fastq(path: Path, mate: Path | None = None, *, labels=None) -> int:
+    labels = labels or (str(path), str(mate))
+    files = (path,) if mate is None else (path, mate)
+    for file, label in zip(files, labels):
+        if not file.is_file() or (file.stat().st_size == 0):
+            raise ValueError(f"FASTQ ausente ou vazio: {label}")
 
     count = 0
-    try:
-        with _open_text(path) as first:
-            second = _open_text(mate) if mate is not None else None
-            try:
-                while True:
-                    left = _read_fastq_record(first, path, count + 1)
-                    if second is None:
-                        if left is None:
-                            break
-                        count += 1
-                        continue
-                    right = _read_fastq_record(second, mate, count + 1)
-                    if left is None and right is None:
-                        break
+    with closing(_fastq_records(path, labels[0])) as first:
+        if mate is None:
+            count = sum(1 for _ in first)
+        else:
+            if path.samefile(mate):
+                raise ValueError(f"FASTQ duplicado: {labels[0]} e {labels[1]} apontam para o mesmo arquivo.")
+            identical = True
+            with closing(_fastq_records(mate, labels[1])) as second:
+                for count, (left, right) in enumerate(zip_longest(first, second), start=1):
                     if left is None or right is None:
-                        raise ValueError(f"FASTQ pareado com numero de reads diferente: {path} / {mate}")
-                    if right is not None and _pair_id(left[0]) != _pair_id(right[0]):
-                        raise ValueError(
-                            f"IDs de reads nao pareados no registro {count + 1}: "
-                            f"{left[0]} != {right[0]}"
-                        )
-                    count += 1
-            finally:
-                if second is not None:
-                    second.close()
-    except (UnicodeDecodeError, EOFError, OSError, zlib.error) as exc:
-        raise _corrupt_fastq(path) from exc
+                        raise ValueError(f"FASTQ pareado com numero de reads diferente: {labels[0]} / {labels[1]}")
+                    matches = _pair_id(left[0]) == _pair_id(right[0])
+                    if not matches:
+                        raise ValueError(f"IDs de reads nao pareados no registro {count}: {left[0]} != {right[0]}")
+                    _validate_pair(left, right, labels, count)
+                    identical = identical and left == right
+            if count and identical:
+                raise ValueError(f"FASTQ duplicado: {labels[0]} e {labels[1]} têm os mesmos registros.")
+
     if count == 0:
-        raise ValueError(f"FASTQ sem registros: {path}")
+        raise ValueError(f"FASTQ sem registros: {labels[0]}")
     return count
 
 
@@ -220,6 +244,7 @@ def main() -> int:
     fastq.add_argument("--mate", type=Path)
     fastp_json = sub.add_parser("fastp-json")
     fastp_json.add_argument("path", type=Path)
+    fastp_json.add_argument("--reads-after", action="store_true")
     fasta = sub.add_parser("fasta")
     fasta.add_argument("path", type=Path)
     args = parser.parse_args()
@@ -233,8 +258,8 @@ def main() -> int:
         elif args.command == "fastq":
             print(validate_fastq(args.path, args.mate))
         elif args.command == "fastp-json":
-            validate_fastp_json(args.path)
-            print(args.path)
+            qc = validate_fastp_json(args.path)
+            print(qc["summary"]["after_filtering"]["total_reads"] if args.reads_after else args.path)
         else:
             print(validate_fasta(args.path))
         return 0

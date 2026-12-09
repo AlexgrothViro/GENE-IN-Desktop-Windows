@@ -443,3 +443,10 @@ O aceite cobre a reinstalação pelo NSIS e a abertura após reboot com os dados
 ### Recibo individual no Histórico da candidata 0.1.8
 
 A cópia de código registra o recibo individual no snapshot e oferece o download pelo Histórico quando o arquivo existe. O teste com arquivos fictícios conferiu os bytes e o SHA-256 no manifesto. Uma execução sem recibo continua aparecendo sem esse link. O teste do adaptador de estado parcial passou separadamente. A alteração aguarda verificação na interface de um instalador recompilado.
+
+### 09/12/2026 — correções da auditoria de usabilidade
+
+- A importação confere a ordem dos mates quando marcada nos cabeçalhos, rejeita cópias do mesmo conteúdo e informa o arquivo em que encontrou corrupção. O upload aceita nomes acentuados, informa o limite do envio inteiro e impede seleção simultânea de ZIP e par. As importações do mesmo identificador usam o mesmo lock por amostra.
+- O assistente guarda o rascunho na sessão, corrige o atalho para o conteúdo e valida entradas do formulário antes de iniciar o job. O acompanhamento informa falta de atualizações e preserva o comando de cancelamento. A causa do bloqueio intermitente do SPAdes no WSL permanece em investigação.
+- O laudo identifica o montador selecionado e o estado registrado do decoy. Cada download leva o identificador da execução. O painel oculta o FASTA vazio de montagem. Quando todas as leituras são descartadas, o job termina no QC e guarda os relatórios de diagnóstico como saídas parciais.
+- A preparação opcional do Builder só registra sucesso após a verificação e preserva o prefixo interrompido ao repetir. A interface aponta para a tela de preparação quando o Builder está indisponível. O adaptador desta versão reconhece o 1.0.2 incluído e recusa o wheel avulso 1.1.0. Os testes do Builder usam a verificação de versão real e processos fictícios para as falhas de preparação.

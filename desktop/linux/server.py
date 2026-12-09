@@ -33,15 +33,30 @@ from dashboard.server import _ensure_config_env, _windows_listener_ports
 from dashboard.jobs import jobs, jobs_lock, ACTIVE_JOB_STATES, request_job_cancellation, terminate_process_group, launch_claimed_job
 from dashboard.jobs import EVIDENCE_SERVICE
 from dashboard.jobs import resolve_history_file
-from input_validation import validate_sample_id
+from input_validation import validate_run_id, validate_sample_id
 from dashboard.config import get_preflight_status
 REGISTRY = None
 RECOVERED = []
 
 
 def desktop_preflight_status():
-    bundle = os.environ.get('GENEIN_BUNDLE_DIR') or str(Path(sys.executable).parents[2])
-    return dashboard_status(get_preflight_status(), check_desktop_dependencies(ROOT, bundle))
+    bundle = Path(os.environ.get('GENEIN_BUNDLE_DIR') or Path(sys.executable).parents[2])
+    status = dashboard_status(get_preflight_status(), check_desktop_dependencies(ROOT, bundle))
+    prefix = bundle / 'builder-env'
+    binary = prefix / 'bin'
+    status['builder_available'] = False
+    if (prefix / '.builder-ready').is_file() and all(
+        (binary / name).is_file() and os.access(binary / name, os.X_OK)
+        for name in ('genein-builder', 'minimap2', 'megahit')
+    ):
+        try:
+            check = subprocess.run([sys.executable, str(ROOT / 'scripts/pipeline/assemblers/builder_adapter.py'), 'check'],
+                                   env={**os.environ, 'GENEIN_BUILDER_BIN': str(binary / 'genein-builder')},
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+            status['builder_available'] = check.returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return status
 
 
 def results_directory(value, root=ROOT, work=None):
@@ -227,8 +242,9 @@ class DesktopHandler(DashboardHandler):
 
     @answers_bad_request
     def send_graded_report(self, query):
+        run_id = validate_run_id(query.get('run', [''])[0])
         try:
-            result = annotated(EVIDENCE_SERVICE, query.get('run', [''])[0])
+            result = annotated(EVIDENCE_SERVICE, run_id)
         except ValidationPending as pending:
             # 409, not 400: the request is right, the run is not ready yet.
             return json_response(self, 409, {'error': str(pending), 'status': 'VALIDATION_PENDING'})
@@ -238,7 +254,7 @@ class DesktopHandler(DashboardHandler):
         self.send_response(200)
         self.send_header('Content-Type', 'text/markdown; charset=utf-8')
         self.send_header('Content-Length', str(len(content)))
-        self.send_header('Content-Disposition', 'attachment; filename="laudo-evidencia.md"')
+        self.send_header('Content-Disposition', f'attachment; filename="laudo-evidencia-{run_id}.md"')
         self.end_headers()
         return self.wfile.write(content)
 
@@ -320,6 +336,9 @@ class DesktopHandler(DashboardHandler):
             status = desktop_preflight_status()
             if not status['ok']:
                 return json_response(self, 409, {'error': status['summary'], 'preflight': status})
+            if (params or {}).get('assembler') == 'builder' and not status['builder_available']:
+                return json_response(self, 409, {'error': 'O Gene-In Builder precisa ser preparado. Abra Gene-In → Ambiente e importação de arquivos ou escolha outro montador.',
+                                                 'code': 'BUILDER_UNAVAILABLE'})
         if action == 'import_sample':
             sample = str((params or {}).get('sample', ''))
             if sample and sample_exists(sample):

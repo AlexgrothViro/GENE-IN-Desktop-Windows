@@ -128,7 +128,7 @@ def render_details(run_dir: str | Path, data: dict) -> str:
         f"| HSPs | {hsp_count} | todos os HSPs na tabela; elegíveis: {eligible_count}, rejeitados: {rejected_count} |",
         f"| Loci | {locus_count} | linhas de `locus_evidence.tsv` |",
         f"| Accessions de referência | {len(accessions)} | sseqid distintos; não somar como genomas recuperados |",
-        f"| Montador(es) registrado(s) | {', '.join(assembler_methods) if assembler_methods else 'NOT_RECORDED'} | campo `assembly_method` das queries alinhadas |",
+        f"| Montadores identificados nos alinhamentos | {', '.join(assembler_methods) if assembler_methods else 'Nenhum identificado nas consultas alinhadas'} | campo `assembly_method` das consultas alinhadas |",
         f"| Candidatos retidos para avaliação posterior | {len(candidates)} | seleção final: NÃO EXECUTADA neste classificador |",
         "| Excluídos por gates de promoção | não avaliado | nenhum gate de promoção foi executado; zero não é contagem medida |",
         "",

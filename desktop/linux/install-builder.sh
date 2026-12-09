@@ -16,25 +16,32 @@ micromamba="$bundle_dir/bin/micromamba"
 [[ -s "$lock" && -d "$builder_source/src" ]] || { echo 'Pacote do Builder ausente nesta instalação.' >&2; exit 2; }
 [[ -x "$micromamba" ]] || { echo "micromamba não encontrado em $micromamba. Repare o ambiente do Gene-In." >&2; exit 2; }
 
-# Um prefixo interrompido fica guardado, nunca apagado em silêncio.
-if [[ -e "$target" && ! -x "$target/bin/minimap2" ]]; then
+exec {lock_fd}>"$bundle_dir/.builder-install.lock"
+flock "$lock_fd"
+
+verify_builder() {
+  local tool
+  for tool in genein-builder minimap2 megahit; do
+    [[ -x "$target/bin/$tool" ]] || { echo "Ferramenta ausente no ambiente do Builder: $tool" >&2; return 2; }
+  done
+  GENEIN_BUILDER_BIN="$target/bin/genein-builder" PATH="$target/bin:$PATH" \
+    "$bundle_dir/env/bin/python" "$source_dir/scripts/pipeline/assemblers/builder_adapter.py" check
+}
+
+if [[ -f "$target/.builder-ready" ]] && verify_builder; then
+  echo '[OK] Gene-In Builder disponível como opção de montador no painel.'
+  exit 0
+fi
+
+# Preserve a preparação incompleta ou incompatível para diagnóstico.
+if [[ -e "$target" ]]; then
   mv "$target" "$target.interrupted.$(date +%s%N)"
 fi
 
-if [[ ! -f "$target/.builder-ready" ]]; then
-  echo '[INFO] Baixando MEGAHIT 1.2.9 e minimap2 2.28 (cerca de 220 MB). O ambiente do Gene-In não é alterado.'
-  MAMBA_ROOT_PREFIX="${MAMBA_ROOT_PREFIX:-$HOME/micromamba}" \
-    "$micromamba" create --yes --prefix "$target" --file "$lock"
-  # O Builder é Python puro e sem dependências: instala sem tocar na rede.
-  "$target/bin/python" -m pip install --no-build-isolation --no-deps --no-index "$builder_source"
-  touch "$target/.builder-ready"
-fi
-
-for tool in genein-builder minimap2 megahit; do
-  [[ -x "$target/bin/$tool" ]] || { echo "Ferramenta ausente no ambiente do Builder: $tool" >&2; exit 2; }
-done
-
-# Confere a versão e o contrato pelo próprio adaptador, sem montar sequências.
-GENEIN_BUILDER_BIN="$target/bin/genein-builder" PATH="$target/bin:$PATH" \
-  "$bundle_dir/env/bin/python" "$source_dir/scripts/pipeline/assemblers/builder_adapter.py" check
+echo '[INFO] Preparando o ambiente separado do Gene-In Builder.'
+MAMBA_ROOT_PREFIX="${MAMBA_ROOT_PREFIX:-$HOME/micromamba}" \
+  "$micromamba" create --yes --prefix "$target" --file "$lock"
+"$target/bin/python" -m pip install --no-build-isolation --no-deps --no-index "$builder_source"
+verify_builder
+touch "$target/.builder-ready"
 echo '[OK] Gene-In Builder disponível como opção de montador no painel.'

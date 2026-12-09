@@ -371,7 +371,12 @@ class WslRuntime {
   }
   async builderInstalled(){
     if(!this.state.ready||this.state.builder?.bundle!==this.state.bundle)return false;
-    return this.exec(['test','-f',this.state.bundle+'/builder-env/.builder-ready'],{onLog:()=>{}}).then(()=>true,()=>false);
+    return this.exec(['bash','-c',[
+      'bin="$2/builder-env/bin"',
+      'test -f "$2/builder-env/.builder-ready" || exit 2',
+      'for tool in genein-builder minimap2 megahit; do test -x "$bin/$tool" || exit 2; done',
+      'GENEIN_BUILDER_BIN="$bin/genein-builder" exec "$2/env/bin/python" "$1/scripts/pipeline/assemblers/builder_adapter.py" check',
+    ].join('\n'),'builder-check',this.state.source,this.state.bundle],{onLog:()=>{}}).then(()=>true,()=>false);
   }
   async cancelPrepare(){
     if(!this.busy||!this.state.prepareOperation)return {message:'Não há preparação ativa.'};
