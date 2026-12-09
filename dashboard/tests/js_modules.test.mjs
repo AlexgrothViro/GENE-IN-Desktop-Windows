@@ -165,10 +165,12 @@ test("results distinguish files that failed this app's validation from an analys
   assert.ok(unvalidated.some(text => text.startsWith("A análise terminou") && text.includes(message)));
   assert.ok(!unvalidated.some(text => text.includes("A análise não concluiu")));
   assert.ok(unvalidated.includes("Revalidar arquivos"));
+  assert.ok(unvalidated.includes("Finalizada") && !unvalidated.includes("Interrompida"));
 
   const failed = await texts("fixture-failed");
   assert.ok(failed.some(text => text.includes("A análise não concluiu")));
   assert.ok(!failed.includes("Arquivos não validados"));
+  assert.ok(failed.includes("Interrompida"));
 });
 
 test("recovery labels never turn a candidate into confirmed viral detection", () => {

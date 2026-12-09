@@ -848,7 +848,7 @@ export async function renderResults(store, selectedRunId = "") {
     root.append(statusPanel("empty", "Resultado de versão anterior", "Este registro não contém o conjunto atual de relatórios de evidência."));
   }
   root.append(h("section", { class: "gi-metrics", "aria-label": "Identificação da execução" }, [
-    metric("Execução", run.id), metric("Amostra", run.sample), metric(["failed", "cancelled"].includes(run.status) ? "Interrompida" : "Finalizada", formatDate(run.finished)),
+    metric("Execução", run.id), metric("Amostra", run.sample), metric(["failed", "cancelled"].includes(run.status) && !UNVALIDATED_RUN_STATUSES.has(run.compatibilityStatus) ? "Interrompida" : "Finalizada", formatDate(run.finished)),
   ]));
   const actions = h("div", { class: "gi-btnrow" });
   if (["failed", "cancelled"].includes(run.status) && run.sample) actions.append(button("Revisar e reexecutar", () => reviewRerun(store, run), "secondary"));

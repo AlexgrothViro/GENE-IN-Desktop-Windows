@@ -2,6 +2,56 @@
 
 A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
 
+## 09/12/2026 — achado 7: o Motor abre as execuções do Desktop
+
+O autor pediu a correção do achado 7 com teste e registro. Revisões de partida: Desktop `3138afa`, Motor `ddca3aa`. Não é mudança científica: nenhum parâmetro, limiar ou regra de decisão mudou. Mudaram a leitura de arquivos no Motor e a mensagem da página nos dois.
+
+### Mudanças
+
+| Onde | Antes | Agora | Motivo |
+|---|---|---|---|
+| Motor: leitura das tabelas (`common.iter_tsv`, `validate_run_artifacts.py`, `evidence_dashboard.py`, `evidence_analytics.py`, `report_details.py`, `apply_control_status.py`, `export_evidence.py`, leitor do grafo de evidências) | Só `.tsv`. A execução do Desktop era recusada com `missing or empty artifact: fragment_evidence.tsv` | `.tsv` ou `.tsv.gz`, com o mesmo código do Desktop. O Motor continua gravando `.tsv` | O Desktop grava `fragment_evidence`, `hsp_evidence` e as tabelas brutas do BLAST compactadas |
+| Os dois: download de tabela pelo painel (`handler.py`) | Um `.tsv.gz` sairia como `text/plain` | `application/gzip`, em anexo | Bytes gzip não devem abrir como texto |
+| Os dois: página de resultados (`adapters.js`, `operational.js`) | Execução recusada pela validação aparecia como "Execução: Falha — A análise não concluiu" e "Interrompida" | "Arquivos não validados: a análise terminou, mas os arquivos não passaram na validação deste aplicativo", com a mensagem da validação, o botão Revalidar arquivos e a data como "Finalizada". A falha real continua com "A análise não concluiu" | A mensagem antiga era falsa e levava a reexecutar sem necessidade |
+
+O cache de otimização da validação no Motor (`optimization_pipeline.py`) não foi alterado: ele só roda sobre execuções do próprio Motor, que gravam `.tsv`. A versão do Desktop desse arquivo também tem uma diferença de regra (`analysis_recovered`), que não é de formato e fica fora deste achado.
+
+A receita do ambiente não mudou, e nenhum script com hash na receita foi alterado.
+
+### Testes que falham na revisão anterior
+
+- **Motor, contra `ddca3aa`:** 4 testes Python falham e passam depois.
+  - `test_evidence_analytics.py`: tabela analítica `.tsv.gz` (copiado do Desktop) e `test_desktop_layout_with_compressed_evidence_tables_is_read`, com `fragment_evidence` e `hsp_evidence` compactadas como o Desktop grava.
+  - `test_validate_run_artifacts_headers.py`: cabeçalho de `hsp_evidence.tsv.gz`.
+  - `tests/evidence_graph/test_mapper.py`: grafo com `fragment_evidence.tsv.gz`.
+- **Motor, reclassificação do lote:** `test_audit_20261202.py` ganhou o teste da tabela de fragmentos compactada, copiado do Desktop. A checagem de texto do mesmo arquivo foi ajustada para a leitura das duas formas.
+- **Os dois, página:** "results distinguish files that failed this app's validation from an analysis that did not finish" (`js_modules.test.mjs`) falha com o `adapters.js` e o `operational.js` anteriores, nos dois repositórios.
+- **Desktop:** recebeu o mesmo teste da execução com tabelas compactadas. Ele passa também antes da mudança, porque o Desktop já lia `.gz`; serve para manter os dois iguais.
+
+### Painel cruzado repetido
+
+`painel_cruzado.sh` agora confere também a mensagem da página e o download da tabela de fragmentos. Mesmas 16 execuções de cada aplicativo da rodada anterior; Desktop `bb9e10c`, Motor `3c1a857`.
+
+| Painel | Execuções de | Validação | Tabelas do explorador | Página | Download de fragmentos |
+|---|---|---|---|---|---|
+| Desktop | Desktop (controle) | 16 de 16 | 16 de 16 | Sem erro; "A análise não concluiu" em 0 | 200, `application/gzip` |
+| Desktop | Motor | 16 de 16 | 16 de 16 | Sem erro | 200, `text/plain` |
+| Motor | Motor (controle) | 16 de 16 | 16 de 16 | Sem erro | 200, `text/plain` |
+| Motor | Desktop | **16 de 16** (antes 0) | **16 de 16** (antes 0) | Sem erro; "A análise não concluiu" em 0 (antes 3 de 3) | 200, `application/gzip` |
+
+- **Mesma leitura nos dois painéis:** para cada produtor, os dois leitores dão o mesmo status, veredito, `unique_templates`, contagem de linhas das 7 tabelas, artefatos ausentes e comparação. Foram 0 diferenças nas 32 leituras.
+- **Mensagem nova no navegador (Motor `1ee4117`):** numa cópia descartável, o `fragment_evidence.tsv.gz` de S1 (Desktop) foi apagado e a execução aberta no painel do Motor. A página mostrou "Arquivos não validados" com a mensagem da validação, Revalidar arquivos e "Finalizada", sem "A análise não concluiu".
+
+### Suítes
+
+- **Motor:** pytest em `scripts/tests` e `tests`: 941 passaram, 4 pulados. Painel (`node --test`): 36 passaram. shellcheck sem aviso.
+- **Desktop:** pytest em `scripts/tests` e `tests`: 976 passaram, 3 pulados. `unittest` de `desktop/tests`: 81 OK. `npm test`: 57 passaram, 11 pulados. Painel: 40 passaram. shellcheck sem aviso em `painel_cruzado.sh`.
+
+### Limites
+
+- Dados sintéticos; no navegador, 3 páginas por combinação e 1 página com arquivo removido.
+- Lotes (`batch_evidence.json`) do Desktop não foram abertos no painel do Motor. A leitura de `fragment_evidence.tsv.gz` na reclassificação do lote tem teste próprio.
+
 ## 09/12/2026 — painel de cada aplicativo abrindo as execuções do outro
 
 O autor pediu este teste depois da correção do achado 6. Revisões: Desktop `e701693`, Motor `ddca3aa`. Nada no código foi alterado nesta rodada.
@@ -30,7 +80,7 @@ O autor pediu este teste depois da correção do achado 6. Revisões: Desktop `e
 
 - **Causa:** o Desktop grava `fragment_evidence`, `hsp_evidence` e as tabelas brutas do BLAST como `.tsv.gz`, a economia de disco que só o Desktop tem. A validação de artefatos e o painel do Motor procuram só `.tsv` e recusam a execução com `missing or empty artifact: fragment_evidence.tsv` e `hsp_evidence.tsv`.
 - **Efeito:** a execução está completa e o documento de evidência é aceito pelo validador do Motor (rodada anterior). Mesmo assim, o painel diz que a análise não concluiu, o que é falso. Não há perda de dado nem veredito errado, mas o usuário é levado a crer que precisa reexecutar.
-- **Correção possível:** levar ao Motor a leitura de `.tsv.gz` que o Desktop já tem. Ela fica em `validate_run_artifacts.py`, `evidence_dashboard.py`, `evidence_analytics.py`, `report_details.py`, `apply_control_status.py`, no leitor do grafo de evidência e no cache de otimização. A mensagem de falha também deveria distinguir "formato não reconhecido" de "análise não concluída". Não foi aplicada nesta rodada.
+- **Correção possível:** levar ao Motor a leitura de `.tsv.gz` que o Desktop já tem. Ela fica em `validate_run_artifacts.py`, `evidence_dashboard.py`, `evidence_analytics.py`, `report_details.py`, `apply_control_status.py`, no leitor do grafo de evidência e no cache de otimização. A mensagem de falha também deveria distinguir "formato não reconhecido" de "análise não concluída". Não foi aplicada nesta rodada; foi aplicada na rodada seguinte (seção acima).
 
 ### Observações do teste
 
