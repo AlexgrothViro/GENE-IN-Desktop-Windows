@@ -2,6 +2,72 @@
 
 A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
 
+## 09/12/2026 — correções da comparação Desktop × Motor
+
+O autor pediu para corrigir os achados 1 a 5 da comparação (seção abaixo). Cada achado tem um teste que o reproduz e o registro de antes, depois e motivo.
+
+- Base: Desktop `59f05e0`, Motor `457873e`.
+- As correções do Motor copiam o código do Desktop, sem reescrever.
+- O achado 6 (contratos de documento) continua só registrado.
+
+### Antes, depois e motivo
+
+| # | Onde | Antes | Depois | Motivo |
+|---|---|---|---|---|
+| 1 | Motor, `aggregate_hsps.py` | O `sseqid` guardava o invólucro do NCBI (`ref\|NC_900001.1\|`). O remapeamento abortava e os hits ficavam sem rótulo. | `canonical_subject_id` (mesmo código do Desktop) converte para `accession.version` os invólucros `ref`, `gb`, `emb`, `dbj`, `tpg`, `tpe` e `tpd`, com ou sem `gi\|N\|`. Identificadores próprios com `\|` ficam intactos, e os campos brutos do BLAST continuam em `raw_fields`. | Os rótulos, o FASTA e o índice do Bowtie2 usam `accession.version`. |
+| 2 | Motor, `collect_batch_metrics.py` | O numerador do controle positivo era o maior suporte entre todos os candidatos da biblioteca. | Só contam os loci do alvo declarado, pelo identificador da referência ou pelo táxon do painel. Sem eles, o suporte é `NA` e o controle fica `NOT_QUALIFIED`. | Declarado para um vírus ausente, o positivo saía `QUALIFIED` com o suporte de outro vírus. |
+| 3 | Motor, `collect_batch_metrics.py` e `evaluate_controls.py` | Suporte não medido, gravado como `0` no documento, entrava no lote como RPM 0. A amostra ficava `CONTROL_NOT_DETECTED`. | O coletor só lê o suporte com status `SUPPORT_AVAILABLE`; nos outros casos grava `NA`. Com `NA`, o avaliador dá `NOT_EVALUATED` (`MISSING_NORMALIZED_READ_SUPPORT`) e não calcula razão. A codificação do documento do Motor (`0` para métrica não medida) não muda. | Um zero que não foi medido aprovava o controle. A amostra suja S2, sem reads, terminava `DETECTED`. |
+| 4 | Motor, `sample_steps.sh` | O AWK do resgate tomava o spot `.1`/`.2` do SRA como marca do mate: 10 registros, 8 cabeçalhos únicos. A checagem de unicidade abortava o resgate. | `rescue_fastq_to_fasta.py` (o mesmo do Desktop) separa os mates pelo arquivo ou pela descrição do FASTQ e preserva o spot. A unicidade dos `qseqid` é conferida no FASTA temporário, antes de ele substituir o definitivo. A mensagem do Motor para resgate vazio foi mantida. | Todo arquivo pareado do SRA tem os spots 1 e 2. |
+| 5 | Desktop e Motor, `collect_batch_metrics.py` | Um negativo sem locus do alvo recebia `NA`. Uma amostra com 58 RPM medidos e negativo limpo ficava `NOT_EVALUATED`. | Os negativos somam todos os loci do alvo com suporte medido, candidatos e exploratórios. Sem locus do alvo, o negativo conta `0` medido só se `blast_search_complete` for `true` na proveniência e a etapa `read_remapping` estiver `done` em `run_state.json`. Sem isso, continua `NA`. Amostras e positivos continuam contando só os candidatos. | O negativo limpo é o lote bom mais comum. A ausência só vale como medida quando a busca e o remapeamento rodaram. Contar os loci exploratórios no negativo é mais conservador: um hit curto, ou com melhor hit fora do alvo, que tenha reads medidas no negativo agora pesa contra a amostra. |
+
+A regra 5 é científica e está registrada também em `MUDANCAS_CIENTIFICAS.md`. A nota de RPM do laudo (`graded_evidence.py`) passou a dizer quando o negativo sem locus do alvo conta como zero. Nenhum limiar, perfil, busca ou alinhamento mudou. Também não mudaram a revisão científica (`scientific_review_20261202_v1`) e a receita do ambiente, porque nenhum script listado em `sources` mudou. A decisão de criar uma revisão científica nova para a regra 5 fica com o autor.
+
+### Testes que reproduzem
+
+| Teste | No código anterior | Com a correção |
+|---|---|---|
+| Desktop, `scripts/tests/evidence/test_batch_control_support.py` (6) | 2 falham: zero medido no negativo limpo e locus exploratório no negativo | 6 passam |
+| Motor, o mesmo arquivo | 6 falham. O coletor antigo recusa suporte `null` e não separa os alvos | 6 passam |
+| Motor, `test_ncbi_subject_identity.py` (2) | Não carrega: `canonical_subject_id` não existe | 2 passam |
+| Motor, `test_rescue_fastq_to_fasta.py` (14) | Não carrega: o conversor não existe. A checagem do `sample_steps.sh` recusa o padrão `[.][12]` do AWK | 14 passam |
+| Motor, `test_etapa5_artifacts_metrics.py` | Esperava RPM 0 sem candidato e erro com `NA` | Trocado pela versão do Desktop (sem o bloco de `desktop/package.json`). Passa com `tests/test_batch.py`, o lote real |
+
+`comparacao-motor/sra_rescue.sh` agora roda os três conversores sobre os mesmos FASTQs do SRA: o AWK do Motor em `457873e` deu 8 cabeçalhos únicos em 10, o conversor novo do Motor deu 10 em 10, com FASTA idêntico ao do Desktop.
+
+### Comparação repetida
+
+Rodada com os mesmos scripts, semente e ferramentas da seção abaixo. O `resumo.json` foi atualizado.
+
+- **Cenários (8 × 2 bancos):**
+  - Com IDs locais, nada mudou em relação à rodada anterior.
+  - Com accessions do NCBI, o Motor agora termina S1 e S3, que antes abortavam, e o S7 dá `NO_SIGNAL`, que antes dava `REVIEW`. Os 16 vereditos são iguais nos dois, e as 9 tabelas são idênticas em todos.
+  - Sobram diferenças de documento sem efeito no veredito: suporte e cobertura não medidos (`null` no Desktop, `0` no Motor, o achado 6), o texto das ressalvas e o domínio de validação, que só existe no Desktop.
+- **Lotes:** as tabelas de métricas e de controles são idênticas byte a byte entre os dois repositórios.
+
+| Lote | Antes, Desktop | Antes, Motor | Depois, nos dois |
+|---|---|---|---|
+| `certo`: amostra S2, sem reads | Amostra `NOT_EVALUATED`, veredito `REVIEW` | Amostra `CONTROL_NOT_DETECTED`, veredito `DETECTED` | Amostra `NOT_EVALUATED`, veredito `REVIEW` |
+| `alvo_errado`: positivo declarado para o vírus vizinho | Positivo `NA`, `NOT_QUALIFIED` | Positivo 58 RPM, `QUALIFIED` | Positivo `NA`, `NOT_QUALIFIED` |
+| `ideal`: amostra com 58 RPM e negativo limpo | Amostra `NOT_EVALUATED` | Amostra `CONTROL_NOT_DETECTED` | Amostra `CONTROL_NOT_DETECTED` (58 contra 0 RPM) |
+
+### Verificação
+
+Ferramentas instaladas como na rodada anterior: BLAST+ 2.12.0, Bowtie2 2.5.2 e samtools 1.19.2 do Ubuntu, além do BLAST+ 2.17.0 no `PATH`.
+
+| Verificação | Desktop | Motor |
+|---|---|---|
+| `pytest scripts/tests tests` | 971 passaram, 3 ignorados (antes 965) | 932 passaram, 4 ignorados (antes 909) |
+| `unittest desktop/tests` | 81 OK | — |
+| `npm test` (desktop) | 57 passaram, 11 ignorados | — |
+| `node --test dashboard/tests` | 38 passaram | — |
+| `shellcheck --severity=warning` e `bash -n` | scripts de `comparacao-motor/` sem aviso | `sample_steps.sh` sem aviso |
+
+### Limites
+
+- Continuam os limites da comparação: dados sintéticos de um alvo e uma semente, Bowtie2 e samtools fora das versões fixadas e o lote rodado pelos scripts. Somam-se a eles o `tests/test_batch.py` do Motor e o `test_etapa5` dos dois.
+- Nenhum dado real foi reprocessado. A regra 5 muda o resultado de lotes reais com negativo limpo, que antes ficavam `NOT_EVALUATED` e agora podem chegar a `DETECTED`. Vale repetir um lote real conhecido antes da entrega.
+- Achado 6 em aberto: os documentos de um repositório ainda não são lidos pelo outro.
+
 ## 09/12/2026 — comparação científica Desktop × Motor
 
 Comparação pedida pelo autor depois da revisão de `a4a2ec9`. Ela usou o Desktop em `964f6f2` e o Motor em `3c0771a` (branch do PR #1). Foi feita em duas partes: leitura do código científico regra a regra e execução das duas implementações com as mesmas entradas. Os scripts e o resumo estão em `comparacao-motor/`. Nada no código foi alterado nesta rodada.
@@ -68,6 +134,8 @@ Um deles falhava nos dois repositórios: `test_real_host_filter_drops_entire_pai
 | Motor (`scripts/tests` e `tests`) | 1 falha em `test_host_filter.py` | 909 passaram, 4 ignorados (fastp real e ferramentas do Builder) |
 
 ### Recomendações (não aplicadas nesta rodada)
+
+Aplicadas na rodada seguinte, registrada acima. O Motor manteve `0` no documento; o coletor do lote passou a ler só suporte medido.
 
 - **Motor:** levar as correções 1 a 4 do Desktop, cada uma com o teste que reproduz o achado.
   - Para o achado 3, é preciso decidir antes: o Motor adota `null` para métrica não medida, como o Desktop, ou o avaliador passa a recusar `0` sem medição.

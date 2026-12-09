@@ -6,7 +6,7 @@ Scripts que reproduzem a comparação registrada em `../RESULTADOS.md`. Os dados
 2. `run_all.sh` roda os cenários pela etapa de evidência de cada repositório.
 3. `compare.py SAIDA` compara as saídas: tabelas linha a linha, mais o veredito e o JSON da evidência.
 4. `batch_diff.sh` avalia os controles de lote de cada repositório sobre as próprias execuções e aplica o estado ao veredito.
-5. `sra_rescue.sh` compara a conversão do resgate com cabeçalhos do SRA.
+5. `sra_rescue.sh` compara a conversão do resgate com cabeçalhos do SRA: o trecho AWK do Motor antes da correção (lido da revisão `MOTOR_OLD_REF`, padrão `457873e`), o conversor atual do Motor e o do Desktop.
 
 Variáveis de ambiente:
 
@@ -17,4 +17,4 @@ Variáveis de ambiente:
 | `DESKTOP_VENV`, `MOTOR_VENV` | Ambiente Python com o pacote `genein` instalado de cada repositório |
 | `BLAST_BIN` | Pasta do BLAST+ |
 
-`resumo.json` traz o resultado da rodada registrada.
+`resumo.json` traz o resultado da última rodada registrada, depois das correções de 09/12/2026 (Desktop e Motor nas revisões citadas em `../RESULTADOS.md`).
