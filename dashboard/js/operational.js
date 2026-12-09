@@ -578,14 +578,15 @@ export async function renderTrack(store, rerender, requestedJobId = "") {
     const job = await getJSON(`/api/job/${encodeURIComponent(active.id)}`);
     const status = normalizeStatus(job.status);
     const cancelling = job.status === "cancelling";
+    const statusLabel = cancelling ? "Cancelamento solicitado" : jobLabel(status);
     const preparingDatabase = job.action === "build_db";
     const now = Date.now();
     const stageSignature = JSON.stringify(job.stage_status || []);
     const progressed = !active.lastProgressAt || job.output !== active.output || stageSignature !== active.stageSignature;
     const lastProgressAt = progressed ? now : active.lastProgressAt;
     const updated = persistActiveJob({ ...active, ...job, status, lastProgressAt, stageSignature });
-    store.set({ activeJob: updated, context: { job: jobLabel(status) } });
-    root.append(statusPanel(status, `Status técnico: ${cancelling ? "Cancelamento solicitado" : jobLabel(status)}`, `Tempo decorrido: ${elapsed(job.started_at || active.startedAt, job.finished_at || Date.now())}. Este painel descreve o job, não a evidência científica.`));
+    store.set({ activeJob: updated, context: { job: statusLabel } });
+    root.append(statusPanel(status, `Status técnico: ${statusLabel}`, `Tempo decorrido: ${elapsed(job.started_at || active.startedAt, job.finished_at || Date.now())}. Este painel descreve o job, não a evidência científica.`));
     if (cancelling) {
       root.append(statusPanel("warning", "Aguardando o processo encerrar", "Os arquivos já gravados permanecem disponíveis. Aguarde a confirmação do cancelamento antes de reexecutar."));
     } else if (status === "running" && now - lastProgressAt >= 5 * 60 * 1000) {
