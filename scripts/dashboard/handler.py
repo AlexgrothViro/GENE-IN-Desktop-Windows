@@ -584,6 +584,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 "failed_stage": state.get("failed_stage"),
                 "failure_type": state.get("failure_type") or job.get("failure_type"),
                 "failure_message": state.get("failure_message") or job.get("failure_message"),
+                "failure_details": job.get("failure_details"),
             })
         logger.warning("Rota GET não encontrada: %s", self.path)
         return self.send_error(HTTPStatus.NOT_FOUND, "Rota inválida")

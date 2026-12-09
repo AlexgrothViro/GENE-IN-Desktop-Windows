@@ -312,6 +312,16 @@ def classify_evidence_failure(output, returncode=None):
     return "TOOL_FAILURE"
 
 
+def database_limit_details(output):
+    for line in output:
+        warning = re.match(r"^\[AVISO\].*?— A consulta tem ([0-9]{1,15}) registros, acima do limite ([0-9]{1,15})\.", line)
+        if warning:
+            records, limit = map(int, warning.groups())
+            if records > limit > 0:
+                return {"records": records, "limit": limit}
+    return None
+
+
 def read_evidence_job_state(run_id):
     """Read only the requested run's state; unusable state is not completion evidence."""
     if not run_id:
@@ -1216,8 +1226,10 @@ def _run_job(job_id, action, params, leases):
                         raise RuntimeError("comparacao concluiu sem artefato promovido valido")
                     jobs[job_id]["run"] = comparison
             else:
-                failure_type = classify_evidence_failure(output_buf, rc)
+                database_limit = database_limit_details(output_buf) if action == "build_db" else None
+                failure_type = "DATABASE_LIMIT_EXCEEDED" if database_limit else classify_evidence_failure(output_buf, rc)
                 failure_message = {
+                    "DATABASE_LIMIT_EXCEEDED": "A consulta ultrapassou o limite de registros para preparar o banco.",
                     "MEMORY_EXHAUSTED": "Falta de memória durante o processamento. Libere memória antes de repetir.",
                     "PROCESS_KILLED": "Processo morto por SIGKILL. Pode ter sido encerrado pelo sistema por falta de memória ou por uma ação externa; confira o log do sistema.",
                     "PROCESS_TERMINATED": "Processo interrompido por SIGTERM (sinal de término externo).",
@@ -1227,6 +1239,8 @@ def _run_job(job_id, action, params, leases):
                     "failure_type": failure_type,
                     "failure_message": failure_message,
                 })
+                if database_limit:
+                    jobs[job_id]["failure_details"] = database_limit
                 if action in {"evidence_pipeline", "evidence_batch"}:
                     joined_output = "\n".join(output_buf)
                     explicit_stage = None

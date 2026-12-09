@@ -336,7 +336,7 @@ export async function renderNewAnalysis(store, rerender) {
       persistDatabase();
     });
     card.append(field("Banco de referência", select, "A seleção delimita a busca por homologia; não altera limiares científicos."));
-    card.append(field("Outro vírus / banco customizado — query NCBI", query, "Preencha para qualquer vírus fora da lista. Aceita qualquer query NCBI válida; obrigatório se escolher Outro vírus."));
+    card.append(field("Consulta do banco customizado no NCBI", query, "Obrigatória para um banco customizado. O Gene-In confere quantos registros a busca retorna antes de baixar o banco. A amostra é selecionada na próxima etapa."));
     card.append(h("p", { text: "Query é a expressão de busca no NCBI: [Organism] indica o organismo; OR combina alternativas; AND exige ambas as condições; refseq[filter] limita às referências RefSeq. A análise inclui relatórios e rastreabilidade das sequências candidatas." }));
     card.append(h("p", { text: "Bancos não acompanham o pacote. Preparar baixa referências do NCBI e cria índices locais; requer internet, espaço e tempo. Selecionar um banco não o prepara automaticamente nesta tela. Esta tela não importa arquivos FASTA locais." }));
     const dbStatus = h("p");
@@ -348,10 +348,15 @@ export async function renderNewAnalysis(store, rerender) {
     select.addEventListener("change", refreshStatus);
     card.append(dbStatus, button("Preparar banco selecionado", async () => {
       if (!select.value) { toast("Selecione um banco.", "error"); return; }
+      const draft = { database: select.value, dbQuery: query.value.trim() };
+      if (draft.database === CUSTOM_DATABASE && !draft.dbQuery) {
+        toast("Preencha a consulta do banco customizado.", "error");
+        query.focus();
+        return;
+      }
       try {
-        const response = await postJSON("/api/run", { action: "build_db", params: { db: select.value, query: query.value.trim() } });
-        store.set({ pendingDatabase: select.value });
-        activateJob(store, response.job_id, "Preparando banco");
+        const response = await postJSON("/api/run", { action: "build_db", params: { db: draft.database, query: draft.dbQuery } });
+        activateJob(store, response.job_id, "Preparando banco", draft);
       } catch (error) { toast(error.payload?.error || error.message, "error"); }
     }, "secondary"));
   }
@@ -509,17 +514,32 @@ function logCard(job) {
   return panel("Log técnico", [output]);
 }
 
+function openDatabaseStep(store, draft) {
+  const { database = "", dbQuery = "" } = draft || store.get().wizard || {};
+  store.set({ wizard: { loaded: false, database, dbQuery, step: 1 }, context: { database: databaseSummary({ database, dbQuery }) } });
+}
+
+function databaseFailurePanel(job) {
+  const { records, limit } = job.failure_details || {};
+  if (job.failure_type === "DATABASE_LIMIT_EXCEEDED" && Number.isSafeInteger(records) && Number.isSafeInteger(limit)) {
+    return statusPanel("error", "Consulta do banco acima do limite",
+      `A busca retornou ${records.toLocaleString("pt-BR")} registros, e o Gene-In aceita até ${limit.toLocaleString("pt-BR")} nesta preparação. A preparação parou antes de substituir o banco existente ou analisar a amostra.`);
+  }
+  return statusPanel("error", "Falha ao preparar o banco", `${job.failure_message || "Preparação interrompida."} Os detalhes estão no log técnico.`);
+}
+
 export async function renderTrack(store, rerender, requestedJobId = "") {
   const root = h("div", { class: "stack" }, [pageHeader("Operação", "Acompanhar", "Etapas e tempo decorrido real. Nenhuma porcentagem ou previsão é inventada.")]);
   let active = store.get().activeJob;
   if (requestedJobId && active?.id !== requestedJobId) {
-    active = persistActiveJob({ id: requestedJobId, status: "queued", startedAt: new Date().toISOString() });
+    active = persistActiveJob({ id: requestedJobId, status: "queued", startedAt: new Date().toISOString(), databaseDraft: null });
     store.set({ activeJob: active });
   }
   if (!active?.id) { root.append(statusPanel("empty", "Nenhuma execução ativa", "Inicie uma nova análise ou escolha uma execução no histórico.")); return root; }
   try {
     const job = await getJSON(`/api/job/${encodeURIComponent(active.id)}`);
     const status = normalizeStatus(job.status);
+    const preparingDatabase = job.action === "build_db";
     const updated = persistActiveJob({ ...active, ...job, status });
     store.set({ activeJob: updated, context: { job: jobLabel(status) } });
     root.append(statusPanel(status, `Status técnico: ${jobLabel(status)}`, `Tempo decorrido: ${elapsed(job.started_at || active.startedAt, job.finished_at || Date.now())}. Este painel descreve o job, não a evidência científica.`));
@@ -542,10 +562,15 @@ export async function renderTrack(store, rerender, requestedJobId = "") {
       });
       root.append(panel("Etapas", [list]));
     }
+    if (status === "failed" && preparingDatabase) root.append(databaseFailurePanel(job));
     root.append(logCard(job));
     if (status === "failed" && job.run?.run_dir) root.append(panel("Saídas parciais — análise incompleta", [h("p", { text: "Arquivos das etapas concluídas, preservados para inspeção técnica. Não representam resultado final." }), artifactActions({ runDir: job.run.run_dir, paths: job.run.paths || {} })]));
-    if (status === "failed") root.append(statusPanel("error", `Falha na etapa: ${job.failed_stage || "consulte o log"}`, `${job.failure_message || "Processo interrompido."} Código de saída: ${job.returncode ?? "não registrado"}. Tipo técnico: ${job.failure_type || "não informado"}. Preserve o log; confira o índice, o ambiente e a memória disponível antes de tentar novamente. Falha técnica não equivale a ausência de candidatos.`));
-    if (["failed", "cancelled"].includes(status)) root.append(button("Revisar e reexecutar", async () => {
+    if (status === "failed" && !preparingDatabase) root.append(statusPanel("error", `Falha na etapa: ${job.failed_stage || "consulte o log"}`, `${job.failure_message || "Processo interrompido."} Código de saída: ${job.returncode ?? "não registrado"}. Tipo técnico: ${job.failure_type || "não informado"}. Preserve o log; confira o índice, o ambiente e a memória disponível antes de tentar novamente. Falha técnica não equivale a ausência de candidatos.`));
+    if (["failed", "cancelled"].includes(status) && preparingDatabase) root.append(button("Voltar à seleção do banco", () => {
+      openDatabaseStep(store, active.databaseDraft);
+      location.hash = "#/new";
+    }, "secondary"));
+    if (["failed", "cancelled"].includes(status) && !preparingDatabase) root.append(button("Revisar e reexecutar", async () => {
       try {
         const history = await getJSON("/api/history");
         const previous = (history.runs || []).map(runIdentity).find((run) => run.id === active.id);
@@ -565,9 +590,8 @@ export async function renderTrack(store, rerender, requestedJobId = "") {
       }, "danger")));
       window.setTimeout(() => { if (location.hash.startsWith("#/track")) rerender(); }, 2000);
     }
-    if (["done", "partial"].includes(status) && job.action === "build_db") {
-      const selected = store.get().pendingDatabase || store.get().wizard.database;
-      store.set({ wizard: { loaded: false, database: selected, step: 1 }, context: { database: selected || "Preparado" } });
+    if (["done", "partial"].includes(status) && preparingDatabase) {
+      openDatabaseStep(store, active.databaseDraft);
       root.append(statusPanel("success", "Banco preparado", "Volte ao assistente para conferir o banco e continuar a análise."), linkButton("Continuar nova análise", "#/new"));
     } else if (["done", "partial"].includes(status) && (job.run || ["evidence_pipeline", "evidence_batch"].includes(job.action))) {
       root.append(h("div", { class: "gi-btnrow" }, linkButton("Abrir resultados", `#/results?run=${encodeURIComponent(active.id)}`)));

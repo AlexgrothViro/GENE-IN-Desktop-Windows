@@ -47,12 +47,12 @@ class EvidenceJobCompletionTests(unittest.TestCase):
                          failure_message="persisted reason", analysis_outcome="NOT_EVALUABLE")
         return state
 
-    def execute(self, state, rc=130, cancel=True, action="evidence_batch"):
+    def execute(self, state, rc=130, cancel=True, action="evidence_batch", output=""):
         if state is not None:
             payload = state if isinstance(state, bytes) else json.dumps(state).encode()
             self.state_path.write_bytes(payload)
         jobs.jobs[self.run_id] = {"status": "queued", "action": action, "output": []}
-        process = SimpleNamespace(stdout=io.StringIO(""), returncode=rc)
+        process = SimpleNamespace(stdout=io.StringIO(output), returncode=rc)
 
         def wait():
             if cancel:
@@ -76,6 +76,22 @@ class EvidenceJobCompletionTests(unittest.TestCase):
         DashboardHandler._do_GET_inner(handler)
         handler.send_response.assert_called_once_with(200)
         return json.loads(handler.wfile.getvalue())
+
+    def test_database_limit_exposes_counts_and_keeps_the_job_failed(self):
+        log = ("[AVISO]       — A consulta tem 25001 registros, acima do limite 20000.\n"
+               "[FATAL]       — Download NCBI não validado.\n")
+        self.execute(None, rc=1, cancel=False, action="build_db", output=log)
+        result = self.response()
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["failure_type"], "DATABASE_LIMIT_EXCEEDED")
+        self.assertEqual(result["failure_details"], {"records": 25001, "limit": 20000})
+        self.assertIsNone(result["run"])
+
+    def test_unrelated_database_failure_keeps_its_original_classification(self):
+        self.execute(None, rc=1, cancel=False, action="build_db", output="[FATAL] Download NCBI não validado.\n")
+        result = self.response()
+        self.assertEqual(result["failure_type"], "TOOL_FAILURE")
+        self.assertIsNone(result["failure_details"])
 
     def test_resource_signal_refines_failed_state_and_live_api(self):
         for rc, expected in ((137, 'PROCESS_KILLED'), (143, 'PROCESS_TERMINATED')):

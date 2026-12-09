@@ -62,8 +62,8 @@ export function persistActiveJob(job, storage = globalThis.sessionStorage) {
   return job;
 }
 
-export function activateJob(store, jobId, contextLabel) {
-  const activeJob = persistActiveJob({ id: jobId, status: "queued", startedAt: new Date().toISOString() });
+export function activateJob(store, jobId, contextLabel, databaseDraft = null) {
+  const activeJob = persistActiveJob({ id: jobId, status: "queued", startedAt: new Date().toISOString(), databaseDraft });
   store.set({ activeJob, context: { job: contextLabel } });
   location.hash = `#/track?job=${encodeURIComponent(jobId)}`;
   return activeJob;
