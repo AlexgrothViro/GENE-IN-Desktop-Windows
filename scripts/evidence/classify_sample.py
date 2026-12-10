@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 try:
@@ -83,16 +84,28 @@ def _combined_status(statuses):
 MINIMUM_REVIEW_BP = 20
 
 
+# One "<query id>:<intervals>" item of a locus' query_intervals. Items are joined
+# with "|", which also occurs inside query names (the Gene-In Builder adapter uses
+# "builder|class=contig|source_id=..."), so an item ends only where the interval
+# list ends, never at the first "|". Query names may contain ":" (read names).
+_QUERY_INTERVAL_ITEM = re.compile(r"(.+?):(\d+-\d+(?:;\d+-\d+)*)(?:\||$)")
+
+
+def _query_coverage(locus: dict) -> dict[str, int]:
+    """Bases covered on the query side, per query, read from a locus' query_intervals."""
+    covered: dict[str, int] = {}
+    for match in _QUERY_INTERVAL_ITEM.finditer(str(locus.get("query_intervals") or "")):
+        covered[match.group(1)] = interval_size(parse_intervals(match.group(2)))
+    return covered
+
+
 def _dominant_status(locus: dict, query_ids: list[str], statuses: list[str]) -> str:
     """Status of the query that covers most of the query side in a class-split locus.
 
     Loci built by 2.1.0 never mix classes, so one long target hit is no longer
     pulled down by short hits of other queries on the same stretch.
     """
-    covered: dict[str, int] = {}
-    for item in filter(None, str(locus.get("query_intervals") or "").split("|")):
-        query_id, _, intervals = item.rpartition(":")
-        covered[query_id] = interval_size(parse_intervals(intervals))
+    covered = _query_coverage(locus)
     ranked = sorted(zip(query_ids, statuses), key=lambda pair: (-covered.get(pair[0], 0), pair[0]))
     return ranked[0][1] if ranked else "NOT_EVALUATED"
 
