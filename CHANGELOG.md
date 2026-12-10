@@ -14,6 +14,7 @@ Sem mudança científica; detalhes em `docs/desenvolvimento/desktop/RESULTADOS.m
 - Tempo-limite opcional do SPAdes e do metaSPAdes (`GENEIN_SPADES_TIMEOUT_SECONDS`), desligado por padrão.
 - Tela inicial: rótulo único do Builder, um só **Salvar diagnóstico**, **Verificar novamente** em destaque e orientação de `wsl --shutdown` no tempo esgotado do WSL. Painel: saídas parciais após cancelar, sem reexecução para importação e "Gene-In Builder" no lugar de `builder` (também no laudo).
 - Builder embutido 1.1.1 (candidata de correção, commit `c7a3121` da branch da madrugada do Builder; a tag `genein-builder-1.1.1` é decisão do autor): `.FASTQ.GZ` em maiúsculas, máscara com `n` minúsculo e nome repetido, portões antes de gravar, caminho com espaço ou acento avisado cedo, `pyproject.toml` aceito pelo setuptools < 77. Ciência do Builder igual à da 1.1.0. Um Builder 1.1.0 instalado aparece como desatualizado.
+- O log da análise com o Gene-In Builder diz **Gene-In Builder**, não `builder`. O laudo de uma análise com `--contigs` dizia **Montador selecionado | velvet** sem o Velvet ter rodado; agora diz **Nenhum (contigs fornecidos)** (o perfil de busca grava `input_mode`), como no Motor.
 - `genein --version` sem pacote instalado e identidade de checkout de outro dono, como no Motor. Cabeçalhos `X-Frame-Options`, `base-uri` e `form-action` como no Motor. Guia do SmartScreen. `verify-package` confere o Builder dentro do `source.tar`.
 
 ### Regras do motor 2.1.0 e Builder 1.1.0 (revisão de 09/12/2026)

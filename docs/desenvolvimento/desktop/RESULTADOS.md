@@ -36,8 +36,19 @@ Também corrigido: as mensagens do adaptador e o `check_env.sh` mandavam rodar `
 
 - Nada foi rodado em Windows: cancelamento real do `setsid`, diálogo ao fechar, SmartScreen, limpeza com `powershell.exe`.
 - Ligar um tempo-limite padrão do SPAdes; assinatura Authenticode (`signExecutable` continua `false`).
-- Quando o `third_party/genein-builder` passar a 1.1.1, `EXPECTED_VERSION`, `PINNED_BUILDER_COMMIT` e o `PIN` do teste mudam juntos; `test_builder_version_contract.py` e `source-archive` acusam a divergência.
+- *(Feito na mesma madrugada: ver "Builder 1.1.1 embutido e paridade com o Motor" abaixo.)* Quando o `third_party/genein-builder` passar a 1.1.1, `EXPECTED_VERSION`, `PINNED_BUILDER_COMMIT` e o `PIN` do teste mudam juntos; `test_builder_version_contract.py` e `source-archive` acusam a divergência.
 - `desktop/BASE.json` e `RELEASE.json` dependem da escolha do repositório público do Motor; ficaram como estão.
+
+### Builder 1.1.1 embutido e paridade com o Motor (mesma madrugada)
+
+Não é mudança científica: a ciência do Builder 1.1.1 é a da 1.1.0 (o `pcv2_pequeno` deu os mesmos produtos, conferido pelo agente do Builder); só mudam versão, validação de entrada e textos.
+
+- `third_party/genein-builder` = `git archive c7a3121` do Builder com a regra da `b4baf1c` (CHANGELOG, LICENSE, MANIFEST.in, README, pyproject e `src/`; `COMMIT` com o commit completo). O teste opt-in `scripts/tests/test_builder_vendored_parity.py` (`GENEIN_BUILDER_SOURCE_REPO`) compara byte a byte: passou com o `0479899` antes da troca (prova a regra), falhou com o pin novo e a cópia antiga, passou depois. `diff -r` independente: vazio. `c7a3121` é da branch `madrugada/correcoes-1.1.1-20261210`, sem tag nem push: até o push, o `install-spec` (`git+https…@c7a3121`) não resolve fora desta máquina; a instalação pelo Desktop usa a fonte embutida e não depende dele. A tag `genein-builder-1.1.1` é decisão do autor.
+- `EXPECTED_VERSION` = `1.1.1`, `PINNED_BUILDER_COMMIT` e `PIN` = `c7a3121…ddd6`. `builder_status.py` e `install-builder.sh` leem a versão do adaptador e da fonte embutida; um Builder 1.1.0 instalado aparece como desatualizado. Receita: nenhum script listado mudou, o lock do ambiente do Builder (`environment.yml` do Builder) não mudou; `version` fica 2.
+- `package-source.cjs` num clone em Linux: `source.tar` com o Builder 1.1.1 (`COMMIT` `c7a3121…`, `__version__ = "1.1.1"`, `diff -r` com o archive vazio); `verifySourceArchive` aceita (517 arquivos); `environment_id` `cbbbf02d…6f56`, igual ao da `b4baf1c` (a próxima preparação não reinstala o ambiente científico).
+- `test_builder_installed.py` com o Builder real 1.1.1: 2 passed. Novo `test_builder_pipeline_log.py` (opt-in, Builder real 1.1.1 + `run.sh` completo, leituras sintéticas de semente fixa): falhou antes (`Montador: builder` no log), passa depois.
+- Laudo de `--contigs`: dizia `Montador selecionado | velvet` (padrão da configuração) sem o Velvet ter rodado; agora `Nenhum (contigs fornecidos)`, mesmo código do Motor (`test_report_execution_choices.py`, falhou antes).
+- Testes de regressão trazidos do Motor e que já passavam aqui: `test_dashboard_manifest_import.py`, `evidence/test_run_failure_type.py`, `manifest_import.test.mjs`, `test_report_minimal_profiles.py`.
 
 ## 09/12/2026 — achado 7: o Motor abre as execuções do Desktop
 

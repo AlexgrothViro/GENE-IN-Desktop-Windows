@@ -71,7 +71,7 @@ test('known installer refusals reach the screen as their single message',async t
 
 test('an outdated Builder is a valid state of the check',async t=>{
   const {runtime}=await builderRuntime(t);
-  runtime.exec=async()=>JSON.stringify({state:'outdated',version:'1.0.2',expected_version:'1.1.0',message:'Atualizar montador Gene-In Builder…'});
+  runtime.exec=async()=>JSON.stringify({state:'outdated',version:'1.0.2',expected_version:'1.1.1',message:'Atualizar montador Gene-In Builder…'});
   assert.equal((await runtime.builderStatus()).state,'outdated');
 });
 
