@@ -51,3 +51,20 @@ test('every element id on the setup screen is unique',()=>{
   const repeated=ids.filter((id,index)=>ids.indexOf(id)!==index);
   assert.deepEqual(repeated,[]);
 });
+
+test('download guides walk through SmartScreen step by step while the installer is unsigned (achado #9)',()=>{
+  // Authenticode signing is the author's decision; until then every guide that explains the
+  // download must say how to get past "O Windows protegeu o computador" after checking the hash.
+  const signing=JSON.parse(read('desktop/package.json')).build?.win?.signExecutable;
+  for(const file of ['docs/COMECAR.md','docs/desktop/LEIA-ME.md']){
+    const text=read(file);
+    assert.match(text,/O Windows protegeu o computador/,file);
+    assert.match(text,/Mais informações/,file);
+    assert.match(text,/Executar mesmo assim/,file);
+    assert.match(text,/Get-FileHash/,file);
+    assert.match(text,/não é assinado/,file);
+  }
+  const start=read('docs/COMECAR.md');
+  assert.ok(start.indexOf('Get-FileHash')<start.indexOf('Executar mesmo assim'),'hash check comes before running');
+  assert.equal(signing,false,'if signing is turned on, revise the SmartScreen guides');
+});

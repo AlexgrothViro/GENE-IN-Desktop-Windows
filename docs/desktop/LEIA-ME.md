@@ -8,7 +8,7 @@ Alvo técnico desta candidata: Windows 11 x64, build 22000 ou posterior. Windows
 
 Este é o único percurso de instalação do Gene-In Desktop: **instalador `.exe` → menu Iniciar → preparar ambiente → abrir Gene-In**. A edição manual, com lançadores `.bat` e uma distribuição Ubuntu criada pelo usuário, não faz parte deste aplicativo e continua no repositório original.
 
-1. Execute o instalador `Gene-In-Desktop-<versão>-Windows-x64.exe` e escolha a pasta.
+1. Confira o SHA-256 do instalador `Gene-In-Desktop-<versão>-Windows-x64.exe` (`Get-FileHash -Algorithm SHA256` no PowerShell) contra o `SHA256SUMS.txt` da mesma entrega, execute-o e escolha a pasta. O instalador não é assinado (Authenticode): se aparecer **O Windows protegeu o computador**, clique em **Mais informações** e depois em **Executar mesmo assim**, somente com o hash conferido. O passo a passo está no [guia Começar](../COMECAR.md#2-instalar-quando-a-entrega-estiver-disponível).
 2. Abra **Gene-In Desktop** pelo menu Iniciar. A tela de ambiente consulta a lista de distribuições do WSL e indica uma ação:
 
 | Estado detectado | O que a tela mostra |

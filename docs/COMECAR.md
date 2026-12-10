@@ -13,8 +13,14 @@
 ## 2. Instalar quando a entrega estiver disponível
 
 1. Obtenha o `.exe` e o `SHA256SUMS.txt` da mesma entrega. No PowerShell, use `Get-FileHash -Algorithm SHA256` seguido do caminho do `.exe`. Execute o instalador somente se o hash calculado coincidir com o registrado no manifesto oficial.
-2. Conclua a instalação e abra **Gene-In Desktop** pelo menu Iniciar. Aguarde a janela **Gene-In — Preparação**.
-3. Se precisar trocar o disco dos dados antes da primeira preparação, clique em **Local dos dados…** e selecione uma pasta local gravável.
+2. Dê dois cliques no `.exe`. O instalador **não é assinado** com certificado de editor (Authenticode), então o Microsoft Defender SmartScreen pode mostrar a tela azul **O Windows protegeu o computador**. Só depois de conferir o SHA-256 do passo 1:
+   1. clique em **Mais informações** (o link abaixo do texto; o botão **Não executar** apenas fecha a tela);
+   2. confira que o nome do arquivo é o `.exe` que você baixou e que o editor aparece como **Editor desconhecido**;
+   3. clique em **Executar mesmo assim**.
+
+   Se o hash não coincidir, não execute: apague o arquivo e baixe de novo da página oficial. Em computadores de instituição, a política pode esconder **Executar mesmo assim**; nesse caso, peça ao suporte de TI para liberar o arquivo informando o SHA-256.
+3. Conclua a instalação e abra **Gene-In Desktop** pelo menu Iniciar. Aguarde a janela **Gene-In — Preparação**.
+4. Se precisar trocar o disco dos dados antes da primeira preparação, clique em **Local dos dados…** e selecione uma pasta local gravável.
 
 ## 3. Fazer a primeira verificação
 
@@ -28,7 +34,7 @@ Essa verificação cobre a abertura e a preparação. Os registros de software e
 
 ## 4. Resolver problemas
 
-- **O Windows alerta sobre editor desconhecido.** Confira a identidade do fornecedor da entrega e compare o SHA-256 como indicado acima antes de executar.
+- **O Windows alerta sobre editor desconhecido (SmartScreen).** O instalador não é assinado. Confira o SHA-256 e siga o passo 2 de [Instalar](#2-instalar-quando-a-entrega-estiver-disponível): **Mais informações → Executar mesmo assim**.
 - **O WSL já existe, mas a tela pede habilitação.** No PowerShell da mesma conta, execute `wsl --list --verbose`. Se responder sem erro, inclusive com lista vazia, use **Verificar novamente**. Se persistir, use **Salvar diagnóstico**.
 - **A preparação é recusada por espaço ou pasta inválida.** Libere espaço no volume selecionado. Em **Local dos dados…**, escolha uma pasta local gravável. A opção recusa pastas de rede.
 - **O painel está ocupado.** Aguarde o trabalho ou use as opções da interface de encerramento. O [Guia do Desktop](desktop/LEIA-ME.md) descreve diagnóstico, backup, atualização e recuperação.
