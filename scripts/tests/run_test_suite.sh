@@ -65,6 +65,8 @@ run_engineering() {
     bash scripts/tests/test_builder_arm.sh
   step "Montagem concluída sem contigs é SOFT; saída ausente/inválida é HARD" \
     bash scripts/tests/test_assembly_empty_output_regressions.sh
+  step "Watchdog opcional do SPAdes/metaSPAdes (desligado por padrão; limite sai 124)" \
+    bash scripts/tests/test_spades_watchdog.sh
   step "Estado explícito sem UMI-tools no remapeamento controlado" \
     bash scripts/tests/evidence/test_map_read_support.sh
 

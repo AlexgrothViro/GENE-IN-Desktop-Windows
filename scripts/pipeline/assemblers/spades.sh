@@ -57,6 +57,10 @@ fi
 # Memory ceiling derived from what this machine can give now (scripts/lib/memory.sh).
 # shellcheck disable=SC1091
 source "${SCRIPTS_ROOT}/lib/memory.sh"
+# Optional watchdog (GENEIN_SPADES_TIMEOUT_SECONDS; off by default).
+# shellcheck disable=SC1091
+source "${SCRIPTS_ROOT}/lib/spades_watchdog.sh"
+genein_spades_timeout_seconds >/dev/null || exit 2
 if ! SPADES_PARAMS="$(genein_spades_params_with_memory "$SPADES_PARAMS" "SPAdes")"; then
   exit 75
 fi
@@ -185,7 +189,7 @@ trap 'rm -rf "$SPADES_TMP_DIR"' EXIT
 if [[ -n "${RAW_SINGLE}" ]]; then
   ln -sf "$(realpath "$RAW_SINGLE")" "$SPADES_TMP_DIR/s.fastq.gz"
   log_info "[SPAdes] Executando montagem via link curto: $SPADES_TMP_DIR/s.fastq.gz"
-  spades.py \
+  genein_run_with_watchdog SPAdes spades.py \
     -s "$SPADES_TMP_DIR/s.fastq.gz" \
     -o "$SPADES_TMP_OUT" \
     -t "$THREADS" \
@@ -196,7 +200,7 @@ else
   ln -sf "$(realpath "$RAW1")" "$SPADES_TMP_DIR/r1.fastq.gz"
   ln -sf "$(realpath "$RAW2")" "$SPADES_TMP_DIR/r2.fastq.gz"
   log_info "[SPAdes] Executando montagem via links curtos em $SPADES_TMP_DIR"
-  spades.py \
+  genein_run_with_watchdog SPAdes spades.py \
     -1 "$SPADES_TMP_DIR/r1.fastq.gz" \
     -2 "$SPADES_TMP_DIR/r2.fastq.gz" \
     -o "$SPADES_TMP_OUT" \

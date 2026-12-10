@@ -177,6 +177,10 @@ fi
 # Memory ceiling derived from what this machine can give now (scripts/lib/memory.sh).
 # shellcheck disable=SC1091
 source "${SCRIPTS_ROOT}/lib/memory.sh"
+# Optional watchdog (GENEIN_SPADES_TIMEOUT_SECONDS; off by default).
+# shellcheck disable=SC1091
+source "${SCRIPTS_ROOT}/lib/spades_watchdog.sh"
+genein_spades_timeout_seconds >/dev/null || exit 2
 if ! SAFE_PARAMS="$(genein_spades_params_with_memory "$SAFE_PARAMS" "metaSPAdes")"; then
   exit 75
 fi
@@ -206,7 +210,7 @@ trap 'rm -rf "$SPADES_TMP_DIR"' EXIT
 ln -sf "$RAW1" "$SPADES_TMP_DIR/r1.fastq.gz"
 ln -sf "$RAW2" "$SPADES_TMP_DIR/r2.fastq.gz"
 log_info "[metaSPAdes] Executando montagem via links curtos em $SPADES_TMP_DIR"
-spades.py \
+genein_run_with_watchdog metaSPAdes spades.py \
   --meta \
   "${KMER_ARGS[@]}" \
   -1 "$SPADES_TMP_DIR/r1.fastq.gz" \
