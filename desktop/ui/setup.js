@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 const $ = id => document.getElementById(id);
 const ACTIVE = ['queued', 'starting', 'running', 'cancelling'];
-let busy = false, currentImport = null, preparing = false, stateReady = false, canChooseLocation = false, canPrepare = false, builderInstalled = false;
+const JOB_STATES = {queued: 'Na fila', starting: 'Iniciando', running: 'Em andamento', cancelling: 'Cancelando',
+  completed: 'Concluído', failed: 'Não concluído', cancelled: 'Cancelado'};
+const BUILDER_INSTALL = 'Instalar montador Gene-In Builder…';
+const BUILDER_UPDATE = 'Atualizar montador Gene-In Builder…';
+// The long operation that the Cancel button and the status line follow: 'prepare', 'builder' or null.
+const OPERATIONS = {
+  prepare: {status: 'Preparando o ambiente… ', cancel: 'Cancelar preparação'},
+  builder: {status: 'Instalando o montador Gene-In Builder… ', cancel: 'Cancelar instalação do Builder'},
+};
+let busy = false, currentImport = null, operation = null, stateReady = false, canChooseLocation = false, canPrepare = false, builderInstalled = false;
 
 function buttons() {
   document.querySelectorAll('button').forEach(button => { button.disabled = busy; });
@@ -9,7 +18,8 @@ function buttons() {
   $('open').disabled = busy || !stateReady;
   $('import').disabled = busy || Boolean(currentImport);
   $('cancel-import').disabled = !currentImport;
-  $('cancel-prepare').disabled = !preparing;
+  $('cancel-prepare').disabled = !operation;
+  $('cancel-prepare').textContent = OPERATIONS[operation]?.cancel || OPERATIONS.prepare.cancel;
   $('location').disabled = busy || !canChooseLocation;
   $('install-builder').disabled = busy || !stateReady || builderInstalled;
 }
@@ -27,10 +37,13 @@ async function refresh(showMessage = true) {
   $('prepare').classList.toggle('primary', canPrepare && !state.ready);
   $('open').classList.toggle('primary', Boolean(state.ready));
   $('recheck').hidden = !failed;
-  $('save-diagnostic').hidden = !failed;
+  $('recheck').classList.toggle('primary', failed);
+  // On a failure the diagnostic is what the user needs next: show it.
+  if (failed) $('diagnostic').open = true;
   $('version').textContent = `Gene-In Desktop ${state.version} · processamento local em WSL2`;
   $('location-status').textContent = state.dataLocation ? 'Local do ambiente e dados: ' + state.dataLocation : '';
   builderInstalled = state.builder?.state === 'ready';
+  $('install-builder').textContent = state.builder?.state === 'outdated' ? BUILDER_UPDATE : BUILDER_INSTALL;
   $('builder-status').textContent = state.builder?.message || '';
   $('log').textContent = state.log;
   buttons();
@@ -57,7 +70,8 @@ async function action(fn) {
 async function follow(id, target) {
   for (;;) {
     const job = await window.genein.job(id);
-    $(target).textContent = `${job.status}: ${(job.output || '').slice(-1200)}`;
+    const output = (job.output || '').trim().slice(-1200);
+    $(target).textContent = `${JOB_STATES[job.status] || job.status}${output ? ': ' + output : ''}`;
     if (!ACTIVE.includes(job.status)) return job;
     await new Promise(resolve => setTimeout(resolve, 1500));
   }
@@ -81,7 +95,7 @@ $('enable').onclick = () => action(async () => {
   return result;
 });
 $('prepare').onclick = () => action(async () => {
-  preparing = true;
+  operation = 'prepare';
   buttons();
   // The first preparation takes many minutes: show that it is working and where to follow it.
   $('status').textContent = 'Preparando o ambiente… a primeira vez pode levar vários minutos. Acompanhe o andamento no diagnóstico abaixo.';
@@ -91,7 +105,7 @@ $('prepare').onclick = () => action(async () => {
     $('status').textContent = state.message;
     stateReady = state.ready;
   } finally {
-    preparing = false;
+    operation = null;
     buttons();
   }
 });
@@ -109,10 +123,18 @@ $('backup').onclick = () => action(() => window.genein.backup());
 $('location').onclick = () => action(() => window.genein.chooseLocation());
 $('cleanup').onclick = () => action(() => window.genein.cleanup());
 $('install-builder').onclick = () => action(async () => {
-  $('status').textContent = 'Instalando o montador Builder… o download pode levar alguns minutos. Acompanhe no diagnóstico.';
+  // Same active-operation path as the preparation: progress in the status line, Cancel enabled.
+  operation = 'builder';
+  buttons();
+  $('status').textContent = 'Instalando o montador Gene-In Builder… o download pode levar alguns minutos. Acompanhe no diagnóstico ou cancele.';
   $('diagnostic').open = true;
-  const result = await window.genein.installBuilder();
-  return result.cancelled ? { message: 'Instalação do Builder cancelada.' } : result;
+  try {
+    const result = await window.genein.installBuilder();
+    return result.cancelled ? { message: result.message || 'Instalação do Gene-In Builder não iniciada.' } : result;
+  } finally {
+    operation = null;
+    buttons();
+  }
 });
 $('import').onclick = () => action(async () => {
   const result = await window.genein.importPair($('sample').value.trim(), $('single').checked);
@@ -122,7 +144,6 @@ $('import').onclick = () => action(async () => {
 $('cancel-import').onclick = () => {
   if (currentImport) window.genein.cancel(currentImport).catch(error => { $('import-status').textContent = error.message; });
 };
-$('save').onclick = () => window.genein.saveLog();
 $('graph').onclick = () => action(async () => {
   const result = await window.genein.graph();
   if (result.cancelled) { $('graph-status').textContent = 'Seleção cancelada.'; return; }
@@ -132,9 +153,9 @@ $('data').onclick = () => action(() => window.genein.openData());
 window.genein.onLog(text => {
   $('log').textContent = ($('log').textContent + text).slice(-120000);
   $('log').scrollTop = $('log').scrollHeight;
-  if (!preparing) return;
-  // Keep the latest step visible while the long preparation runs.
+  if (!operation) return;
+  // Keep the latest step visible while the long operation runs.
   const line = text.split(/\r?\n/).map(part => part.trim()).filter(Boolean).pop();
-  if (line) $('status').textContent = 'Preparando o ambiente… ' + line.slice(0, 160);
+  if (line) $('status').textContent = OPERATIONS[operation].status + line.slice(0, 160);
 });
 refresh().catch(error => { $('status').textContent = error.message; });

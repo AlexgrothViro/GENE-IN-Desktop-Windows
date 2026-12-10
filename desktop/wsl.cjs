@@ -53,7 +53,7 @@ const WSL_ABSENT=/WSL_E_WSL_OPTIONAL_COMPONENT_REQUIRED|0x8007019e|optional comp
 const WSL_SERVICE_TIMEOUT=/HCS_E_CONNECTION_TIMEOUT|0x80370109/i;
 const WSL_TIMEOUT=/HCS_E_CONNECTION_TIMEOUT|0x80370109|wsl\.exe não respondeu em \d+ s/i;
 const WSL_FAILURES=[
-  ['timeout',WSL_TIMEOUT,'O WSL excedeu o tempo de resposta. Aguarde alguns segundos e clique em “Verificar novamente”. Se o erro voltar, salve o diagnóstico.'],
+  ['timeout',WSL_TIMEOUT,'O WSL excedeu o tempo de resposta. Aguarde alguns segundos e clique em “Verificar novamente”. Se o erro voltar, feche o Gene-In Desktop, abra o PowerShell e execute wsl --shutdown (isso também encerra outras distribuições WSL abertas, como Ubuntu); depois abra o Gene-In Desktop de novo. Se ainda assim persistir, clique em “Salvar diagnóstico”.'],
   ['access',/E_ACCESSDENIED|0x80070005|access is denied|acesso negado|acceso denegado/i,
     'O Windows negou o acesso ao WSL nesta conta.'],
   ['virtualization',/HCS_E_HYPERV_NOT_INSTALLED|0x80370102|0x80370114|WSL_E_VM_MODE|virtuali[sz]a(tion|ção|ción)|Virtual Machine Platform|Plataforma de Máquina Virtual/i,
@@ -134,9 +134,24 @@ async function download(url,target,expected,onLog) {
   if(await hash(temp)!==expected){await fs.unlink(temp);throw new Error('Download incompleto ou hash Ubuntu divergente. Tente preparar novamente.');}
   await fs.rename(temp,target);
 }
+// What the window says when it is closed during an operation of the runtime (activity).
+function quitPrompt(activity){
+  if(activity==='builder')return {message:'A instalação do montador Gene-In Builder está em andamento.',
+    detail:'Fechar agora interromperia o download. Aguarde o fim ou cancele a instalação; o ambiente principal do Gene-In não é alterado.',
+    buttons:['Aguardar','Cancelar a instalação do Builder'],cancellable:true};
+  if(activity==='prepare')return {message:'Há uma preparação do ambiente em andamento.',
+    detail:'Aguarde o fim ou solicite o cancelamento; depois você poderá repetir a preparação.',
+    buttons:['Aguardar','Solicitar cancelamento da preparação'],cancellable:true};
+  const names={backup:'Há um backup em andamento.',cleanup:'Há uma limpeza de instalações interrompidas em andamento.',windows:'Há uma preparação do Windows em andamento.'};
+  return {message:names[activity]||'Há uma operação do ambiente em andamento.',
+    detail:'Esta operação não pode ser cancelada por aqui. Aguarde o fim para fechar o aplicativo.',buttons:['Aguardar'],cancellable:false};
+}
+// Messages the Builder installer prints as its last line for refusals the user can act on.
+const BUILDER_REFUSALS=new Set([3,4,5]);
+
 class WslRuntime {
   constructor(dataDir,sourceArchive,scriptsDir,onLog=()=>{}) {
-    this.dir=dataDir;this.archive=sourceArchive;this.scripts=scriptsDir;this.log=onLog;this.busy=false;
+    this.dir=dataDir;this.archive=sourceArchive;this.scripts=scriptsDir;this.log=onLog;this.busy=false;this.activity=null;
   }
   async load() {
     await fs.mkdir(this.dir,{recursive:true});
@@ -195,7 +210,7 @@ class WslRuntime {
   // Removes only incomplete dependency prefixes, after the caller confirms the measured size.
   async cleanup(confirm){
     if(this.busy)throw new Error('Aguarde a preparação em andamento.');
-    this.busy=true;
+    this.busy=true;this.activity='cleanup';
     try{
       await this.owned();
       const script=await fs.readFile(path.join(this.scripts,'cleanup.sh'),'utf8');
@@ -206,7 +221,7 @@ class WslRuntime {
       const removed=Number(await this.exec(['bash','-s','--','remove','/home/genein'],{input:script}));
       if(!Number.isSafeInteger(removed))throw new Error('Resposta inválida da remoção de instalações interrompidas.');
       return {removed,bytes,message:`${removed} instalação(ões) interrompida(s) removida(s): até cerca de ${(bytes/GIB).toFixed(1).replace('.',',')} GB dentro do ambiente; parte pode continuar ocupada pelo cache de pacotes, que é mantido. O arquivo de disco no Windows não diminui automaticamente.`};
-    }finally{this.busy=false;}
+    }finally{this.busy=false;this.activity=null;}
   }
   async owned() {const value=await this.exec(['cat','/etc/genein-desktop-owner'],{root:true,onLog:()=>{},timeout:15000});if(value!==this.state.owner)throw new Error('Esta distribuição não pertence a esta instalação. Nenhuma alteração foi feita.');}
   async preflight(source=this.state.source,bundle=this.state.bundle){
@@ -234,7 +249,7 @@ class WslRuntime {
   }
   async prepareWindows(script,resumeExe) {
     if(this.busy)throw new Error('Já existe uma preparação em andamento.');
-    this.busy=true;
+    this.busy=true;this.activity='windows';
     try {
       const pending=await this.windowsRestartStatus();
       if(pending)throw new Error(pending.message);
@@ -249,7 +264,7 @@ class WslRuntime {
       await this.save();
       if(resumeError)this.log('Reabertura automática: '+resumeError+'\n');
       return {message:(await this.windowsRestartStatus())?.message??windowsReadyMessage};
-    } finally {this.busy=false;}
+    } finally {this.busy=false;this.activity=null;}
   }
   async status() {
     if(process.platform!=='win32'||process.arch!=='x64')return {ready:false,message:'Esta versão requer Windows x64 e WSL2.'};
@@ -286,7 +301,7 @@ class WslRuntime {
     }
   }
   async prepare() {
-    if(this.busy)throw new Error('Já existe uma preparação em andamento.');this.busy=true;
+    if(this.busy)throw new Error('Já existe uma preparação em andamento.');this.busy=true;this.activity='prepare';
     try {
       const pending=await this.windowsRestartStatus();
       if(pending)throw new Error(pending.message);
@@ -335,7 +350,7 @@ class WslRuntime {
       const diagnostic=wslDiagnostic(error);
       if(diagnostic.phase==='windows-restart-required')throw new Error(diagnostic.message,{cause:error});
       throw error;
-    } finally {this.busy=false;}
+    } finally {this.busy=false;this.activity=null;}
   }
   // Switches to the prepared version; if it does not come up and the data schema is
   // unchanged, the version that was active is restored.
@@ -374,7 +389,7 @@ class WslRuntime {
   }
   async backup(destination,includeBanks=false){
     if(this.busy)throw new Error('Aguarde a preparação.');
-    this.busy=true;
+    this.busy=true;this.activity='backup';
     let partialIdentity;
     let publishedIdentity, checksumVerified=false;
     try{
@@ -400,23 +415,36 @@ class WslRuntime {
         try{const current=await fs.lstat(file,{bigint:true});if(current.dev===identity.dev&&current.ino===identity.ino&&!current.isSymbolicLink())await fs.unlink(file);}
         catch(error){if(error.code!=='ENOENT')this.log('Não foi possível limpar o arquivo incompleto do backup '+file+': '+error.message+'\n');}
       }
-      this.busy=false;
+      this.busy=false;this.activity=null;
     }
   }
   // Optional assembler: a separate prefix inside the distribution, never the scientific environment.
+  // Runs like the preparation: under setsid with an operation id, so Cancel (cancelPrepare) can stop
+  // the whole process group, and with its output in the setup log. Also updates an older Builder.
   async installBuilder(){
     if(this.busy)throw new Error('Aguarde a preparação em andamento.');
     const status=await this.status();
-    if(!status.ready)throw new Error(status.message||'Prepare o ambiente do Gene-In antes de instalar o Builder.');
-    this.busy=true;
+    if(!status.ready)throw new Error(status.message||'Prepare o ambiente do Gene-In antes de instalar o Gene-In Builder.');
+    this.busy=true;this.activity='builder';
+    this.builderOperation=randomUUID();this.builderCancelRequested=false;
     try{
       await this.owned();
       const script=await fs.readFile(path.join(this.scripts,'install-builder.sh'),'utf8');
-      await this.exec(['bash','-s','--',this.state.source,this.state.bundle],{input:script});
+      this.log('Instalando o montador Gene-In Builder…\n');
+      try{
+        await this.exec(['setsid','--wait','bash','-s','--',this.state.source,this.state.bundle,this.builderOperation],{input:script});
+      }catch(error){
+        if(this.builderCancelRequested)return {cancelled:true,message:'Instalação do Gene-In Builder cancelada. O ambiente principal do Gene-In não foi alterado; você pode tentar de novo.'};
+        if(BUILDER_REFUSALS.has(error.code)){
+          const line=String(error.message).split(/\r?\n/).map(part=>part.trim()).filter(Boolean).pop();
+          if(line)throw new Error(line,{cause:error});
+        }
+        throw error;
+      }
       this.state.builder={installedAt:new Date().toISOString(),bundle:this.state.bundle};
       await this.save();
       return {message:'Gene-In Builder instalado. Ele aparece como opção de montador em Nova análise.'};
-    }finally{this.busy=false;}
+    }finally{this.busy=false;this.activity=null;this.builderOperation=null;}
   }
   async builderStatus(){
     const {source,bundle}=this.state;
@@ -424,16 +452,22 @@ class WslRuntime {
       const input=await fs.readFile(path.join(this.scripts,'builder_status.py'),'utf8');
       const raw=await this.exec([bundle+'/env/bin/python','-',source,bundle],{input,timeout:15000,onLog:()=>{}});
       const status=JSON.parse(raw);
-      if(!['ready','missing','incomplete','incompatible','unverified'].includes(status.state)||typeof status.message!=='string')throw new Error('Resposta inválida da verificação do Builder.');
+      if(!['ready','outdated','missing','incomplete','incompatible','unverified'].includes(status.state)||typeof status.message!=='string')throw new Error('Resposta inválida da verificação do Builder.');
       return status;
     }catch(error){
       const diagnostic=wslDiagnostic(error);
       this.log('Verificação do Builder: '+diagnostic.message+'\n');
-      return {state:'unverified',message:'Não foi possível consultar a instalação do Builder. Verifique o diagnóstico e tente novamente.'};
+      return {state:'unverified',message:'Não foi possível consultar a instalação do Gene-In Builder. Verifique o diagnóstico e tente novamente.'};
     }
   }
   async cancelPrepare(){
-    if(!this.busy||!this.state.prepareOperation)return {message:'Não há preparação ativa.'};
+    if(this.busy&&this.activity==='builder'&&this.builderOperation){
+      this.builderCancelRequested=true;
+      await this.owned();
+      await this.exec(['bash','-s','--',this.builderOperation,this.state.bundle],{root:true,input:await fs.readFile(path.join(this.scripts,'cancel-prepare.sh'),'utf8')});
+      return {message:'Cancelamento da instalação do Gene-In Builder solicitado. Aguarde o encerramento.'};
+    }
+    if(!this.busy||this.activity!=='prepare'||!this.state.prepareOperation)return {message:'Não há preparação ativa.'};
     await this.owned();
     await this.exec(['bash','-s','--',this.state.prepareOperation],{root:true,input:await fs.readFile(path.join(this.scripts,'cancel-prepare.sh'),'utf8')});
     return {message:'Cancelamento solicitado. Aguarde o encerramento; depois você poderá repetir a preparação.'};
@@ -492,4 +526,4 @@ class WslRuntime {
     }
   }
 }
-module.exports={WslRuntime,run,hash,download,decode,probeWsl,validateState,authenticateBackend,wslDiagnostic,wslFailure,waitForBackend};
+module.exports={WslRuntime,run,hash,download,decode,probeWsl,validateState,authenticateBackend,wslDiagnostic,wslFailure,waitForBackend,quitPrompt};

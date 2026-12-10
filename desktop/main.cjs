@@ -8,7 +8,7 @@ const mainLog=createMainLog(path.join(process.env.LOCALAPPDATA||app.getPath('use
 mainLog.write('startup',{version:app.getVersion(),packaged:app.isPackaged,execPath:process.execPath,resourcesPath:process.resourcesPath,dirname:__dirname,electron:process.versions.electron,node:process.versions.node,noAsar:Boolean(process.noAsar),responseType:typeof Response});
 process.on('uncaughtExceptionMonitor',error=>mainLog.write('uncaught-exception',{error:error.stack||String(error)}));
 process.on('unhandledRejection',error=>mainLog.write('unhandled-rejection',{error:error?.stack||String(error)}));
-const {WslRuntime,run}=require('./wsl.cjs');
+const {WslRuntime,run,quitPrompt}=require('./wsl.cjs');
 const {sameOrigin,linuxPath,selectedFile}=require('./policy.cjs');
 const {userDataDir,runtimeDir,windowsScript}=require('./locations.cjs');
 const sessionApi=require('./session-api.cjs');
@@ -104,7 +104,16 @@ async function ensureBackend(){
 }
 async function requestQuit() {
   if(quitting)return;
-  if(runtime?.busy){const choice=await dialog.showMessageBox({message:'Há uma preparação ou backup em andamento.',buttons:['Aguardar','Solicitar cancelamento da preparação'],cancelId:0});if(choice.response===1)await runtime.cancelPrepare();return;}
+  if(runtime?.busy){
+    // Names the running operation; only the preparation and the Builder installation can be cancelled here.
+    const prompt=quitPrompt(runtime.activity);
+    const choice=await dialog.showMessageBox({message:prompt.message,detail:prompt.detail,buttons:prompt.buttons,cancelId:0});
+    if(prompt.cancellable&&choice.response===1){
+      const answer=await runtime.cancelPrepare().catch(error=>({message:error.message}));
+      log(answer.message+'\n');
+    }
+    return;
+  }
   try {
     if(backend){
       const health=await api('api/desktop/health');
@@ -274,9 +283,13 @@ else {
         return {message:'Local do ambiente e dados: '+await runtime.chooseDataRoot(picked.filePaths[0])};
       },
       'install-builder':async()=>{
-        const choice=await dialog.showMessageBox(setup,{type:'question',message:'Instalar o montador Gene-In Builder?',
-          detail:'O Builder é opcional e usa um ambiente separado, com cerca de 220 MB de download. Se o painel estiver aberto, a instalação só poderá começar após a conclusão dos trabalhos ativos. Depois, abra o painel e selecione Builder em Nova análise.',
-          buttons:['Cancelar','Instalar'],defaultId:0,cancelId:0});
+        const current=await runtime.builderStatus().catch(()=>null);
+        const update=current?.state==='outdated';
+        const choice=await dialog.showMessageBox(setup,{type:'question',
+          message:update?'Atualizar o montador Gene-In Builder?':'Instalar o montador Gene-In Builder?',
+          detail:(update?`O Gene-In Builder ${current.version} instalado será trocado pela versão incluída neste Desktop (${current.expected_version}); se a atualização não terminar, a versão anterior continua instalada. `:'O Gene-In Builder é opcional e usa um ambiente separado. ')+
+            'São cerca de 220 MB de download e 2 GB livres no disco do ambiente. O andamento aparece no diagnóstico e pode ser cancelado. Se o painel estiver aberto, a instalação só poderá começar após a conclusão dos trabalhos ativos. Depois, abra o painel e selecione Gene-In Builder em Nova análise.',
+          buttons:['Cancelar',update?'Atualizar':'Instalar'],defaultId:0,cancelId:0});
         if(choice.response!==1)return {cancelled:true};
         await stopBackend();
         return whileAwake(()=>runtime.installBuilder());

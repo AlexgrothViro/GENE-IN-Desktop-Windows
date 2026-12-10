@@ -242,9 +242,11 @@ test('the optional Builder installs into its own prefix and never touches the sc
     assert.equal((await runtime.builderStatus()).state,'missing');
     const result=await runtime.installBuilder();
     assert.match(result.message,/Builder instalado/);
-    const script=calls.find(args=>args[0]==='bash');
-    assert.deepEqual(script.slice(0,3),['bash','-s','--']);
-    assert.deepEqual(script.slice(3),[runtime.state.source,runtime.state.bundle]);
+    // Runs in its own process group with an operation id, so Cancel can stop it (builder-operation.test.cjs).
+    const script=calls.find(args=>args[0]==='setsid');
+    assert.deepEqual(script.slice(0,5),['setsid','--wait','bash','-s','--']);
+    assert.deepEqual(script.slice(5,7),[runtime.state.source,runtime.state.bundle]);
+    assert.match(script[7],/^[a-f0-9-]{36}$/);
     assert.equal(runtime.state.builder.bundle,runtime.state.bundle);
     assert.equal((await runtime.builderStatus()).state,'ready');
 

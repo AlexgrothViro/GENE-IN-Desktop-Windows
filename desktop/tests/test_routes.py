@@ -76,6 +76,15 @@ class RouteTests(unittest.TestCase):
             )
             launch.assert_not_called()
 
+    def test_outdated_builder_stays_available_for_analyses(self):
+        outdated = {'state': 'outdated', 'version': '1.0.2', 'expected_version': '1.1.0', 'message': 'x'}
+        with patch.object(module, 'builder_status', return_value=outdated), \
+                patch.object(module, 'get_preflight_status', return_value={}), \
+                patch.object(module, 'check_desktop_dependencies', return_value={}), \
+                patch.object(module, 'dashboard_status', side_effect=lambda a, b: {'ok': True}):
+            status = module.desktop_preflight_status()
+        self.assertTrue(status['builder_available'])
+
     def test_graded_report_as_json_markdown_and_error(self):
         result = {'report': '# Laudo\nção\n', 'records': []}
         route = '/api/desktop/graded?run=run-test-0001'

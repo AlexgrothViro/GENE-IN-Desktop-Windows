@@ -8,13 +8,19 @@ O Gene-In Desktop traz Velvet, SPAdes, metaSPAdes e MULTI prontos. O **Gene-In B
 
 O Builder não é um montador novo: a montagem é o MEGAHIT 1.2.9 com `--min-count 1 --min-contig-len 1`. O que ele acrescenta é o que fica em volta: filtro opcional de hospedeiro e contaminantes, entrega dos pares não montados com a conta fechada e uma saída estável. Ele entrega contigs de 200 pb ou mais, fragmentos de 50 a 199 pb e fragmentos restritos de menos de 50 pb.
 
-O Builder realiza montagem. O Desktop `0.2.0` usa a cópia embutida `1.1.0` (e aceita também `1.0.0`, `1.0.1` e `1.0.2`), alinhada ao `--builder-dir` do Motor `2.1.0`. A compatibilidade de software não acrescenta validação científica.
+O Builder realiza montagem. O Desktop `0.2.0` usa a cópia embutida `1.1.0` (e aceita também `1.0.0`, `1.0.1`, `1.0.2`, a candidata de correção `1.1.1` e a `3.0.0b1`), alinhada ao `--builder-dir` do Motor `2.1.0`. O `resumo.json` de cada execução precisa existir e concordar com o manifesto e com os arquivos; senão a montagem é recusada. A compatibilidade de software não acrescenta validação científica.
 
 ## Instalar
 
-Na tela **Ambiente e importação**, com o painel encerrado e o ambiente já preparado, clique em **Instalar montador Builder…** e confirme.
+Na tela **Ambiente e importação**, com o painel encerrado e o ambiente já preparado, clique em **Instalar montador Gene-In Builder…** e confirme.
 
-A instalação cria um ambiente separado dentro do Gene-In, em `builder-env`, ao lado do ambiente científico. São cerca de 220 MB baixados, com MEGAHIT 1.2.9 e minimap2 2.28 próprios. **O ambiente científico atual não é alterado nem reinstalado**, e os montadores existentes continuam como estão. Repetir a instalação é seguro.
+A instalação cria um ambiente separado dentro do Gene-In, em `builder-env`, ao lado do ambiente científico. São cerca de 220 MB baixados, com MEGAHIT 1.2.9 e minimap2 2.28 próprios, e é preciso ter cerca de 2 GB livres no disco do ambiente (sem isso, a instalação é recusada antes do download). O cache de pacotes é o mesmo do ambiente científico. **O ambiente científico atual não é alterado nem reinstalado**, e os montadores existentes continuam como estão. Repetir a instalação é seguro.
+
+O andamento aparece na linha de estado e no diagnóstico. **Cancelar instalação do Builder** interrompe o download; fechar a janela durante a instalação pergunta se você quer aguardar ou cancelar. Sem internet, a tela diz que não foi possível baixar os pacotes e que o ambiente principal não foi alterado. Uma segunda instalação ao mesmo tempo é recusada.
+
+## Atualizar
+
+Se houver um Gene-In Builder mais antigo instalado (por exemplo `1.0.2`), a tela mostra a versão instalada e o botão vira **Atualizar montador Gene-In Builder…**. Até a atualização, a versão instalada continua disponível nas análises. Se a atualização não terminar (cancelada, sem internet), a versão anterior volta a ficar instalada.
 
 Sem o Builder instalado, escolher essa opção de montador falha com erro explícito: o Gene-In não troca por outro montador no lugar dele.
 

@@ -7,6 +7,17 @@ import subprocess
 import sys
 
 
+# Same labels as the setup screen (desktop/ui/setup.html and setup.js).
+INSTALL_LABEL = 'Instalar montador Gene-In Builder…'
+UPDATE_LABEL = 'Atualizar montador Gene-In Builder…'
+# States in which an analysis with the Builder can start.
+USABLE_STATES = ('ready', 'outdated')
+
+
+def builder_usable(status):
+    return status.get('state') in USABLE_STATES
+
+
 def builder_status(bundle):
     from scripts.pipeline.assemblers.builder_adapter import (
         EXPECTED_VERSION, SUPPORTED_VERSIONS, VERSION_RE, builder_environment,
@@ -17,10 +28,10 @@ def builder_status(bundle):
     result = {'expected_version': EXPECTED_VERSION, 'version': None}
     if not prefix.exists():
         return {**result, 'state': 'missing',
-                'message': 'O Gene-In Builder é opcional. Clique em Instalar Builder para usar a versão incluída no Desktop.'}
+                'message': f'O Gene-In Builder é opcional. Clique em {INSTALL_LABEL} para usar a versão incluída no Desktop.'}
     if not binary.is_file() or not os.access(binary, os.X_OK):
         return {**result, 'state': 'incomplete',
-                'message': 'A instalação do Builder está incompleta. Clique em Instalar Builder para repará-la.'}
+                'message': f'A instalação do Gene-In Builder está incompleta. Clique em {INSTALL_LABEL} para repará-la.'}
 
     command = [str(binary)]
     try:
@@ -31,20 +42,25 @@ def builder_status(bundle):
         match = None
     if match is None:
         return {**result, 'state': 'unverified',
-                'message': 'Não foi possível verificar a versão do Builder. Clique em Instalar Builder para reparar a instalação.'}
+                'message': f'Não foi possível verificar a versão do Gene-In Builder. Clique em {INSTALL_LABEL} para reparar a instalação.'}
 
     version = match.group(1)
     result['version'] = version
     if version not in SUPPORTED_VERSIONS:
         return {**result, 'state': 'incompatible',
-                'message': (f'Builder {version} incompatível com este Desktop. '
-                            f'Clique em Instalar Builder para usar a versão incluída ({EXPECTED_VERSION}).')}
+                'message': (f'Gene-In Builder {version} incompatível com este Desktop. '
+                            f'Clique em {INSTALL_LABEL} para usar a versão incluída ({EXPECTED_VERSION}).')}
     if not (prefix / '.builder-ready').is_file() or not all(
         (prefix / 'bin' / name).is_file() and os.access(prefix / 'bin' / name, os.X_OK)
         for name in ('minimap2', 'megahit')
     ):
         return {**result, 'state': 'incomplete',
-                'message': 'A instalação do Builder está incompleta. Clique em Instalar Builder para repará-la.'}
+                'message': f'A instalação do Gene-In Builder está incompleta. Clique em {INSTALL_LABEL} para repará-la.'}
+    if version != EXPECTED_VERSION:
+        # Still accepted by the adapter, so analyses keep working; the update is offered, not forced.
+        return {**result, 'state': 'outdated',
+                'message': (f'Gene-In Builder {version} instalado; este Desktop inclui a versão {EXPECTED_VERSION}. '
+                            f'Clique em {UPDATE_LABEL} para atualizar. Até lá, a versão instalada continua disponível.')}
     return {**result, 'state': 'ready',
             'message': f'Gene-In Builder {version} instalado. Escolha-o em Nova análise.'}
 

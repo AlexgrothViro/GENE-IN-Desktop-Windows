@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from registry import Registry
 from import_job import recover_imports, acknowledge_import_reviews
 from preflight import check as check_desktop_dependencies, dashboard_status
-from builder_status import builder_status
+from builder_status import builder_status, builder_usable
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -44,7 +44,7 @@ def desktop_preflight_status():
     bundle = Path(os.environ.get('GENEIN_BUNDLE_DIR') or Path(sys.executable).parents[2])
     status = dashboard_status(get_preflight_status(), check_desktop_dependencies(ROOT, bundle))
     status['builder'] = builder_status(bundle)
-    status['builder_available'] = status['builder']['state'] == 'ready'
+    status['builder_available'] = builder_usable(status['builder'])
     return status
 
 
