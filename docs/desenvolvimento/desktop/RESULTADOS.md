@@ -2,6 +2,14 @@
 
 A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
 
+## 10/12/2026 — F-6: amostra limpa no lote bloqueava o `DETECTED` das outras
+
+- Encontrado no ensaio de lote da Fase A do protocolo de validação (`validacao_fase_A/ensaio_lote_f3.py`, WSL2 com o ambiente travado do Motor).
+- **Valor anterior:** a comparação com o controle negativo de cada amostra exigia medida de suporte de todas as linhas do grupo (lote, alvo); uma amostra analítica limpa (`NA`) deixava todas `NOT_EVALUATED`, no máximo `REVIEW`.
+- **Valor novo:** a comparação usa a própria amostra e os controles negativos; doadora de index hopping que compartilha sequência do alvo e não tem medida continua retendo a comparação.
+- **Motivo:** a regra documentada (`DETECTED` exige controle negativo validado no lote) não depende das outras amostras; na prática quase todo lote real tem amostra limpa, e o `DETECTED` ficava inalcançável. Correção conservadora: não cria `DETECTED` sem controle negativo medido.
+- **Efeito medido:** `LOTE_F3_MISTO` — `AMOSTRA_POS` de `REVIEW`/`NOT_EVALUATED` para `DETECTED`/`CONTROL_NOT_DETECTED` (198.666,67 RPM, negativo 0); `AMOSTRA_NEG` continua `NOT_EVALUATED`; `LOTE_F3_SO_POS` igual. Testes: `test_batch_control_support.py` (3 casos novos; o principal falhava antes). Mesmo arquivo, byte a byte, no Motor.
+
 ## 10/12/2026 — correções do parecer do painel crítico (madrugada)
 
 Branch `madrugada/desktop-0.2.0-20261210`, sobre `b4baf1c`, sem push. Cada correção começou por um teste que falhou na revisão anterior; o detalhe de cada falha está no log da madrugada. Não é mudança científica: nenhum limiar de E-value/score, critério de veredito, `scientific_review`, corte de comprimento ou parâmetro de minimap2/MEGAHIT mudou. A validação de qualidade do FASTQ (#24) e a recusa de `resumo.json` incoerente (#5) recusam entradas inválidas; não mudam o que é aceito como evidência.

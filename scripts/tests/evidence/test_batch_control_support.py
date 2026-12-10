@@ -99,6 +99,47 @@ class BatchControlSupportTests(unittest.TestCase):
         self.assertEqual(status["control_status"], "CONTROL_NOT_DETECTED")
         self.assertEqual(status["sample_rpm"], "58.00000000")
 
+    def test_clean_sample_in_the_batch_does_not_block_the_other_samples(self):
+        # F-6 (Fase A do protocolo de validação, 10/12/2026): uma amostra analítica limpa (NA)
+        # bloqueava a comparação de TODAS as amostras do lote com o controle negativo.
+        self.add("POS", evidence([locus(TARGET, templates=58)]))
+        self.add("NEG", evidence())
+        self.add("AMO", evidence([locus(TARGET, templates=58)]))
+        self.add("LIMPA", evidence())
+        manifest = [self.row("POS", "positive", TARGET), self.row("NEG", "negative_extraction"),
+                    self.row("AMO", "sample"), self.row("LIMPA", "sample")]
+        metrics = self.collect(manifest)
+        self.assertEqual(metrics["LIMPA"]["rpm_post_qc"], "NA")
+        statuses = {row["sample_id"]: row for row in evaluate(manifest, list(metrics.values()), 10.0)}
+        self.assertEqual(statuses["AMO"]["control_status"], "CONTROL_NOT_DETECTED")
+        self.assertEqual(statuses["AMO"]["sample_rpm"], "58.00000000")
+        # A amostra sem medida própria continua sem comparação, como antes.
+        self.assertEqual(statuses["LIMPA"]["control_status"], "NOT_EVALUATED")
+
+    def test_unmeasured_sample_sharing_target_sequence_still_withholds(self):
+        # Uma possível doadora (index hopping) sem medida continua retendo a comparação.
+        self.add("POS", evidence([locus(TARGET, templates=58)]))
+        self.add("NEG", evidence())
+        self.add("AMO", evidence([locus(TARGET, templates=58)]))
+        self.add("OUTRA", evidence())
+        manifest = [self.row("POS", "positive", TARGET), self.row("NEG", "negative_extraction"),
+                    self.row("AMO", "sample"), self.row("OUTRA", "sample")]
+        metrics = self.collect(manifest)
+        metrics["AMO"]["sequence_hashes"] = "h-alvo"
+        metrics["OUTRA"]["sequence_hashes"] = "h-alvo"
+        statuses = {row["sample_id"]: row for row in evaluate(manifest, list(metrics.values()), 10.0)}
+        self.assertEqual(statuses["AMO"]["control_status"], "NOT_EVALUATED")
+
+    def test_unmeasured_negative_still_withholds_the_comparison(self):
+        self.add("POS", evidence([locus(TARGET, templates=58)]))
+        self.add("NEG", evidence(), remapping="warning")
+        self.add("AMO", evidence([locus(TARGET, templates=58)]))
+        manifest = [self.row("POS", "positive", TARGET), self.row("NEG", "negative_extraction"),
+                    self.row("AMO", "sample")]
+        metrics = self.collect(manifest)
+        status = next(row for row in evaluate(manifest, list(metrics.values()), 10.0) if row["sample_id"] == "AMO")
+        self.assertEqual(status["control_status"], "NOT_EVALUATED")
+
     def test_clean_negative_stays_unmeasured_without_remapping_or_complete_search(self):
         for name, document, remapping in (
             ("NEG1", evidence(), "warning"),

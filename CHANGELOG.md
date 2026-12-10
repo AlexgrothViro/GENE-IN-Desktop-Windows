@@ -6,6 +6,7 @@ O instalador final verificável está indisponível. A abertura do executável e
 
 ### Correções do parecer do painel crítico (10/12/2026)
 
+- **Lote com amostra limpa não bloqueia mais o `DETECTED` das outras (F-6, ensaio de lote da Fase A do protocolo de validação, 10/12/2026).** `evaluate_controls.py` exigia medida de suporte de **todas** as linhas do grupo (lote, alvo), inclusive das outras amostras analíticas. Uma amostra limpa não tem medida (`NA`; o zero medido só vale para controle negativo), então bastava uma no lote para todas ficarem `NOT_EVALUATED` (`MISSING_NORMALIZED_READ_SUPPORT`) e no máximo `REVIEW`. Agora a comparação usa a própria amostra e os controles negativos, como a regra documentada diz. Uma possível doadora de index hopping (que compartilha sequência do alvo) sem medida continua retendo a comparação. **Afeta o veredito** de lotes mistos: no ensaio (`LOTE_F3_MISTO`), a amostra positiva passou de `REVIEW`/`NOT_EVALUATED` para `DETECTED`/`CONTROL_NOT_DETECTED`; o lote sem amostra limpa não mudou. A regra (Regra 5) e os limiares não mudaram.
 Sem mudança científica; detalhes em `docs/desenvolvimento/desktop/RESULTADOS.md`.
 
 - Análise com o Gene-In Builder e Evidence V2 não para mais na coleta de candidatos: a coleta aceita as mesmas versões do adaptador (1.1.1, 1.1.0, 1.0.2, 1.0.1, 1.0.0, 3.0.0b1), definidas num lugar só. `resumo.json` ausente, corrompido ou incoerente é recusado; os fragmentos restritos só são exigidos quando incluídos.

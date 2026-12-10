@@ -106,9 +106,21 @@ def evaluate(manifest: list[dict[str, str]], metrics: list[dict[str, str]], rati
             normalization = "rpm_nonhost" if sample.get("rpm_nonhost", "") not in {"", "NA"} else "rpm_post_qc"
             # Recovery without remapping has no measured read-support RPM.
             # Preserve the completed analyses and explicitly withhold comparisons.
+            # The comparison uses this sample and the batch negatives only: another
+            # analytic sample without a measure (a clean one, for instance) does not
+            # take part in it and must not withhold it (F-6, 10/12/2026).
             measured_values = [None if row.get(normalization) in {None, '', 'NA'}
-                               else measured_metric(row, normalization) for row in group]
-            if any(value is None for value in measured_values):
+                               else measured_metric(row, normalization) for row in (sample, *negatives)]
+            sample_hashes = set(filter(None, sample.get("sequence_hashes", "").split(";")))
+            # A possible donor matters only if it shares target sequences with this sample;
+            # one that does but has no measured support withholds the comparison, as before.
+            sharing_donors = [
+                row for row in group
+                if row["sample_id"] != sample["sample_id"]
+                and sample_hashes & set(filter(None, row.get("sequence_hashes", "").split(";")))
+            ]
+            unmeasured_donor = any(row.get(normalization) in {None, '', 'NA'} for row in sharing_donors)
+            if unmeasured_donor or any(value is None for value in measured_values):
                 observed_sample = (None if sample.get(normalization) in {None, '', 'NA'}
                                    else measured_metric(sample, normalization))
                 output.append({
@@ -125,7 +137,6 @@ def evaluate(manifest: list[dict[str, str]], metrics: list[dict[str, str]], rati
             sample_rpm = measured_metric(sample, normalization)
             negative_values = [measured_metric(row, normalization) for row in negatives]
             max_negative = max(negative_values, default=0.0)
-            sample_hashes = set(filter(None, sample.get("sequence_hashes", "").split(";")))
             negative_hashes = set()
             for negative in negatives:
                 negative_hashes.update(filter(None, negative.get("sequence_hashes", "").split(";")))
@@ -135,13 +146,10 @@ def evaluate(manifest: list[dict[str, str]], metrics: list[dict[str, str]], rati
             # Donors are intentionally evaluated only within this
             # (batch_id, target) group. Cross-target index hopping is outside
             # the available target-scoped sequence comparison.
-            for possible_donor in group:
-                if possible_donor["sample_id"] == sample["sample_id"]:
-                    continue
-                donor_hashes = set(filter(None, possible_donor.get("sequence_hashes", "").split(";")))
+            for possible_donor in sharing_donors:
                 donor_rpm = measured_metric(possible_donor, normalization)
                 ratio = donor_rpm / sample_rpm if sample_rpm > 0 else 0.0
-                if sample_hashes & donor_hashes and ratio >= ratio_threshold and ratio > donor_ratio:
+                if ratio >= ratio_threshold and ratio > donor_ratio:
                     donor_id, donor_ratio = possible_donor["sample_id"], ratio
             index_hopping = bool(donor_id)
             if batch_positive_failure:
