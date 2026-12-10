@@ -340,6 +340,9 @@ def import_zip_sample(sample, zip_bytes, replace=False):
 class DashboardHandler(BaseHTTPRequestHandler):
     # A subclass that authenticates requests itself (the Desktop backend) sets this to False.
     REQUIRE_SESSION = True
+    # Socket idle limit (seconds) per read: a client that promises a body and stops
+    # sending would otherwise hold its thread forever. Uploads keep flowing well within it.
+    timeout = 60
     # A subclass that sends its own Content-Security-Policy sets this to False.
     SEND_SECURITY_HEADERS = True
     UPLOAD_PATHS = frozenset({"/api/import-upload", "/api/experimental/contig-sources/import"})
