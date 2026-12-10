@@ -89,3 +89,36 @@ def test_provenance_writer_records_distribution_identity():
     assert identity['build_identity']['desktop']['commit'] == source_commit(ROOT)
     writer = (ROOT / "scripts" / "evidence" / "write_provenance.py").read_text(encoding="utf-8")
     assert '"pipeline_version": "2.0.0-alpha.2"' in writer
+
+
+def _foreign_owned_checkout(tmp_path):
+    """A Git checkout owned by another user: Git refuses it unless safe.directory lists it."""
+    import os
+    repo = tmp_path / "foreign"
+    repo.mkdir()
+    env = {**os.environ, "HOME": str(tmp_path / "home"), "GIT_CONFIG_NOSYSTEM": "1"}
+    (tmp_path / "home").mkdir()
+    for command in (["init", "-q"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q",
+                                     "--allow-empty", "-m", "x"]):
+        subprocess.run(["git", "-C", str(repo), *command], check=True, env=env)
+    head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], check=True, env=env,
+                          capture_output=True, text=True).stdout.strip()
+    for path in [repo, *repo.rglob("*")]:
+        os.chown(path, 65534, 65534, follow_symlinks=False)
+    refused = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], env=env,
+                             capture_output=True, text=True)
+    return repo, env, head, refused
+
+
+def test_checkout_owned_by_other_user_still_reports_head(tmp_path, monkeypatch):
+    """WSL with the source on /mnt/c (other owner): identity.py passes -c safe.directory, like the Motor."""
+    import os
+    if os.geteuid() != 0:
+        pytest.skip("needs root to hand the checkout to another owner")
+    repo, env, head, refused = _foreign_owned_checkout(tmp_path)
+    assert refused.returncode != 0 and "dubious ownership" in refused.stderr
+    monkeypatch.setenv("HOME", env["HOME"])
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    assert source_commit(repo) == head
+    from genein.identity import desktop_build_identity
+    assert desktop_build_identity(repo)["commit"] == head

@@ -26,7 +26,8 @@ def _git_commit(root: Path) -> str:
         return ""
     try:
         completed = subprocess.run(
-            ["git", "-C", str(root), "rev-parse", "HEAD"],
+            # safe.directory: a checkout owned by another user (WSL reading /mnt/c) still identifies itself.
+            ["git", "-c", f"safe.directory={root}", "-C", str(root), "rev-parse", "HEAD"],
             check=True, capture_output=True, text=True,
         )
     except (OSError, subprocess.CalledProcessError):

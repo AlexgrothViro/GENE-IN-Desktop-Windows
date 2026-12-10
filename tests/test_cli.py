@@ -102,3 +102,17 @@ def test_missing_graph_propagates_fatal_code_two(tmp_path):
     assert result.returncode == 2
     assert json.loads(result.stdout)["valid"] is False
     assert "fatal_error" in json.loads(result.stdout)
+
+
+def test_version_without_installed_distribution_does_not_crash(monkeypatch):
+    """`genein --version` from a source tree without pip install (PackageNotFoundError), as fixed in the Motor."""
+    from importlib.metadata import PackageNotFoundError
+    import genein.cli as cli
+
+    def missing(_name):
+        raise PackageNotFoundError("genein")
+
+    monkeypatch.setattr(cli, "version", missing)
+    text = cli.version_text()
+    assert "(commit " in text
+    assert not text.startswith("unavailable")
