@@ -327,7 +327,7 @@ elif [[ "$ASSEMBLER" == "builder" ]]; then
     echo "  [OK] Gene-In Builder ${builder_version} disponível (opcional)."
   else
     echo "  [CRÍTICO] ASSEMBLER=builder, mas o pacote genein-builder nao esta instalado."
-    echo "            bash bundle/install_builder.sh"
+    echo "            bash desktop/linux/install-builder.sh FONTE_DO_GENE_IN DISTRIBUICAO"
     MISSING=1
   fi
 fi

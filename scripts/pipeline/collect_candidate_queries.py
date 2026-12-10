@@ -28,15 +28,17 @@ from input_validation import iter_fasta, iter_fastq, _pair_id
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "evidence"))
 from common import sha256_file, write_json_atomic, write_text_atomic
 from query_accounting import render_collection_summary
+sys.path.insert(0, str(Path(__file__).resolve().parent / "assemblers"))
+# Uma fonte só para as versões do Builder: as mesmas que o adaptador aceita.
+from builder_adapter import (  # noqa: E402
+    INCLUDE_RESTRICTED_ENV, LEGACY_VERSION as LEGACY_BUILDER_VERSION, MODERN_VERSIONS as BUILDER_VERSIONS,
+)
 
 MAX_SOURCES_PER_QUERY = 64
 MIN_FREE_DISK_BYTES = 64 * 1024 * 1024
 MIN_AVAILABLE_RAM_BYTES = 128 * 1024 * 1024
 BUILDER_COMPLETED_STATUSES = {"ok", "so_fragmentos", "sem_registros"}
-BUILDER_VERSIONS = {"1.0.1", "1.0.0", "3.0.0b1"}
-# Same switch as the Builder adapter: restricted fragments (< 50 pb) stay out unless asked for.
-INCLUDE_RESTRICTED_ENV = "GENEIN_BUILDER_INCLUDE_RESTRICTED"
-LEGACY_BUILDER_VERSION = "0.4.0"
+# INCLUDE_RESTRICTED_ENV vem do adaptador: restricted fragments (< 50 pb) stay out unless asked for.
 # Engineering limit, not a scientific threshold: above it the unassembled-read
 # arm is skipped with a recorded warning instead of flooding the BLAST search.
 DEFAULT_UNASSEMBLED_MAX_READS = 250_000
@@ -285,8 +287,17 @@ def builder_inputs(manifest_path: Path) -> dict:
         return {"restricted_fasta": None, "unassembled_fastqs": [], "warnings": [
             "BUILDER_LEGACY_0_4_0: o Builder 0.4.0 não entrega leituras não montadas; "
             "seguem os contigs e fragmentos publicados, as leituras curtas e o resgate."]}
-    if version not in BUILDER_VERSIONS or manifest.get("estado") != "concluido":
-        raise ValueError("Requer manifesto concluído do Builder " + " ou ".join(sorted(BUILDER_VERSIONS)))
+    if version not in BUILDER_VERSIONS:
+        raise ValueError(
+            f"Versão do Gene-In Builder não aceita nesta coleta: {version!r}. "
+            f"Versões aceitas: {', '.join(sorted(BUILDER_VERSIONS))}. "
+            "Instale o montador incluído no Desktop e repita a análise."
+        )
+    if manifest.get("estado") != "concluido":
+        raise ValueError(
+            f"Requer manifesto concluído do Gene-In Builder (estado={manifest.get('estado')!r}); "
+            "repita a montagem até o fim."
+        )
     if status not in BUILDER_COMPLETED_STATUSES:
         raise ValueError(f"Manifesto do Builder com status inesperado: {status!r}")
     warnings: list[str] = []
@@ -302,9 +313,9 @@ def builder_inputs(manifest_path: Path) -> dict:
         if not path.is_file() or not path.resolve().is_relative_to(root):
             raise ValueError(f"Saída Builder ausente ou fora da pasta: {relative}")
         return path
-    restricted = published("fragmentos/fragmentos_restritos.fasta")
-    if os.environ.get(INCLUDE_RESTRICTED_ENV, "") != "1":
-        restricted = None
+    # Os restritos só são lidos (e só então exigidos) quando a ingestão está ligada.
+    restricted = (published("fragmentos/fragmentos_restritos.fasta")
+                  if os.environ.get(INCLUDE_RESTRICTED_ENV, "") == "1" else None)
     return {"restricted_fasta": restricted,
             "unassembled_fastqs": [published(f"nao_montadas_R{mate}.fq.gz") for mate in (1, 2)],
             "warnings": warnings}

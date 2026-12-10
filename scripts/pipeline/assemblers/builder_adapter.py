@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Braço opcional que publica a saída do pacote ``genein-builder`` 1.0.0.
+"""Braço opcional que publica a saída do montador Gene-In Builder (pacote ``genein-builder``).
 
 O pacote não faz parte do lock científico do Gene-In. Este adaptador só corre
-quando ``ASSEMBLER=builder``. O contrato da 1.0.0 está fixado no commit
-``5b507f69770945ba0463733b5235c7f09b57210e``. As saídas originais, incluindo
-colunas de avisos e manifesto, permanecem em ``builder_raw/``.
+quando ``ASSEMBLER=builder``. A versão embutida no Desktop está em
+``third_party/genein-builder`` (``EXPECTED_VERSION``), com o commit gravado em
+``third_party/genein-builder/COMMIT`` (``PINNED_BUILDER_COMMIT``). As versões
+aceitas (``MODERN_VERSIONS``) são a única lista do Desktop: o coletor de
+consultas e o estado do Builder importam daqui. As saídas originais, incluindo
+colunas de avisos, manifesto e ``resumo.json``, permanecem em ``builder_raw/``.
 
-``genein-builder run -1 R1 -2 R2 -o DIR [-t N]`` na 1.0.0 (e na 3.0.0b1). O
-contrato legado da 0.4.0 continua aceito:
+``genein-builder run -1 R1 -2 R2 -o DIR [-t N]`` no contrato 1.x (e na
+3.0.0b1); ``resumo.json`` precisa existir e concordar com o manifesto e com os
+produtos (``check_resumo``). O contrato legado da 0.4.0 continua aceito:
 ``genein-builder run --r1 R1 [--r2 R2] --saida DIR --motor {v1,megahit} [-t N]``,
 onde ``-t`` só vai com ``--motor megahit`` e a entrada simples omite ``--r2``. ``DIR/fragmentos/`` sai por padrão, com todos os registros da
 montagem; ``DIR/contigs.fasta`` repete os de 200 pb ou mais. Por isso o FASTA
@@ -34,17 +38,21 @@ from pathlib import Path
 
 MIN_PUBLISHED_BP = 20
 EXPECTED_DISTRIBUTION = "genein-builder"
-# 1.1.0 is the vendored Builder (third_party/genein-builder); 1.0.2, 1.0.1, 1.0.0 and the release candidate
-# 3.0.0b1 share the same command line and stay accepted for installations made before the update.
+# Única fonte das versões aceitas: o coletor de consultas (collect_candidate_queries.py) e o
+# estado do Builder no Desktop (desktop/linux/builder_status.py) importam estas constantes.
+# EXPECTED_VERSION é o Builder embutido (third_party/genein-builder; um teste confere). As demais
+# versões do contrato 1.x (-1/-2/-o, resumo.json) e a candidata 3.0.0b1 continuam aceitas para
+# instalações anteriores; a 1.1.1 é a candidata de correção de 10/12/2026.
 EXPECTED_VERSION = "1.1.0"
-PREVIOUS_VERSIONS = ("1.0.2", "1.0.1", "1.0.0")
 BETA_VERSION = "3.0.0b1"
 LEGACY_VERSION = "0.4.0"
-MODERN_VERSIONS = (EXPECTED_VERSION, *PREVIOUS_VERSIONS, BETA_VERSION)
+MODERN_VERSIONS = ("1.1.1", "1.1.0", "1.0.2", "1.0.1", "1.0.0", BETA_VERSION)
+PREVIOUS_VERSIONS = tuple(v for v in MODERN_VERSIONS if v not in (EXPECTED_VERSION, BETA_VERSION))
 SUPPORTED_VERSIONS = (*MODERN_VERSIONS, LEGACY_VERSION)
+assert EXPECTED_VERSION in MODERN_VERSIONS
 PINNED_BUILDER_COMMIT = "04798997288d66988960a55a8df42df0ed2a3755"
 MOTORS = ("v1", "megahit")
-# O adaptador não passa -k: o v1 monta com k = 31. O MEGAHIT (padrão da 1.0.0) usa a própria lista de k.
+# O adaptador não passa -k: o v1 monta com k = 31. O MEGAHIT (padrão do contrato 1.x) usa a própria lista de k.
 BUILDER_K = {"v1": "31", "megahit": "NA"}
 INSTALL_URL = (
     "git+https://github.com/AlexgrothViro/genein-builder.git@"
@@ -104,8 +112,9 @@ def install_message() -> str:
         "genein-builder nao esta instalado.\n"
         "O pacote Python genein-builder "
         f"{EXPECTED_VERSION} e opcional e nao faz parte do lock do Gene-In.\n"
-        "Instale-o em ambiente separado (exige acesso ao repositorio privado):\n"
-        "  bash bundle/install_builder.sh\n"
+        "No Desktop, use Instalar montador Gene-In Builder... na janela inicial;\n"
+        "fora dele, instale-o em ambiente separado a partir da fonte embutida:\n"
+        "  bash desktop/linux/install-builder.sh FONTE_DO_GENE_IN DISTRIBUICAO\n"
         "Sem esse pacote, ASSEMBLER=builder para aqui e nao troca para "
         "velvet, spades ou metaspades.\n"
         f"Commit fixado deste adaptador: {PINNED_BUILDER_COMMIT}.\n"
@@ -177,6 +186,58 @@ def read_manifest(path: Path) -> dict:
     except (OSError, ValueError):
         return {}
     return manifest if isinstance(manifest, dict) else {}
+
+
+RESUMO_NAME = "resumo.json"
+
+
+def _table_rows(path: Path) -> int:
+    return len(_parse_fragment_table(path)) if path.is_file() else 0
+
+
+def check_resumo(raw: Path, manifest: dict, version: str) -> None:
+    """Coerência básica de ``resumo.json`` (contrato 1.x e 3.0.0b1), como o importador do Motor.
+
+    Ausente, corrompido ou em desacordo com o manifesto e com os produtos é
+    ``ValueError``: a saída não é publicada. Confere versão, status e os
+    totais de contigs (``contigs.fasta``), fragmentos (``fragmentos.tsv``) e
+    restritos (``fragmentos_restritos.tsv``) quando o resumo os declara.
+    """
+    path = raw / RESUMO_NAME
+    if not path.is_file():
+        raise ValueError(
+            f"{RESUMO_NAME} ausente na saída do Gene-In Builder {version}; "
+            "a execução não terminou como esperado. Repita a montagem."
+        )
+    try:
+        resumo = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        raise ValueError(f"{RESUMO_NAME} corrompido (JSON inválido): {exc}. Repita a montagem.") from exc
+    if not isinstance(resumo, dict):
+        raise ValueError(f"{RESUMO_NAME} corrompido: não é um objeto JSON. Repita a montagem.")
+    declared_version = resumo.get("versao")
+    if declared_version != version:
+        raise ValueError(
+            f"{RESUMO_NAME} incoerente: versão {declared_version!r}, mas o Gene-In Builder instalado é {version}."
+        )
+    if resumo.get("status") != manifest.get("status"):
+        raise ValueError(
+            f"{RESUMO_NAME} incoerente: status {resumo.get('status')!r}, "
+            f"mas {MANIFEST_NAME} registra {manifest.get('status')!r}."
+        )
+    fragment_dir = raw / "fragmentos"
+    observed = {
+        "contigs": len(_load_fasta(raw / "contigs.fasta")),
+        "fragmentos": _table_rows(fragment_dir / "fragmentos.tsv"),
+        "contigs_restritos": _table_rows(fragment_dir / "fragmentos_restritos.tsv"),
+    }
+    labels = {"contigs": "contigs", "fragmentos": "fragmentos", "contigs_restritos": "fragmentos restritos"}
+    for section, count in observed.items():
+        block = resumo.get(section)
+        if isinstance(block, dict) and "total" in block and (type(block["total"]) is not int or block["total"] != count):
+            raise ValueError(
+                f"{RESUMO_NAME} incoerente: {block['total']!r} {labels[section]} declarados, {count} na saída."
+            )
 
 
 def packaged_commit() -> str:
@@ -433,7 +494,7 @@ def builder_argv(
 ) -> list[str]:
     """Constrói a linha de comando do Builder.
 
-    - Contrato 1.0.0 (padrão, também na 3.0.0b1): ``genein-builder run -1 R1 -2 R2 -o SAIDA [-t N]``
+    - Contrato 1.x (padrão, também na 3.0.0b1): ``genein-builder run -1 R1 -2 R2 -o SAIDA [-t N]``
       (usa MEGAHIT nativamente, sem ``--motor``, e exige R1 e R2).
     - Contrato legado 0.4.0: ``genein-builder run --r1 R1 [--r2 R2] --saida SAIDA --motor {v1,megahit} [-t N]``.
     """
@@ -516,14 +577,14 @@ def run_builder(
             f"genein-builder instalado: {version}. Este adaptador segue o contrato da "
             f"{EXPECTED_VERSION} (-1/-2/-o), aceita {', '.join(PREVIOUS_VERSIONS)} e {BETA_VERSION} e o contrato legado da "
             f"{LEGACY_VERSION}. Nenhum outro montador sera acionado.\n"
-            "  bash bundle/install_builder.sh",
+            "  bash desktop/linux/install-builder.sh FONTE_DO_GENE_IN DISTRIBUICAO",
             file=sys.stderr,
         )
         return 2
     modern = version in MODERN_VERSIONS
     effective_motor = "megahit" if modern else motor
     raw_parent = Path(tempfile.mkdtemp(prefix="genein-builder-"))
-    # 1.0.0 requires a brand-new output directory, so it gets a subdirectory of the temporary one.
+    # The 1.x contract requires a brand-new output directory, so it gets a subdirectory of the temporary one.
     raw = raw_parent / "saida" if modern else raw_parent
     try:
         try:
@@ -537,7 +598,7 @@ def run_builder(
                 version=version,
             )
         except ValueError as exc:
-            # A single-end sample with 1.0.0 is a configuration error, not a crash.
+            # A single-end sample with the 1.x contract is a configuration error, not a crash.
             write_atomic(
                 provenance_path,
                 provenance_text("FAILED", version=version, motor=effective_motor),
@@ -592,6 +653,8 @@ def run_builder(
                 raise ValueError(f"{MANIFEST_NAME} sem status esperado ({builder_status!r})")
             if not fragment_dir.is_dir():
                 raise ValueError("fragmentos/ ausente")
+            if modern:
+                check_resumo(raw, manifest, version)
             fasta_text, counts = convert_builder_products(
                 contigs if contigs.is_file() else None,
                 fragment_dir,
@@ -673,14 +736,17 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"available": True, "version": version, "command": executable}))
         return 0
     if args.command == "convert":
+        manifest = read_manifest(args.manifest) if args.manifest else {}
         try:
             fasta_text, counts = convert_builder_products(
                 args.contigs, args.fragment_dir, k=BUILDER_K[args.motor],
             )
+            manifest_version = str(manifest.get("genein_builder", ""))
+            if args.manifest and manifest_version in MODERN_VERSIONS:
+                check_resumo(args.manifest.resolve().parent, manifest, manifest_version)
         except (OSError, ValueError) as exc:
             print(f"saida do genein-builder invalida: {exc}", file=sys.stderr)
             return 1
-        manifest = read_manifest(args.manifest) if args.manifest else {}
         status = STATUS_BY_MANIFEST.get(str(manifest.get("status", "")), "UNRECORDED")
         version = str(manifest.get("genein_builder", "unavailable"))
         write_atomic(args.out, fasta_text)

@@ -407,7 +407,10 @@ class BuilderInstallTests(unittest.TestCase):
         if "nao esta instalado" not in completed.stderr:
             self.skipTest("genein-builder esta instalado neste interpretador")
         self.assertEqual(completed.returncode, 2)
-        self.assertIn("bash bundle/install_builder.sh", completed.stderr)
+        # The command shown must exist in this source (bundle/install_builder.sh never did).
+        self.assertIn("bash desktop/linux/install-builder.sh", completed.stderr)
+        self.assertTrue((ROOT / "desktop/linux/install-builder.sh").is_file())
+        self.assertNotIn("bundle/install_builder.sh", completed.stderr)
         self.assertIn(PIN, completed.stderr)
         self.assertIn(f"genein-builder {builder_adapter.EXPECTED_VERSION}", completed.stderr)
         self.assertIn("nao troca para", completed.stderr)

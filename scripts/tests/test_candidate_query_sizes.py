@@ -217,7 +217,7 @@ class AllSizeQueryTests(unittest.TestCase):
     def test_builder_manifest_versions_statuses_and_unfinished_runs(self):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
-            for version in ("1.0.1", "1.0.0", "3.0.0b1"):
+            for version in ("1.1.1", "1.1.0", "1.0.2", "1.0.1", "1.0.0", "3.0.0b1"):
                 module.builder_inputs(builder_run(base / version, version=version))
             # 0.4.0, still accepted by the adapter, has no unassembled reads: no extras, a warning.
             legacy = base / "old" / "manifesto_execucao.json"
@@ -226,7 +226,7 @@ class AllSizeQueryTests(unittest.TestCase):
             extra = module.builder_inputs(legacy)
             self.assertEqual((extra["restricted_fasta"], extra["unassembled_fastqs"]), (None, []))
             self.assertTrue(any("BUILDER_LEGACY_0_4_0" in w for w in extra["warnings"]))
-            with self.assertRaisesRegex(ValueError, "concluído"):
+            with self.assertRaisesRegex(ValueError, "não aceita"):
                 module.builder_inputs(builder_run(base / "future", version="9.9.9"))
             manifest_path = builder_run(base / "sem", status="sem_registros")
             warnings = module.builder_inputs(manifest_path)["warnings"]
@@ -266,7 +266,16 @@ class AllSizeQueryTests(unittest.TestCase):
             restricted = base / "fragmentos/fragmentos_restritos.fasta"
             restricted.unlink()
             restricted.symlink_to(ROOT / "README.md")
-            with self.assertRaisesRegex(ValueError, "fora da pasta"):
+            # The restricted FASTA is only read when its ingestion is on; then the escape is refused.
+            with mock.patch.dict(os.environ, {module.INCLUDE_RESTRICTED_ENV: "1"}), \
+                 self.assertRaisesRegex(ValueError, "fora da pasta"):
+                module.builder_inputs(manifest)
+            for mate in (1, 2):
+                unassembled = base / f"nao_montadas_R{mate}.fq.gz"
+                unassembled.unlink()
+                unassembled.symlink_to(ROOT / "README.md")
+            with mock.patch.dict(os.environ, {module.INCLUDE_RESTRICTED_ENV: ""}), \
+                 self.assertRaisesRegex(ValueError, "fora da pasta"):
                 module.builder_inputs(manifest)
 
     def test_cli_requires_contigs_and_keeps_builder_extras_exclusive(self):

@@ -15,7 +15,7 @@ Uso:
 Le os mesmos FASTQs pos-QC que o roteador ja selecionou (R1/R2 ou SAMPLE_SINGLE).
 Sem esses caminhos, procura em data/host_removed, data/cleaned e data/raw.
 BUILDER_MOTOR escolhe o motor: megahit (padrao) ou v1, que so existe no
-contrato legado da 0.4.0. A 1.0.0 monta sempre com MEGAHIT.
+contrato legado da 0.4.0. O contrato 1.x monta sempre com MEGAHIT.
 THREADS e o argumento do roteador Gene-In; vai como -t so com o megahit.
 O Builder nao tem --single. Entrada simples segue como --r1, sem --r2.
 O pacote genein-builder e opcional. Se estiver ausente, o script encerra com
@@ -30,7 +30,7 @@ if ! [[ "$THREADS" =~ ^[1-9][0-9]*$ ]]; then
   echo "[ERRO] THREADS deve ser um inteiro positivo: $THREADS" >&2
   exit 2
 fi
-# A 1.0.0 monta sempre com MEGAHIT; com o motor v1 do contrato legado o Builder ignora -t.
+# O contrato 1.x monta sempre com MEGAHIT; com o motor v1 do contrato legado o Builder ignora -t.
 BUILDER_MOTOR="${BUILDER_MOTOR:-megahit}"
 case "$BUILDER_MOTOR" in
   v1) MOTOR_ARGS=(--motor v1) ;;
