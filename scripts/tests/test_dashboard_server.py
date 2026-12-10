@@ -33,16 +33,23 @@ class DashboardPortSelectionTests(unittest.TestCase):
             receipt = Path(directory) / "ready.url"
             receipt.write_text("old receipt")
             with mock.patch.object(server, "ensure_dashboard_logging"), mock.patch.object(server, "_ensure_config_env"), mock.patch.object(server, "_bind_server", return_value=http):
-                with self.assertRaises(FileExistsError):
+                # Achado C12 (10/12/2026): recusa limpa (código 2) antes de anunciar "Painel ativo".
+                with self.assertRaises(SystemExit) as caught:
                     server.run_server(["--ready-file", str(receipt)])
+            self.assertEqual(caught.exception.code, 2)
+            self.assertNotIn("Painel ativo", self.output_text())
             self.assertEqual(receipt.read_text(), "old receipt")
             http.server_close.assert_called_once()
             http.serve_forever.assert_not_called()
 
     def setUp(self):
-        self.output = redirect_stdout(io.StringIO())
+        self.buffer = io.StringIO()
+        self.output = redirect_stdout(self.buffer)
         self.output.__enter__()
         self.addCleanup(self.output.__exit__, None, None, None)
+
+    def output_text(self):
+        return self.buffer.getvalue()
 
     def test_requested_port_is_preserved_when_available(self):
         with mock.patch.object(server, "_windows_listener_ports", return_value=set()), mock.patch.object(server, "ThreadingHTTPServer") as factory:
