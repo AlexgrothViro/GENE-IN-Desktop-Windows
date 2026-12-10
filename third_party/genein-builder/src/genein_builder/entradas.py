@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .disco import BYTES_ASSINATURA
 from .erros import ErroDeExecucao, ErroDeUso
-from .fastq import abrir, nome_par, pares, validar_registro
+from .fastq import GZIP_DANIFICADO, abrir, explicar_danificado, nome_par, pares, validar_registro
 
 
 _LADO_ILLUMINA = re.compile(r"^([12]):[YN]:")
@@ -35,7 +35,9 @@ def conferir_fastq(caminho, primeira_linha=None):
     try:
         with abrir(p) as fh:
             linhas = [fh.readline() for _ in range(4)]
-    except (OSError, EOFError, UnicodeDecodeError) as e:
+    except (*GZIP_DANIFICADO, UnicodeDecodeError) as e:
+        raise ErroDeUso(explicar_danificado(p, e)) from e
+    except OSError as e:
         raise ErroDeUso(f"não foi possível ler {p} ({e}). O arquivo é FASTQ, com .gz só se estiver comprimido?")
     if not linhas[0]:
         raise ErroDeUso(f"{p} está vazio")
@@ -95,14 +97,19 @@ def contar_pares(r1, r2, pasta):
 
 
 def _gravar_assinaturas(r1, r2, pasta):
-    """Grava a assinatura do nome de cada par no arquivo do balde dela; devolve o número de pares."""
-    n = 0
+    """Grava a assinatura do nome de cada par no arquivo do balde dela; devolve o número de pares. Recusa R1 e R2 com
+    todos os registros iguais (o mesmo FASTQ copiado com outro nome), na mesma passagem."""
+    n, iguais = 0, True
     with ExitStack() as pilha:
         baldes = [pilha.enter_context(open(pasta / f"{i:03d}", "wb")) for i in range(BALDES)]
-        for nome, _, _ in pares(r1, r2, ErroDeUso):
+        for nome, x, y in pares(r1, r2, ErroDeUso):
             assinatura = _assinatura(nome)
             baldes[assinatura[0] % BALDES].write(assinatura)
+            iguais = iguais and x == y
             n += 1
+    if n and iguais:
+        raise ErroDeUso(f"FASTQ duplicado: {r1} e {r2} têm os mesmos registros (o mesmo arquivo copiado com outro "
+                        "nome). Passe o R1 e o R2 da amostra.")
     return n
 
 

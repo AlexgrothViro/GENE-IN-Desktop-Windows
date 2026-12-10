@@ -138,7 +138,7 @@ def comprimento_medio(fastq, amostradas=LEITURAS_AMOSTRADAS):
         for i, linha in enumerate(fh):
             if i >= 4 * amostradas:
                 break
-            if i % 4 == 1:
+            if i % 4 == 1 and linha.strip():          # linhas em branco no fim do arquivo não são leitura
                 total += len(linha.strip())
                 n += 1
     return total / n if n else 0

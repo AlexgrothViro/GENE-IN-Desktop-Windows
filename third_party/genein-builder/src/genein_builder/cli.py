@@ -180,6 +180,10 @@ def _relatar_indice(indices, mascara, partes, automatico, saida, contaminante=Fa
         parte = 100 * mascara["bases_mascaradas"] / mascara["bases_total"] if mascara["bases_total"] else 0
         print(f"Máscara: {mascara['bases_mascaradas']} de {mascara['bases_total']} bases ({parte:.3f}%) trocadas "
               f"por N em {mascara['rodadas']} rodada(s); registrado em {saida}/indices.json")
+        if not mascara["bases_mascaradas"]:
+            print("AVISO: --preservar não mascarou nenhuma base: nenhuma janela dos genomas a preservar alinhou a esta "
+                  "referência, e o índice ficou igual ao feito sem --preservar. Confira se o FASTA de --preservar é o "
+                  "dos vírus e fagos que você quer manter.", file=sys.stderr)
         if not mascara["convergiu"]:
             print(f"AVISO: ainda havia alinhamento aos genomas a preservar depois de {mascara['rodadas']} rodadas; "
                   "o índice pode remover parte deles.", file=sys.stderr)

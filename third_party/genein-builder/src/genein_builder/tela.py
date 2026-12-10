@@ -713,12 +713,10 @@ class Interface:
 
     def _recusar_caminho(self, *caminhos):
         """True (e a explicação na tela) se o MEGAHIT não aceita algum dos caminhos; a escolha não é guardada."""
-        for caminho in caminhos:
-            problema = seguranca.problema_megahit(caminho)
-            if problema:
-                self.visualizar(TITULO_CAMINHO_RECUSADO, [problema[:1].upper() + problema[1:]])
-                return True
-        return False
+        problema = seguranca.problema_megahit(*caminhos)
+        if problema:
+            self.visualizar(TITULO_CAMINHO_RECUSADO, [problema[:1].upper() + problema[1:]])
+        return bool(problema)
 
     def mensagem(self, titulo, texto):
         """Mostra um texto enquanto a tela faz algo demorado (ler um genoma grande, por exemplo)."""

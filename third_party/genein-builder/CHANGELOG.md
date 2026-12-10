@@ -29,6 +29,9 @@ explicitamente, como fizeram com a 1.1.0.
 - **Textos:** `--help` da `tela` e do `conferir`, "Ver o resultado" numa pasta sem saída e o erro do `instalar.sh`
   com acento no caminho (agora com os comandos, inclusive o `sudo` do `/opt`). `instalar.sh` sem avisos do
   shellcheck.
+- **Instalação:** `INSTALACAO.md` cria `~/amostras` antes de copiar e explica as aspas para caminhos do Windows com
+  espaço ou acento; `instalar.sh --conda` recusa, antes de criar o comando, um ambiente conda em caminho com acento
+  ou espaço (antes só aparecia no `run`).
 - **Testes:** os 3 de `test_unidades.py` que pediam o minimap2 no PATH passam sem ele (`phix=False`); novos testes
   de empacotamento (wheel e sdist com os dados) e de cada correção.
 

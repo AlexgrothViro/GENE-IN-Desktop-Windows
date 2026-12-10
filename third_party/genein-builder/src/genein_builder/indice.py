@@ -13,7 +13,7 @@ from pathlib import Path
 
 from . import disco, ferramentas, mascara, memoria, seguranca
 from .erros import ErroDeUso
-from .fastq import abrir
+from .fastq import GZIP_DANIFICADO, abrir, explicar_danificado
 from .filtro import PRESET
 from .entradas import sha256_arquivo as entradas_sha256
 
@@ -34,7 +34,15 @@ def comprimentos(fasta):
 
 
 def _ler_fasta(fasta):
-    """(comprimentos, fração de A/C/G/T nas linhas amostradas)."""
+    """(comprimentos, fração de A/C/G/T nas linhas amostradas). Lê o arquivo inteiro: .gz danificado para aqui, antes
+    de criar a pasta do índice."""
+    try:
+        return _medir_fasta(fasta)
+    except (*GZIP_DANIFICADO, UnicodeDecodeError) as e:
+        raise ErroDeUso(f"{explicar_danificado(fasta, e)} Nada foi criado.") from e
+
+
+def _medir_fasta(fasta):
     tamanhos, acgt, amostradas, n = [], 0, 0, 0
     with abrir(fasta) as fh:
         for linha in fh:

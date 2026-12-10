@@ -37,7 +37,7 @@ class Busca:
     sem_par: list = field(default_factory=list)
     avisos: list = field(default_factory=list)
     lanes_separadas: bool = False                   # há amostra Illumina em mais de uma lane
-    caminhos_recusados: list = field(default_factory=list)   # (amostra, explicação): o MEGAHIT não aceita o caminho
+    caminhos_recusados: list = field(default_factory=list)   # (amostra, (R1, R2)): o MEGAHIT não aceita o caminho
 
 
 def tirar_extensao(nome):

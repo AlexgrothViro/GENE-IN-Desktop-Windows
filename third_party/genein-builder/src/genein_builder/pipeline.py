@@ -25,7 +25,7 @@ from contextlib import contextmanager
 from functools import partial
 
 from . import __version__, disco, entradas, ferramentas, filtro, memoria, montagem, referencias, resumo, seguranca
-from .erros import ErroDeExecucao, FiltroRemoveuTudo
+from .erros import ErroDeExecucao, ErroDeUso, FiltroRemoveuTudo
 
 
 def executar(r1, r2, saida, hospedeiro=(), contaminantes=(), threads=1, minimap2=None, megahit=None, comando="",
@@ -38,6 +38,9 @@ def executar(r1, r2, saida, hospedeiro=(), contaminantes=(), threads=1, minimap2
     entradas.conferir_saida(saida)  # recusa a saída que já existe ou é link, antes de resolver o caminho;
     # link numa pasta acima (/home → /dados/home, por exemplo) é resolvido abaixo e a saída fica no caminho real
     ferramentas.PICOS_KB.clear()
+    problema = seguranca.problema_megahit(r1, r2, saida)      # todos os caminhos ruins numa mensagem só
+    if problema:
+        raise ErroDeUso(problema)
     r1, r2, saida = map(seguranca.caminho_megahit, (r1, r2, saida))
     antes = _conferir_antes_da_saida(r1, r2, saida, hospedeiro, contaminantes, minimap2, megahit,
                                      ignorar_memoria_montagem, phix)

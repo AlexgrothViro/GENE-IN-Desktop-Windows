@@ -2,7 +2,7 @@
 
 [Guia do Desktop](LEIA-ME.md) · [Uso e bancos](../uso-e-bancos.md)
 
-O Gene-In Desktop traz Velvet, SPAdes, metaSPAdes e MULTI prontos. O **Gene-In Builder `1.1.1`** (cópia embutida da candidata de correção `1.1.1`, commit `c7a3121`; a tag `genein-builder-1.1.1` é decisão do autor) é um montador adicional, opcional, que só é instalado se você pedir.
+O Gene-In Desktop traz Velvet, SPAdes, metaSPAdes e MULTI prontos. O **Gene-In Builder `1.1.1`** (cópia embutida da candidata de correção `1.1.1`, commit `141a505`; a tag `genein-builder-1.1.1` é decisão do autor) é um montador adicional, opcional, que só é instalado se você pedir.
 
 ## O que ele é
 

@@ -14,11 +14,12 @@ da referência e índice) e avisa no stderr o número de janelas e que o tempo n
 Os intervalos mascarados ficam em `mascara.bed`.
 """
 import os
+import re
 import sys
 
 from . import disco, ferramentas, memoria, seguranca
 from .erros import ErroDeUso
-from .fastq import abrir
+from .fastq import GZIP_DANIFICADO, abrir, explicar_danificado
 from .filtro import PRESET
 
 JANELA = 150     # comprimento das janelas dos genomas a preservar
@@ -27,6 +28,8 @@ RODADAS = 10     # teto de repetições
 AVISO_JANELAS = 100_000  # a partir daqui o aviso de escala/tempo é explícito
 FOLGA_DISCO = 50_000_000
 BYTES_POR_JANELA = JANELA + 32   # cabeçalho, quebras de linha e folga
+ESPACO_ASCII = " \t\n\v\f\r"   # o que separa o nome no minimap2 (isspace do C); NBSP e outros Unicode não
+_SEPARA_NOME = re.compile(f"[{re.escape(ESPACO_ASCII)}]")
 
 
 def registros(fasta):
@@ -37,7 +40,7 @@ def registros(fasta):
             if linha.startswith(">"):
                 if cabecalho is not None:
                     yield cabecalho, "".join(partes)
-                cabecalho, partes = linha[1:].strip(), []
+                cabecalho, partes = linha[1:].strip(ESPACO_ASCII), []
             elif cabecalho is not None:
                 partes.append(linha.strip())
     if cabecalho is not None:
@@ -67,17 +70,29 @@ def n_janelas_de(seq):
 
 
 def nome_paf(cabecalho):
-    """O nome da sequência no PAF do minimap2: o primeiro token do cabeçalho."""
-    return (cabecalho.split() or [""])[0]
+    """O nome da sequência no PAF do minimap2: o cabeçalho até o primeiro espaço ASCII (espaço, tab etc.). Um espaço
+    Unicode (NBSP) fica no nome, como no minimap2 2.28; `str.split()` o cortaria e a máscara não casaria com o PAF."""
+    return _SEPARA_NOME.split(cabecalho.strip(ESPACO_ASCII), maxsplit=1)[0]
 
 
 def estimar(fasta, preservar):
-    """(janelas, bases da referência, bases a preservar) sem gravar arquivo. Recusa nome repetido na referência."""
-    n_janelas = bases_preservar = bases_ref = 0
-    for fa in preservar:
-        for _, seq in registros(fa):
-            bases_preservar += len(seq)
-            n_janelas += n_janelas_de(seq)
+    """(janelas, bases da referência, bases a preservar) sem gravar arquivo. Recusa nome repetido na referência e
+    .gz danificado (os arquivos são lidos inteiros aqui, antes de criar a pasta)."""
+    lendo = None
+    try:
+        n_janelas = bases_preservar = 0
+        for lendo in preservar:
+            for _, seq in registros(lendo):
+                bases_preservar += len(seq)
+                n_janelas += n_janelas_de(seq)
+        lendo = fasta
+        return (n_janelas, _bases_sem_nome_repetido(fasta), bases_preservar)
+    except (*GZIP_DANIFICADO, UnicodeDecodeError) as e:
+        raise ErroDeUso(f"{explicar_danificado(lendo, e)} O índice não foi criado.") from e
+
+
+def _bases_sem_nome_repetido(fasta):
+    bases_ref = 0
     vistos = set()
     for cabecalho, seq in registros(fasta):
         if nome_paf(cabecalho) in vistos:
@@ -88,7 +103,7 @@ def estimar(fasta, preservar):
                 "rode de novo.")
         vistos.add(nome_paf(cabecalho))
         bases_ref += len(seq)
-    return n_janelas, bases_ref, bases_preservar
+    return bases_ref
 
 
 def previsto_disco(n_janelas, bases_ref):

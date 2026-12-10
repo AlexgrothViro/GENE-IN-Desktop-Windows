@@ -53,24 +53,20 @@ def planejar(pasta, saida=None, nomes=(), juntar_lanes=False):
 
 
 def explicar_recusados(recusados):
-    """Quais amostras o MEGAHIT não vai aceitar e o que fazer, em linguagem simples (CLI e `tela`)."""
+    """Quais amostras o MEGAHIT não vai aceitar e o que fazer, em linguagem simples (CLI e `tela`): todas as pastas e
+    todos os arquivos com problema, de todas as amostras."""
     nomes = ", ".join(nome for nome, _ in recusados)
-    quais = (f"a amostra {nomes} está numa pasta que o montador não aceita" if len(recusados) == 1 else
-             f"as amostras {nomes} estão numa pasta que o montador não aceita")
-    problema = recusados[0][1]
+    quais = (f"a amostra {nomes} tem um caminho que o montador não aceita" if len(recusados) == 1 else
+             f"as amostras {nomes} têm caminhos que o montador não aceita")
+    problema = seguranca.problema_megahit(*(c for _, caminhos in recusados for c in caminhos))
     return f"{quais}. {problema[:1].upper()}{problema[1:]}"
 
 
 def caminhos_recusados(lista):
-    """(amostra, explicação) das amostras cujo R1 ou R2 vai direto ao MEGAHIT por um caminho que ele não aceita.
+    """(amostra, (R1, R2)) das amostras cujo R1 ou R2 vai direto ao MEGAHIT por um caminho que ele não aceita.
     Lanes juntadas não entram: o MEGAHIT lê a cópia dentro da pasta do lote."""
-    recusados = []
-    for a in lista:
-        if len(a.r1) == 1:
-            problema = seguranca.problema_megahit(a.r1[0]) or seguranca.problema_megahit(a.r2[0])
-            if problema:
-                recusados.append((a.nome, problema))
-    return recusados
+    return [(a.nome, (a.r1[0], a.r2[0])) for a in lista
+            if len(a.r1) == 1 and seguranca.problema_megahit(a.r1[0], a.r2[0])]
 
 
 def descrever(busca, juntar_lanes):

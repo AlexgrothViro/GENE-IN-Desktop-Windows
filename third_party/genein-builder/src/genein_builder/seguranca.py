@@ -23,17 +23,38 @@ def caminho_megahit(valor):
     return p
 
 
-def problema_megahit(valor):
-    """None se o MEGAHIT aceita o caminho; senão, a explicação em linguagem simples, com o que fazer."""
-    p = str(Path(valor).expanduser().resolve())
-    if _SEGURO_MEGAHIT.fullmatch(p):
+def problema_megahit(*caminhos):
+    """None se o MEGAHIT aceita todos os caminhos; senão, a explicação em linguagem simples: quais caracteres, quais
+    pastas e quais arquivos têm o problema (todos, não só o primeiro) e o que fazer com cada um."""
+    pastas, arquivos, ruins = {}, {}, {}
+    for caminho in caminhos:
+        p = Path(caminho).expanduser().resolve()
+        if _SEGURO_MEGAHIT.fullmatch(str(p)):
+            continue
+        for c in str(p):
+            if not _SEGURO_MEGAHIT.fullmatch(c):
+                ruins[c] = None
+        e_arquivo = p.is_file()
+        for i in range(2, len(p.parts) + (0 if e_arquivo else 1)):
+            if not _SEGURO_MEGAHIT.fullmatch(p.parts[i - 1]):
+                pastas[str(Path(*p.parts[:i]))] = None     # a de fora basta: as de dentro mudam junto
+                break
+        if e_arquivo and not _SEGURO_MEGAHIT.fullmatch(p.name):
+            arquivos[p.name] = None                        # o nome do arquivo: mover não resolve, renomear sim
+    if not ruins:
         return None
-    ruins = list(dict.fromkeys(c for c in p if not _SEGURO_MEGAHIT.fullmatch(c)))
-    nomes = ", ".join("espaço" if c == " " else repr(c) for c in ruins[:6]) + (" e outros" if len(ruins) > 6 else "")
-    return (f"o caminho {p} tem caracteres que o montador (MEGAHIT) não aceita com segurança: {nomes}. Ele só "
-            "aceita letras sem acento, números e os sinais / . _ + -. Mova (ou copie) os arquivos para uma pasta sem espaço "
-            "nem acento no caminho, por exemplo ~/amostras, ou renomeie as pastas (\"Amostras João\" → "
-            "\"Amostras_Joao\") e tente de novo.")
+    nomes = ", ".join("espaço" if c == " " else repr(c) for c in list(ruins)[:6])
+    nomes += " e outros" if len(ruins) > 6 else ""
+    texto = [f"o montador (MEGAHIT) não aceita com segurança estes caracteres no caminho: {nomes}. Ele só aceita "
+             "letras sem acento, números e os sinais / . _ + -."]
+    if pastas:
+        texto.append(f"Pasta com o problema: {'; '.join(pastas)}. Mova (ou copie) os arquivos para uma pasta "
+                     "sem espaço nem acento no caminho, por exemplo ~/amostras, ou renomeie a pasta "
+                     "(\"Amostras João\" → \"Amostras_Joao\").")
+    if arquivos:
+        texto.append(f"Arquivo com o problema: {'; '.join(arquivos)}. Renomeie o arquivo (troque espaço por _ "
+                     "e tire os acentos; \"Amostra 1_R1.fq.gz\" → \"Amostra_1_R1.fq.gz\").")
+    return " ".join(texto + ["Depois, tente de novo."])
 
 
 @contextmanager
