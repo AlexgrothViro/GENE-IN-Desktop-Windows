@@ -80,3 +80,33 @@ test('a new version that comes up stays active and records the previous one',asy
   assert.equal(runtime.state.source,'/home/genein/apps/'+'b'.repeat(64));
   assert.equal(runtime.state.previous.source,oldSource);
 });
+
+test('a rolled back activation keeps the record of the version before it, not the restored one',async()=>{
+  const {runtime,oldSource}=upgrade();
+  const older={source:'/home/genein/apps/'+'9'.repeat(64),bundle:'/home/genein/runtimes/'+'8'.repeat(64),sourceHash:'9'.repeat(64),sessionProtocol:2,dataSchema:1};
+  runtime.state.previous=older;
+  await assert.rejects(runtime.activate('b'.repeat(64),build(1)),/versão anterior foi reativada/);
+  assert.equal(runtime.state.source,oldSource);
+  assert.deepEqual(runtime.state.previous,older,'previous must not point at the version that is active again');
+  assert.equal(runtime.state.pendingSource,undefined);
+  assert.equal(runtime.state.failedSource,'/home/genein/apps/'+'b'.repeat(64));
+});
+
+test('a WSL timeout during the preparation reaches the screen with the timeout guidance',async t=>{
+  const fs=require('node:fs/promises');
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'genein-prepare-timeout-'));
+  t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+  await fs.writeFile(path.join(dir,'build.json'),JSON.stringify(build(1)));
+  const runtime=new WslRuntime(dir,path.join(dir,'source.tar'),path.join(__dirname,'../linux'),()=>{});
+  runtime.state={schema:1,owner:'00000000-0000-4000-8000-000000000000',distro,ready:false};
+  runtime.save=async()=>{};
+  runtime.windowsRestartStatus=async()=>null;
+  runtime.probe=async()=>({wsl:true,names:[distro]});
+  runtime.checkPrepareSpace=async()=>{};
+  runtime.sourceIdentity=async()=>'b'.repeat(64);
+  // The ownership check is the first wsl.exe call after the distribution exists (15 s timeout).
+  runtime.owned=async()=>{const error=new Error('wsl.exe não respondeu em 15 s. ');error.timedOut=true;throw error;};
+  await assert.rejects(runtime.prepare(),error=>/Verificar novamente/.test(error.message)&&/wsl --shutdown/.test(error.message)&&/não respondeu em 15 s/.test(error.message));
+  assert.equal(runtime.busy,false);
+  assert.equal(runtime.activity,null);
+});

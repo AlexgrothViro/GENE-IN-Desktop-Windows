@@ -348,7 +348,11 @@ class WslRuntime {
       this.log('Preparação concluída.\n');return status;
     } catch(error){
       const diagnostic=wslDiagnostic(error);
-      if(diagnostic.phase==='windows-restart-required')throw new Error(diagnostic.message,{cause:error});
+      // A WSL that stops answering mid-preparation gets the same guidance as the status screen.
+      if(['windows-restart-required','wsl-timeout'].includes(diagnostic.phase)){
+        if(diagnostic.phase==='wsl-timeout')this.log(diagnostic.message+'\n');
+        throw new Error(diagnostic.message,{cause:error});
+      }
       throw error;
     } finally {this.busy=false;this.activity=null;}
   }
@@ -358,18 +362,25 @@ class WslRuntime {
     const prior=this.state.source;
     // What was active before the switch; restored if the new version does not come up.
     const active=prior&&this.state.ready&&prior!==this.state.pendingSource?{source:prior,bundle:this.state.bundle,sourceHash:this.state.sourceHash,sessionProtocol:this.state.sessionProtocol||1,dataSchema:this.state.dataSchema||1}:null;
+    const earlier=this.state.previous;
     if(active)this.state.previous=active;
     this.state.source=this.state.pendingSource;this.state.sourceHash=identity;
     this.state.bundle='/home/genein/runtimes/'+build.environment_id;
     this.state.sessionProtocol=build.session_protocol;this.state.dataSchema=build.data_schema;
-    this.state.ready=true;this.state.phase='ready';await this.save();
+    this.state.ready=true;this.state.phase='ready';delete this.state.failedSource;await this.save();
     const status=await this.status();
     if(!status.ready){
       // Same data schema only: the previous version can read the data as it is.
       if(active&&active.dataSchema===build.data_schema){
+        const failed=this.state.source;
         Object.assign(this.state,{source:active.source,bundle:active.bundle,sourceHash:active.sourceHash,sessionProtocol:active.sessionProtocol,dataSchema:active.dataSchema,ready:true,phase:'ready'});
+        // The record of the version before this one is kept: "previous" never names the version active again.
+        if(earlier)this.state.previous=earlier;else delete this.state.previous;
+        // The new apps/<hash> stays (its data folders are bind mounts of work/, never removed here);
+        // a new Prepare reuses it. It is recorded for the diagnostic.
+        this.state.failedSource=failed;
         delete this.state.pendingSource;await this.save();
-        this.log('A versão nova não ficou pronta: '+status.message+'\nA versão anterior foi reativada; os dados não foram alterados.\n');
+        this.log('A versão nova não ficou pronta: '+status.message+'\nA versão anterior foi reativada; os dados não foram alterados. A pasta da versão nova ('+failed+') fica para a próxima tentativa.\n');
         throw new Error('A versão nova não ficou pronta e a versão anterior foi reativada. Seus dados não foram alterados. Consulte o diagnóstico e tente Preparar/reparar novamente. Detalhe: '+status.message);
       }
       throw new Error(status.message);
