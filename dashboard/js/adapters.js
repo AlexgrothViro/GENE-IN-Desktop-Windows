@@ -17,6 +17,12 @@ export function jobLabel(value) {
   return { running: "Em execução", done: "Concluída", partial: "Concluída com ressalvas técnicas", failed: "Falha", blocked: "Bloqueada", cancelled: "Cancelada", unavailable: "Aguardando", not_started: "Não iniciada", not_evaluable: "Não avaliável" }[normalizeStatus(value)] || value;
 }
 
+// Valores gravados (ASSEMBLER=builder etc.) seguem crus no JSON; a interface mostra o nome legível.
+const ASSEMBLER_LABELS = { consensus: "MULTI", spades: "SPAdes", metaspades: "metaSPAdes", velvet: "Velvet", builder: "Gene-In Builder" };
+export function assemblerLabel(value) {
+  return ASSEMBLER_LABELS[value] || value;
+}
+
 // Códigos contratuais DETECTED / EVIDENCE_RECOVERED permanecem no JSON.
 // A interface mostra o rótulo neutro.
 const PUBLIC_REVIEW_LABELS = {

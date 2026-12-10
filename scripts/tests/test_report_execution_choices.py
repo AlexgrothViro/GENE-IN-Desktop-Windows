@@ -45,6 +45,13 @@ class ExecutionChoicesTests(unittest.TestCase):
                 self.assertEqual(rows(data), [f"| Montador selecionado | {expected[0]} |",
                                               f"| Banco competitivo (decoy) na execução | {expected[1]} |"])
 
+    def test_builder_is_named_in_the_report_but_recorded_raw(self):
+        # Achado #22: the report shows the readable name; the JSON keeps ASSEMBLER=builder.
+        data = with_provenance({"assembler": "builder", "evidence": {"composite_db": ""}})
+        self.assertEqual(execution_choices(data)[0], "Gene-In Builder")
+        self.assertEqual(rows(data)[0], "| Montador selecionado | Gene-In Builder |")
+        self.assertEqual(data["provenance"]["effective_parameters"]["pipeline"]["assembler"], "builder")
+
     def test_records_without_provenance_say_so(self):
         data = json.loads(FIXTURE.read_text(encoding="utf-8"))
         self.assertEqual(execution_choices(data), ("Não registrado", "Não registrado"))

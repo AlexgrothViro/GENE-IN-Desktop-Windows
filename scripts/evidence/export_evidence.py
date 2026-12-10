@@ -198,7 +198,8 @@ def render_provenance(provenance: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-ASSEMBLER_LABELS = {"consensus": "MULTI — SPAdes, metaSPAdes e Velvet"}
+# Readable names in the report only; the recorded value (e.g. ASSEMBLER=builder) is not changed.
+ASSEMBLER_LABELS = {"consensus": "MULTI — SPAdes, metaSPAdes e Velvet", "builder": "Gene-In Builder"}
 
 
 def execution_choices(data):

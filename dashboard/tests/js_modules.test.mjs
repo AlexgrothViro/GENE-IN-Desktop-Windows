@@ -492,3 +492,42 @@ test("charts keep unmeasured (null) metrics out of the plotted values", async (t
   supportChart([{ locus_id: "L1", unique_templates: 0, distinct_starts: 0, proper_pair_templates: 0 }]);
   assert.deepEqual(plotted.map(row => row.value), [0, 0, 0]);
 });
+
+function trackEnvironment(t, job) {
+  const previous = { document: globalThis.document, location: globalThis.location, sessionStorage: globalThis.sessionStorage };
+  globalThis.document = fakeDocument();
+  globalThis.location = { hash: "" };
+  const stored = new Map();
+  globalThis.sessionStorage = { getItem: key => stored.get(key), setItem: (key, value) => stored.set(key, value) };
+  t.after(() => Object.assign(globalThis, previous));
+  activateJob(createStore({}), "job-qa", "Execução", null);
+  t.mock.method(globalThis, "fetch", async () => Response.json(job));
+  return createStore({ activeJob: loadActiveJob(), wizard: {} });
+}
+
+test("a cancelled analysis still shows its partial outputs (achado #22)", async (t) => {
+  const store = trackEnvironment(t, { action: "evidence_pipeline", status: "cancelled",
+    run: { run_dir: "results/runs/ficticio", paths: {} } });
+  const elements = (node) => [node, ...(node.children || []).flatMap(elements)];
+  const nodes = elements(await renderTrack(store, () => {}));
+  assert.ok(nodes.some(node => node.textContent?.startsWith("Saídas parciais")), "partial outputs after cancel");
+  assert.ok(nodes.some(node => node.textContent === "Revisar e reexecutar"));
+});
+
+test("an import is not offered a rerun of an analysis (achado #22)", async (t) => {
+  for (const status of ["failed", "cancelled"]) {
+    const store = trackEnvironment(t, { action: "import_sample", status, failure_message: "Arquivo recusado." });
+    const elements = (node) => [node, ...(node.children || []).flatMap(elements)];
+    const nodes = elements(await renderTrack(store, () => {}));
+    assert.ok(!nodes.some(node => node.textContent === "Revisar e reexecutar"), status);
+    globalThis.fetch.mock.restore();
+  }
+});
+
+test("the raw assembler value builder is shown as Gene-In Builder (achado #22)", () => {
+  const operational = fs.readFileSync(path.join(MODULE_DIR, "operational.js"), "utf8");
+  assert.match(operational, /assemblerLabel\(wizard\.assembler\)/);
+  assert.match(operational, /assemblerLabel\(c\.assembler\)/);
+  assert.match(operational, /assemblerLabel\(p\.assembler\)/);
+  assert.doesNotMatch(operational, /: wizard\.assembler\]/);
+});

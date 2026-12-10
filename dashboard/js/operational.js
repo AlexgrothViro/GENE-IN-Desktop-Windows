@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { getJSON, postForm, postJSON } from "./api.js";
-import { jobLabel, elapsed, formatDate, normalizeStatus, runIdentity } from "./adapters.js";
+import { assemblerLabel, jobLabel, elapsed, formatDate, normalizeStatus, runIdentity } from "./adapters.js";
 import { analysisDimensions, badge, button, buttonClass, dataTable, field, h, linkButton, metric, openModal, outcomePanel, pageHeader, panel, panelHead, statusPanel, toast } from "./components.js";
 import { activateJob, persistActiveJob, optionalEvidenceParams, optionalEvidenceIssues, optionalEvidenceWizard, effectiveOptionalEvidence } from "./state.js";
 
@@ -481,7 +481,7 @@ export async function renderNewAnalysis(store, rerender) {
     card.append(panelHead("5. Revisão"));
     const rows = [
       ["Ambiente", wizard.environment?.ok ? "Pronto" : "Com pendências"], ["Banco", databaseSummary(wizard)],
-      ["Amostra", wizard.sample || "Não selecionada"], ["Montador", wizard.assembler === "consensus" ? "MULTI — SPAdes, metaSPAdes e Velvet" : wizard.assembler], ["k-mer", wizard.kmer],
+      ["Amostra", wizard.sample || "Não selecionada"], ["Montador", wizard.assembler === "consensus" ? "MULTI — SPAdes, metaSPAdes e Velvet" : assemblerLabel(wizard.assembler)], ["k-mer", wizard.kmer],
       ["Hospedeiro", wizard.hostMode === "custom" ? (wizard.hostName || "Nome não informado") : wizard.hostMode === "sus_scrofa" ? "Sus scrofa" : "Sem filtro"],
       ["Índice de hospedeiro", wizard.hostMode === "none" ? "Não utilizado" : wizard.hostIndexPrefix || "Prefixo configurado para Sus scrofa"],
       ["Papel da amostra", ROLE_LABELS[wizard.role || "sample"] || wizard.role], ["Lote", wizard.batchId || "Não informado"],
@@ -620,13 +620,16 @@ export async function renderTrack(store, rerender, requestedJobId = "") {
     }
     if (status === "failed" && preparingDatabase) root.append(databaseFailurePanel(job));
     root.append(logCard(job));
-    if (status === "failed" && job.run?.run_dir) root.append(panel("Saídas parciais — análise incompleta", [h("p", { text: "Arquivos das etapas concluídas, preservados para inspeção técnica. Não representam resultado final." }), artifactActions({ runDir: job.run.run_dir, paths: job.run.paths || {} })]));
+    // Failed or cancelled: what was written before the stop stays reachable from here.
+    if (["failed", "cancelled"].includes(status) && job.run?.run_dir) root.append(panel(status === "cancelled" ? "Saídas parciais — análise cancelada" : "Saídas parciais — análise incompleta", [h("p", { text: "Arquivos das etapas concluídas, preservados para inspeção técnica. Não representam resultado final." }), artifactActions({ runDir: job.run.run_dir, paths: job.run.paths || {} })]));
     if (status === "failed" && !preparingDatabase) root.append(statusPanel("error", `Falha na etapa: ${job.failed_stage || "consulte o log"}`, `${job.failure_message || "Processo interrompido."} Código de saída: ${job.returncode ?? "não registrado"}. Tipo técnico: ${job.failure_type || "não informado"}. Preserve o log; confira o índice, o ambiente e a memória disponível antes de tentar novamente. Falha técnica não equivale a ausência de candidatos.`));
     if (["failed", "cancelled"].includes(status) && preparingDatabase) root.append(button("Voltar à seleção do banco", () => {
       openDatabaseStep(store, active.databaseDraft);
       location.hash = "#/new";
     }, "secondary"));
-    if (["failed", "cancelled"].includes(status) && !preparingDatabase) root.append(button("Revisar e reexecutar", async () => {
+    // An import is not an analysis: there is nothing to review and rerun.
+    const importing = ["import_sample", "desktop_import"].includes(job.action);
+    if (["failed", "cancelled"].includes(status) && !preparingDatabase && !importing) root.append(button("Revisar e reexecutar", async () => {
       try {
         const history = await getJSON("/api/history");
         const previous = (history.runs || []).map(runIdentity).find((run) => run.id === active.id);
@@ -872,8 +875,8 @@ export async function renderHistory(store) {
       { key: "params", label: "Configuração da execução", render: (run) => {
         const p = run.params || {};
         const c = run.effectiveConfig || {};
-        if (Object.keys(c).length) return `Banco: ${c.db}; montagem: ${c.assembler === "consensus" ? "MULTI" : c.assembler}; hospedeiro: ${c.host_filter_enabled === "true" ? c.host_name || "filtro ativado" : "sem filtro"}; adaptadores R1/R2: ${c.qc_adapter_r1 || "busca automática"} / ${c.qc_adapter_r2 || "busca automática"}`;
-        return Object.keys(p).length ? `Banco: ${p.db || "não registrado"}; montagem: ${p.assembler === "consensus" ? "MULTI" : p.assembler || "não registrada"}; hospedeiro: ${p.host_filter_mode || "não registrado"}; adaptadores R1/R2: ${p.qc_adapter_r1 || "não informado"} / ${p.qc_adapter_r2 || "não informado"}` : "Não registrada nesta execução antiga";
+        if (Object.keys(c).length) return `Banco: ${c.db}; montagem: ${assemblerLabel(c.assembler)}; hospedeiro: ${c.host_filter_enabled === "true" ? c.host_name || "filtro ativado" : "sem filtro"}; adaptadores R1/R2: ${c.qc_adapter_r1 || "busca automática"} / ${c.qc_adapter_r2 || "busca automática"}`;
+        return Object.keys(p).length ? `Banco: ${p.db || "não registrado"}; montagem: ${p.assembler ? assemblerLabel(p.assembler) : "não registrada"}; hospedeiro: ${p.host_filter_mode || "não registrado"}; adaptadores R1/R2: ${p.qc_adapter_r1 || "não informado"} / ${p.qc_adapter_r2 || "não informado"}` : "Não registrada nesta execução antiga";
       } },
       { key: "started", label: "Início", render: (run) => formatDate(run.started) }, { key: "finished", label: "Fim", render: (run) => formatDate(run.finished) },
       { key: "evidence", label: "Resultados", render: (run) => run.evidence ? badge(run.valid ? "Relatórios disponíveis" : "Relatórios em conferência ou indisponíveis", run.valid ? "done" : "not_evaluable") : "Pipeline" },
