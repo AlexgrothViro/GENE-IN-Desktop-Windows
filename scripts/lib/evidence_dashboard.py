@@ -205,6 +205,8 @@ class EvidenceDashboardService:
     def validate_manifest(self, rows: list[dict], validate_files: bool = True) -> dict:
         if not isinstance(rows, list) or not rows:
             raise ValueError("o lote precisa conter pelo menos uma amostra")
+        if not all(isinstance(row, dict) for row in rows):
+            raise ValueError("cada linha do lote precisa ser um objeto com as colunas do manifesto")
         normalized = []
         errors = []
         warnings = []

@@ -656,6 +656,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
         except json.JSONDecodeError:
             logger.warning("JSON inválido recebido em POST %s", parsed.path)
             return text_response(self, HTTPStatus.BAD_REQUEST, "JSON inválido")
+        if not isinstance(payload, dict):
+            logger.warning("JSON que não é objeto recebido em POST %s", parsed.path)
+            return text_response(self, HTTPStatus.BAD_REQUEST, "O corpo da requisição deve ser um objeto JSON")
 
         if parsed.path == "/api/evidence/config/validate":
             return json_response(self, HTTPStatus.OK, EVIDENCE_SERVICE.validate_config_text(payload.get("content", "")))
@@ -941,7 +944,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
     def start_job(self, action, params):
         cleanup_old_jobs()
-        if action not in {"check_env", "demo", "import_sample", "build_db", "pipeline", "rebuild_env", "advanced_analysis", "assembly_only", "compare_contigs", "evidence_pipeline", "evidence_batch"}:
+        if not isinstance(action, str) or action not in {"check_env", "demo", "import_sample", "build_db", "pipeline", "rebuild_env", "advanced_analysis", "assembly_only", "compare_contigs", "evidence_pipeline", "evidence_batch"}:
             logger.warning("Tentativa de ação inválida: '%s'", action)
             return text_response(self, HTTPStatus.BAD_REQUEST, "Ação inválida")
         params = params or {}
