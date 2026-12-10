@@ -82,6 +82,8 @@ export SAMPLE_NAME
 export PIPELINE_ETAPA="QC_PREFLIGHT"
 ASSEMBLER_LABEL="$ASSEMBLER"
 [[ "$ASSEMBLER" != "consensus" ]] || ASSEMBLER_LABEL="MULTI — SPAdes, metaSPAdes e Velvet"
+# Nome legível no log; o valor gravado continua cru (ASSEMBLER=builder).
+[[ "$ASSEMBLER" != "builder" ]] || ASSEMBLER_LABEL="Gene-In Builder"
 
 # ── Log por amostra ──────────────────────────────────────────────────────────
 # Grava logs/{SAMPLE_NAME}_pipeline.log conforme documentado no README.
@@ -227,11 +229,7 @@ fi
 evidence_state_stage input_validation "done" "Entrada e parâmetros do pipeline validados."
 echo "Amostra: $SAMPLE_NAME"
 echo "Perfil de análise: $ANALYSIS_PROFILE"
-if [[ "$ASSEMBLER" == "consensus" ]]; then
-  echo "Montador: MULTI — SPAdes, metaSPAdes e Velvet"
-else
-  echo "Montador: $ASSEMBLER"
-fi
+echo "Montador: $ASSEMBLER_LABEL"
 echo "Processos: $THREADS"
 echo "SPADES_PARAMS: ${SPADES_PARAMS:-<vazio>}"
 echo "Adaptador R1: ${QC_ADAPTER_R1:-configuração salva ou busca automática}"

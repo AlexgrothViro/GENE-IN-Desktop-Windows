@@ -87,10 +87,15 @@ else
   python3 "${SCRIPTS_ROOT}/lib/input_validation.py" fastq "$RAW1" --mate "$RAW2" >/dev/null || exit 2
 fi
 
+# Nome legível no log (Acompanhar); o valor gravado continua cru (ASSEMBLER=builder).
+assembler_name() {
+  if [[ "$1" == "builder" ]]; then printf 'Gene-In Builder'; else printf '%s' "$1"; fi
+}
+
 log_info "[PIPELINE] Amostra: $SAMPLE_NAME"
 log_info "[PIPELINE] Identificador da amostra: $SAMPLE_KEY"
 log_info "[PIPELINE] Perfil de análise: $ANALYSIS_PROFILE"
-log_info "[PIPELINE] Montador: $ASSEMBLER"
+log_info "[PIPELINE] Montador: $(assembler_name "$ASSEMBLER")"
 if [[ -n "$RAW_SINGLE" ]]; then
   log_info "[PIPELINE] Input single-end: $RAW_SINGLE"
 else
@@ -117,7 +122,7 @@ run_single_assembler() {
   LAST_CONTIGS_SRC=""
   LAST_MAX_CONTIG_LEN=0
 
-  log_info "Tentando montar com: $asm"
+  log_info "Tentando montar com: $(assembler_name "$asm")"
   case "$asm" in
     metaspades)
       contigs_src="${ASSEMBLY_DIR}/${SAFE_SAMPLE_KEY}_metaspades/contigs.fasta"
@@ -178,15 +183,15 @@ run_single_assembler() {
       echo "[FATAL] Disco cheio durante a montagem com $asm (No space left on device). Sem fallback: libere espaço na pasta de saída e no TMPDIR (${TMPDIR:-/tmp}) e execute novamente. Logs: ${stderr_log}" >&2
       exit 28
     fi
-    log_warning "Montador $asm falhou com exit code $rc (falha dura). Logs: stdout=${stdout_log}; stderr=${stderr_log}"
+    log_warning "Montador $(assembler_name "$asm") falhou com exit code $rc (falha dura). Logs: stdout=${stdout_log}; stderr=${stderr_log}"
     return 1
   fi
   if [[ ! -s "$contigs_src" ]]; then
-    log_warning "Montador $asm nao gerou contigs (falha branda)."
+    log_warning "Montador $(assembler_name "$asm") nao gerou contigs (falha branda)."
     return 3
   fi
   if ! python3 "${SCRIPTS_ROOT}/lib/input_validation.py" fasta "$contigs_src" >/dev/null; then
-    log_warning "Montador $asm gerou FASTA invalido (falha dura): $contigs_src"
+    log_warning "Montador $(assembler_name "$asm") gerou FASTA invalido (falha dura): $contigs_src"
     return 1
   fi
 
@@ -202,7 +207,7 @@ run_single_assembler() {
     log_warning "Maior contig gerado por $asm (${LAST_MAX_CONTIG_LEN} bp) menor que 200 bp (falha branda)."
     return 2
   fi
-  log_info "Montador $asm concluído. Maior contig: ${LAST_MAX_CONTIG_LEN} pb."
+  log_info "Montador $(assembler_name "$asm") concluído. Maior contig: ${LAST_MAX_CONTIG_LEN} pb."
   return 0
 }
 
@@ -296,7 +301,7 @@ else
   ASM_STATUS=$?
 
   if [[ $ASM_STATUS -eq 1 && "$ASSEMBLER" == "builder" ]]; then
-    log_warning "Montador builder falhou. Nenhum fallback para velvet, spades ou metaspades sera aplicado."
+    log_warning "Gene-In Builder falhou. Nenhum fallback para velvet, spades ou metaspades sera aplicado."
   elif [[ $ASM_STATUS -eq 1 ]]; then
     ASSEMBLY_FALLBACK=1
     log_recovered "Montador inicial $ASSEMBLER reportou falha dura. Iniciando fallback."
@@ -328,7 +333,7 @@ else
       LAST_CONTIGS_SRC=""
       LAST_MAX_CONTIG_LEN=0
       if [[ "$ASSEMBLER" == "builder" ]]; then
-        log_warning "Montador builder falhou. O resultado fica registrado como HARD e nenhum outro montador foi acionado."
+        log_warning "Gene-In Builder falhou. O resultado fica registrado como HARD e nenhum outro montador foi acionado."
       else
         log_warning "Todos os montadores aplicaveis falharam."
       fi
