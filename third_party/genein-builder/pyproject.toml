@@ -4,10 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "genein-builder"
-version = "1.1.0"
+version = "1.1.1"
 description = "Prepara leituras Illumina pareadas: filtro opcional, montagem, fragmentos e pares nao montados"
-license = "MIT"
-license-files = ["LICENSE"]
+# Forma da PEP 621, aceita pelo setuptools >= 61 (o 68.1.2 do Ubuntu 24.04 também, em --no-build-isolation). O
+# setuptools >= 77 avisa que a tabela está obsoleta (fim do suporte anunciado para 2027-02-18) e acha o LICENSE
+# sozinho; a forma SPDX (`license = "MIT"` + `license-files`) só é aceita a partir do 77.
+license = { text = "MIT" }
 requires-python = ">=3.11"
 dependencies = []
 

@@ -25,7 +25,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import __version__, amostras, catalogo, ferramentas, indice, memoria, referencias, resumo
+from . import __version__, amostras, catalogo, ferramentas, indice, lote, memoria, referencias, resumo, seguranca
 from .erros import ErroDeUso
 
 EXT_FASTQ = (".fq", ".fastq", ".fq.gz", ".fastq.gz")
@@ -39,6 +39,7 @@ _LOTE = re.compile(r"^\[(\d+)/(\d+)\] (.+)$")   # linha do `lote` ao começar ca
 ENTER, ESC, CTRL_C, CTRL_U = ("\n", "\r", curses.KEY_ENTER), "\x1b", "\x03", "\x15"
 APAGAR = (curses.KEY_BACKSPACE, "\x7f", "\b")
 LARGURA_MINIMA, ALTURA_MINIMA = 60, 16
+TITULO_CAMINHO_RECUSADO = "Este caminho não serve para a montagem"
 STATUS_SIMPLES = {
     "ok": "montou sequências longas (contigs de 200 pb ou mais). STATUS: ok",
     "so_fragmentos": "montou só sequências curtas (50 a 199 pb); nenhuma chegou a 200 pb. STATUS: so_fragmentos",
@@ -242,7 +243,8 @@ def nome_amostra(arquivo, marca_r1=True):
         return amostras.nome_da_amostra(arquivo)
     nome = Path(arquivo).name
     for ext in (".gz", ".fasta", ".fna", ".fa"):
-        nome = nome.removesuffix(ext)
+        if nome.lower().endswith(ext):
+            nome = nome[:-len(ext)]
     return amostras.nome_seguro(nome) or amostras.nome_seguro(Path(arquivo).resolve().parent.name) or "genoma"
 
 
@@ -642,6 +644,8 @@ class Interface:
         if not escolhido:
             return
         if Path(escolhido).is_file():
+            if self._recusar_caminho(escolhido):
+                return
             form = formulario_run(self.pref)
             self._atribuir(form, form.campos[0], escolhido)
             self.formulario(form)
@@ -663,6 +667,10 @@ class Interface:
                 busca, juntar = amostras.procurar(pasta, juntar_lanes=True), True
         if not busca.amostras:
             self.aviso = f"Nenhum par R1/R2 em {pasta} (nem em duas subpastas). " + " ".join(busca.avisos)
+            return
+        recusados = lote.caminhos_recusados(busca.amostras)
+        if recusados:                     # avisado já na escolha da pasta, não depois do formulário
+            self.visualizar(TITULO_CAMINHO_RECUSADO, [lote.explicar_recusados(recusados)])
             return
         escolhidas = self.marcar_amostras(busca, [a.nome for a in busca.amostras])
         if escolhidas:
@@ -702,6 +710,15 @@ class Interface:
                 marcadas = set() if len(marcadas) == len(nomes) else set(nomes)
             else:
                 atual = self._mover(tecla, atual, len(nomes), max(1, self.tela.getmaxyx()[0] - 6))
+
+    def _recusar_caminho(self, *caminhos):
+        """True (e a explicação na tela) se o MEGAHIT não aceita algum dos caminhos; a escolha não é guardada."""
+        for caminho in caminhos:
+            problema = seguranca.problema_megahit(caminho)
+            if problema:
+                self.visualizar(TITULO_CAMINHO_RECUSADO, [problema[:1].upper() + problema[1:]])
+                return True
+        return False
 
     def mensagem(self, titulo, texto):
         """Mostra um texto enquanto a tela faz algo demorado (ler um genoma grande, por exemplo)."""
@@ -838,7 +855,9 @@ class Interface:
             return
         nome = self.editar_linha(f"Nome da pasta nova dentro de {onde}:", sugestao.name)
         if nome and nome.strip():
-            campo.valor = self._caminho(os.path.join(onde, nome.strip()))
+            caminho = self._caminho(os.path.join(onde, nome.strip()))
+            if not (form.comando in ("run", "lote") and self._recusar_caminho(caminho)):
+                campo.valor = caminho
 
     def _escolher_indice_instalado(self, campo):
         """Lista os índices já criados; devolve False para seguir ao navegador (nenhum ou "outra pasta")."""
@@ -898,7 +917,9 @@ class Interface:
 
     def _atribuir(self, form, campo, caminho):
         """Guarda o caminho e, ao escolher o R1 ou o FASTA, sugere o R2 e a pasta de saída (sem apagar o que foi
-        digitado)."""
+        digitado). Na montagem, o R1, o R2 e a saída que o MEGAHIT não aceita são recusados já aqui."""
+        if form.comando in ("run", "lote") and campo.chave in ("r1", "r2", "saida") and self._recusar_caminho(caminho):
+            return
         if campo.tipo == "lista":
             if caminho not in campo.valor:
                 campo.valor.append(caminho)
@@ -930,6 +951,9 @@ class Interface:
         if Path(form.valores()["saida"]).exists():
             self.aviso = "A pasta de saída já existe: escolha uma pasta nova."
             return False
+        v = form.valores()
+        if form.comando in ("run", "lote") and self._recusar_caminho(*(v[c] for c in ("r1", "r2", "saida") if c in v)):
+            return False                  # a saída sugerida (pasta pessoal com acento, por exemplo)
         comando = shlex.join(["genein-builder", *form.argv()])
         if form.comando in ("run", "lote") and not form.valores()["hospedeiro"]:
             pergunta, texto = "Montar sem remover o hospedeiro?", (
@@ -1222,7 +1246,8 @@ class Interface:
         if any((pasta / nome).is_file() for nome in ("RESUMO.txt", "manifesto_execucao.json", "lote.tsv")):
             self.ver_saida(pasta)
         else:
-            self.aviso = f"{pasta} não tem RESUMO.txt nem manifesto_execucao.json: não é uma saída do run."
+            self.aviso = (f"Em {pasta} não há resultado do Gene-In Builder (RESUMO.txt, manifesto_execucao.json ou "
+                          "lote.tsv). Escolha a pasta de saída de uma amostra ou de um lote.")
 
     def ver_saida(self, pasta):
         """Resumo em linguagem simples; Enter abre o RESUMO.txt (ou o manifesto, se não terminou). Num lote, a tabela

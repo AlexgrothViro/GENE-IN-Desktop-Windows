@@ -64,8 +64,8 @@ class RouteTests(unittest.TestCase):
             self.assertEqual(self.call_json('/api/preflight'), (200, {'ok': True, 'summary': 'pronto'}))
 
     def test_incompatible_builder_explains_the_409_before_launch(self):
-        builder = {'state': 'incompatible', 'version': '1.2.0', 'expected_version': '1.1.0',
-                   'message': 'Builder 1.2.0 incompatível. Use a versão incluída (1.1.0).'}
+        builder = {'state': 'incompatible', 'version': '1.2.0', 'expected_version': '1.1.1',
+                   'message': 'Builder 1.2.0 incompatível. Use a versão incluída (1.1.1).'}
         with patch.object(module, 'desktop_preflight_status', return_value={
                 'ok': True, 'builder_available': False, 'builder': builder,
         }), patch.object(module.DashboardHandler, 'start_job') as launch:
@@ -77,7 +77,7 @@ class RouteTests(unittest.TestCase):
             launch.assert_not_called()
 
     def test_outdated_builder_stays_available_for_analyses(self):
-        outdated = {'state': 'outdated', 'version': '1.0.2', 'expected_version': '1.1.0', 'message': 'x'}
+        outdated = {'state': 'outdated', 'version': '1.1.0', 'expected_version': '1.1.1', 'message': 'x'}
         with patch.object(module, 'builder_status', return_value=outdated), \
                 patch.object(module, 'get_preflight_status', return_value={}), \
                 patch.object(module, 'check_desktop_dependencies', return_value={}), \

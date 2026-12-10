@@ -30,7 +30,7 @@ Objetivo: aceitar (ou recusar) o instalador gerado deste código num Windows. Ca
 | 1.10 | Lote com positiva e negativa. | Lote concluído, laudo disponível. |
 | 1.10a | Amostra suja: FASTQs de `make e2e` (`run_dirty_sample_regression.py`, positiva e negativa com hospedeiro e bactéria) contra o mesmo banco com hospedeiro e contaminante rotulados. | Positiva `CANDIDATOS_PARA_REVISAO` com ao menos um locus `TARGET_SPECIFIC`; negativa `SEM_CANDIDATOS_PARA_REVISAO`, sem pb na cobertura principal. |
 | 1.11 | Cancelar uma análise durante a montagem. | Estado `cancelled`; nenhum resultado parcial promovido. |
-| 1.12 | *Instalar montador Gene-In Builder…* (e, com um Builder 1.0.2 instalado, *Atualizar montador Gene-In Builder…*; cancelar no meio e fechar a janela durante a instalação) e analisar com **Gene-In Builder (opcional)**. | Builder 1.1.0 instalado; análise concluída; proveniência com `BUILDER_VERSION="1.1.0"` e `BUILDER_RESTRICTED_EXCLUDED`. |
+| 1.12 | *Instalar montador Gene-In Builder…* (e, com um Builder 1.0.2 instalado, *Atualizar montador Gene-In Builder…*; cancelar no meio e fechar a janela durante a instalação) e analisar com **Gene-In Builder (opcional)**. | Builder 1.1.1 instalado; análise concluída; proveniência com `BUILDER_VERSION="1.1.1"` e `BUILDER_RESTRICTED_EXCLUDED`. |
 | 1.13 | Fechar o aplicativo com uma análise ativa. | Recusa abandonar o trabalho (ou oferece bandeja). |
 | 1.14 | Desinstalar e reinstalar. | Dados e ambiente preservados; o painel abre de novo com os resultados anteriores. |
 

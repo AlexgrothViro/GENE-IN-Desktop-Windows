@@ -39,6 +39,7 @@ import threading
 import zlib
 from pathlib import Path
 
+from . import fastq
 from .erros import ErroDeUso
 from .memoria import gb
 
@@ -74,7 +75,7 @@ def razao_gzip(bloco):
 def bytes_descomprimidos(caminho):
     """Tamanho do FASTQ descomprimido: exato se não é .gz; em .gz, estimado pela razão do começo do arquivo."""
     tamanho_em_disco = Path(caminho).stat().st_size
-    if not str(caminho).endswith(".gz"):
+    if not fastq.comprimido(caminho):
         return tamanho_em_disco
     with open(caminho, "rb") as fh:
         return int(tamanho_em_disco * max(1.0, razao_gzip(fh.read(AMOSTRA_GZIP))))

@@ -1,5 +1,37 @@
 # Mudanças
 
+## 1.1.1 — 10/12/2026 (candidata, sem tag)
+
+Correções do parecer do painel crítico de 10/12/2026. Os limiares do filtro, da montagem e da máscara não mudam, e
+os produtos são os mesmos da 1.1.0 (`pcv2_pequeno`: 14 contigs, 10 fragmentos de 50–199 pb, 0 restritos, 59 pares,
+PhiX 0/59). Mudam o número de versão gravado (`resumo.json`, `manifesto_execucao.json`, RESUMO) e algumas recusas,
+que passam a vir antes e com o que fazer. Os consumidores (Motor e Desktop) precisam aceitar `1.1.1`
+explicitamente, como fizeram com a 1.1.0.
+
+- **Empacotamento:** `license = { text = "MIT" }` no `pyproject.toml` (a forma SPDX da PEP 639 quebrava o
+  `pip install --no-build-isolation` com setuptools < 77, como o 68.1.2 do Ubuntu 24.04). Conferido com setuptools
+  68.1.2, 76.1.0 e 84.2.1: instala, e os `dados/*.fna.gz` vão para o site-packages. O setuptools ≥ 77 avisa que a
+  tabela está obsoleta (fim anunciado para 2027-02-18).
+- **`INSTALACAO.md`** pelo caminho simples (`./instalar.sh` e o atalho **Gene-In Builder**), como o README; o conda
+  à mão ficou como alternativa.
+- **Caminho com espaço ou acento** (`Área de Trabalho`, `Amostras João`): a `tela` recusa já na escolha do R1, do
+  R2, da pasta de amostras ou da pasta de saída; `lote --listar` mostra `ATENÇÃO` e o `lote` recusa antes de criar a
+  saída; a mensagem diz quais caracteres atrapalham e o que fazer (mover ou renomear a pasta), sem "ASCII" nem
+  "metacaracteres". A restrição do MEGAHIT continua.
+- **`.FASTQ.GZ` em maiúsculas** lido como gzip também na leitura, na estimativa de disco, nas lanes juntadas e no
+  nome sugerido do genoma (antes: `utf-8 codec can't decode byte 0x8b`).
+- **Máscara (`--preservar`):** `n` minúsculo que já estava na referência não conta mais como base nova mascarada em
+  `bases_mascaradas`; referência com duas sequências de mesmo nome (primeiro token do cabeçalho) é recusada antes de
+  criar o índice, porque a máscara de uma iria para a outra. A receita (janelas de 150 pb a cada 25 pb, `-x sr`, até
+  10 rodadas) não muda.
+- **Portões antes de gravar:** `catalogo --partes N` maior que as sequências do `assembly_report.txt` é recusado
+  antes de baixar o genoma; `lote --juntar-lanes` confere o espaço do R1 e do R2 juntos antes de gravar o R1.
+- **Textos:** `--help` da `tela` e do `conferir`, "Ver o resultado" numa pasta sem saída e o erro do `instalar.sh`
+  com acento no caminho (agora com os comandos, inclusive o `sudo` do `/opt`). `instalar.sh` sem avisos do
+  shellcheck.
+- **Testes:** os 3 de `test_unidades.py` que pediam o minimap2 no PATH passam sem ele (`phix=False`); novos testes
+  de empacotamento (wheel e sdist com os dados) e de cada correção.
+
 ## 1.1.0 — 09/12/2026
 
 Primeira versão consolidada da série 1.1. Os limiares do filtro e da montagem não mudam.

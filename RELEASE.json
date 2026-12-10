@@ -3,7 +3,7 @@
   "delivery_date": "2026-12-02",
   "repository": "https://github.com/AlexgrothViro/GENE-IN-Desktop-Windows",
   "software_version": "2.1.0+desktop.0.2.0",
-  "distribution_note": "Gene-In Desktop 0.2.0 (candidata de engenharia). Motor próprio 2.1.0+desktop.0.2.0: leva ao Desktop as regras do motor 2.1.0 (revisão pré-lançamento de 02/12/2026) e o Gene-In Builder 1.1.0 como montador opcional. Sem validação biológica integral.",
+  "distribution_note": "Gene-In Desktop 0.2.0 (candidata de engenharia). Motor próprio 2.1.0+desktop.0.2.0: leva ao Desktop as regras do motor 2.1.0 (revisão pré-lançamento de 02/12/2026) e o Gene-In Builder 1.1.1 (candidata de correção, commit c7a3121) como montador opcional. Sem validação biológica integral.",
   "distribution_channel": "research-release",
   "candidate_version": "2.0.0rc1",
   "candidate_version_note": "Nome histórico da rc1 do Motor (o commit em que foi preparada ficou na cópia local do autor e não está neste repositório público). Não é a versão do Desktop nem a versão do Motor embutido.",

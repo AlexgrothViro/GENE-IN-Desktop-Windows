@@ -2,13 +2,13 @@
 
 [Guia do Desktop](LEIA-ME.md) · [Uso e bancos](../uso-e-bancos.md)
 
-O Gene-In Desktop traz Velvet, SPAdes, metaSPAdes e MULTI prontos. O **Gene-In Builder `1.1.0`** (cópia embutida da release `genein-builder-1.1.0`) é um montador adicional, opcional, que só é instalado se você pedir.
+O Gene-In Desktop traz Velvet, SPAdes, metaSPAdes e MULTI prontos. O **Gene-In Builder `1.1.1`** (cópia embutida da candidata de correção `1.1.1`, commit `c7a3121`; a tag `genein-builder-1.1.1` é decisão do autor) é um montador adicional, opcional, que só é instalado se você pedir.
 
 ## O que ele é
 
 O Builder não é um montador novo: a montagem é o MEGAHIT 1.2.9 com `--min-count 1 --min-contig-len 1`. O que ele acrescenta é o que fica em volta: filtro opcional de hospedeiro e contaminantes, entrega dos pares não montados com a conta fechada e uma saída estável. Ele entrega contigs de 200 pb ou mais, fragmentos de 50 a 199 pb e fragmentos restritos de menos de 50 pb.
 
-O Builder realiza montagem. O Desktop `0.2.0` usa a cópia embutida `1.1.0` (e aceita também `1.0.0`, `1.0.1`, `1.0.2`, a candidata de correção `1.1.1` e a `3.0.0b1`), alinhada ao `--builder-dir` do Motor `2.1.0`. O `resumo.json` de cada execução precisa existir e concordar com o manifesto e com os arquivos; senão a montagem é recusada. A compatibilidade de software não acrescenta validação científica.
+O Builder realiza montagem. O Desktop `0.2.0` usa a cópia embutida `1.1.1` (e aceita também `1.0.0`, `1.0.1`, `1.0.2`, `1.1.0` e a `3.0.0b1`), alinhada ao `--builder-dir` do Motor `2.1.0`. O `resumo.json` de cada execução precisa existir e concordar com o manifesto e com os arquivos; senão a montagem é recusada. A compatibilidade de software não acrescenta validação científica.
 
 ## Instalar
 

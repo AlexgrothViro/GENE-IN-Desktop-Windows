@@ -8,8 +8,13 @@ from .erros import ErroDeExecucao
 _NAO_LETRA_ASCII = re.compile(r"[^A-Za-z]")
 
 
+def comprimido(caminho):
+    """True se o nome termina em .gz, em qualquer caixa (`.FASTQ.GZ` do sequenciador também)."""
+    return str(caminho).lower().endswith(".gz")
+
+
 def abrir(caminho, modo="rt"):
-    return gzip.open(caminho, modo) if str(caminho).endswith(".gz") else open(caminho, modo)
+    return gzip.open(caminho, modo) if comprimido(caminho) else open(caminho, modo)
 
 
 def nome_par(texto):

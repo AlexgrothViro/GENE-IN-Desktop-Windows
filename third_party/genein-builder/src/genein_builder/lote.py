@@ -18,7 +18,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import amostras, entradas, ferramentas, pipeline, resumo, seguranca
+from . import amostras, entradas, fastq, ferramentas, memoria, pipeline, resumo, seguranca
 from .erros import ErroDeExecucao, ErroDeUso
 
 COLUNAS = ["amostra", "situacao", "status", "pares_entrada", "pares_removidos", "contigs", "fragmentos_50_199",
@@ -46,7 +46,31 @@ def planejar(pasta, saida=None, nomes=(), juntar_lanes=False):
             raise ErroDeUso(f"amostra(s) não encontrada(s) em {pasta}: {', '.join(faltam)}. Veja os nomes com: "
                             f"genein-builder lote --pasta {shlex.quote(str(pasta))} --listar")
         busca.amostras = [a for a in busca.amostras if a.nome in set(nomes)]
+    busca.caminhos_recusados = caminhos_recusados(busca.amostras)
+    if saida is not None and busca.caminhos_recusados:
+        raise ErroDeUso(f"o lote não começou: {explicar_recusados(busca.caminhos_recusados)} Nada foi criado.")
     return busca
+
+
+def explicar_recusados(recusados):
+    """Quais amostras o MEGAHIT não vai aceitar e o que fazer, em linguagem simples (CLI e `tela`)."""
+    nomes = ", ".join(nome for nome, _ in recusados)
+    quais = (f"a amostra {nomes} está numa pasta que o montador não aceita" if len(recusados) == 1 else
+             f"as amostras {nomes} estão numa pasta que o montador não aceita")
+    problema = recusados[0][1]
+    return f"{quais}. {problema[:1].upper()}{problema[1:]}"
+
+
+def caminhos_recusados(lista):
+    """(amostra, explicação) das amostras cujo R1 ou R2 vai direto ao MEGAHIT por um caminho que ele não aceita.
+    Lanes juntadas não entram: o MEGAHIT lê a cópia dentro da pasta do lote."""
+    recusados = []
+    for a in lista:
+        if len(a.r1) == 1:
+            problema = seguranca.problema_megahit(a.r1[0]) or seguranca.problema_megahit(a.r2[0])
+            if problema:
+                recusados.append((a.nome, problema))
+    return recusados
 
 
 def descrever(busca, juntar_lanes):
@@ -58,6 +82,8 @@ def descrever(busca, juntar_lanes):
     if busca.lanes_separadas and not juntar_lanes:
         linhas.append("Há amostras em mais de uma lane: cada lane é montada como uma amostra. Para juntar as lanes "
                       "de cada amostra antes de montar, use --juntar-lanes.")
+    if busca.caminhos_recusados:
+        linhas.append(f"ATENÇÃO: o lote vai recusar: {explicar_recusados(busca.caminhos_recusados)}")
     return linhas + [f"Obs.: {aviso}" for aviso in busca.avisos]   # informativos: não impedem o lote
 
 
@@ -157,18 +183,22 @@ def _juntar_lanes(amostra, saida):
     (gzip concatenado continua gzip válido). Recusa misturar .gz com arquivo sem compressão."""
     if len(amostra.r1) == 1:
         return str(amostra.r1[0]), str(amostra.r2[0])
-    juntos = []
+    comprimido = {}
     for lado, arquivos in (("R1", amostra.r1), ("R2", amostra.r2)):
-        extensoes = {amostras.tirar_extensao(a.name)[1].endswith(".gz") for a in arquivos}
+        extensoes = {fastq.comprimido(a.name) for a in arquivos}
         if len(extensoes) > 1:
             raise ErroDeUso(f"{amostra.nome}: as lanes misturam .gz e arquivos sem compressão; comprima todos ou "
                             "nenhum.")
-        pasta = saida / "lanes_juntadas"
-        pasta.mkdir(mode=0o700, exist_ok=True)
-        tamanho = sum(a.stat().st_size for a in arquivos)
-        if shutil.disk_usage(pasta).free < tamanho * 1.1:
-            raise ErroDeUso(f"{amostra.nome}: não há espaço para juntar as lanes ({tamanho} bytes).")
-        destino = pasta / f"{amostra.nome}_{lado}{'.fq.gz' if extensoes.pop() else '.fq'}"
+        comprimido[lado] = extensoes.pop()
+    tamanho = sum(a.stat().st_size for a in (*amostra.r1, *amostra.r2))     # R1 e R2 juntos, antes de gravar o R1
+    if shutil.disk_usage(saida).free < tamanho * 1.1:
+        raise ErroDeUso(f"{amostra.nome}: não há espaço para juntar as lanes do R1 e do R2 ({memoria.gb(tamanho)}); "
+                        f"libere espaço em {saida} ou rode sem --juntar-lanes.")
+    pasta = saida / "lanes_juntadas"
+    pasta.mkdir(mode=0o700, exist_ok=True)
+    juntos = []
+    for lado, arquivos in (("R1", amostra.r1), ("R2", amostra.r2)):
+        destino = pasta / f"{amostra.nome}_{lado}{'.fq.gz' if comprimido[lado] else '.fq'}"
         with open(destino, "xb") as fh:
             for arquivo in arquivos:
                 with open(arquivo, "rb") as origem:

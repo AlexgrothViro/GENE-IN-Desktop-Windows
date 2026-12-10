@@ -70,9 +70,9 @@ class BuilderStatusTests(unittest.TestCase):
             binary.write_text('#!/bin/sh\n[ "$1" = --version ] || exit 9\necho genein-builder 1.2.0\n')
             result = probe.builder_status(root)
             self.assertEqual((result['state'], result['version'], result['expected_version']),
-                             ('incompatible', '1.2.0', '1.1.0'))
+                             ('incompatible', '1.2.0', '1.1.1'))
             self.assertIn(INSTALL_LABEL, result['message'])
-            binary.write_text('#!/bin/sh\n[ "$1" = --version ] || exit 9\necho genein-builder 1.1.0\n')
+            binary.write_text('#!/bin/sh\n[ "$1" = --version ] || exit 9\necho genein-builder 1.1.1\n')
             self.assertEqual(probe.builder_status(root)['state'], 'incomplete')
             for tool in ('minimap2', 'megahit'):
                 path = bin_dir / tool

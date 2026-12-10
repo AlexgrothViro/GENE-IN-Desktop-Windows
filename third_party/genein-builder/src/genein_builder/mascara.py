@@ -8,8 +8,9 @@ devolve o melhor lugar de cada janela e os profagos parecidos em outros pontos f
 
 O alinhamento das janelas é `minimap2 -x sr`, sem `-c`. A referência é lida e regravada um registro por vez: a memória
 é a da maior sequência, não a do arquivo. A máscara não protege vírus ausentes do FASTA de preservação. Sequências da
-referência com o mesmo nome recebem a mesma máscara. Antes de criar a pasta de saída, `conferir_recursos` estima o
-disco (janelas, cópias da referência e índice) e avisa no stderr o número de janelas e que o tempo não foi calibrado.
+referência são ligadas aos intervalos do PAF pelo nome (o primeiro token do cabeçalho, como no minimap2): nome repetido
+é recusado antes de criar a pasta. Antes de criar a pasta de saída, `conferir_recursos` estima o disco (janelas, cópias
+da referência e índice) e avisa no stderr o número de janelas e que o tempo não foi calibrado.
 Os intervalos mascarados ficam em `mascara.bed`.
 """
 import os
@@ -65,14 +66,28 @@ def n_janelas_de(seq):
     return n
 
 
+def nome_paf(cabecalho):
+    """O nome da sequência no PAF do minimap2: o primeiro token do cabeçalho."""
+    return (cabecalho.split() or [""])[0]
+
+
 def estimar(fasta, preservar):
-    """(janelas, bases da referência, bases a preservar) sem gravar arquivo."""
-    n_janelas = bases_preservar = 0
+    """(janelas, bases da referência, bases a preservar) sem gravar arquivo. Recusa nome repetido na referência."""
+    n_janelas = bases_preservar = bases_ref = 0
     for fa in preservar:
         for _, seq in registros(fa):
             bases_preservar += len(seq)
             n_janelas += n_janelas_de(seq)
-    bases_ref = sum(len(seq) for _, seq in registros(fasta))
+    vistos = set()
+    for cabecalho, seq in registros(fasta):
+        if nome_paf(cabecalho) in vistos:
+            raise ErroDeUso(
+                f"o FASTA {fasta} tem mais de uma sequência com o nome '{nome_paf(cabecalho)}' (o começo do "
+                "cabeçalho, até o primeiro espaço). Com --preservar, a máscara de uma iria também para a outra. O "
+                "índice não foi criado: renomeie as sequências repetidas (por exemplo, acrescente _1, _2 ao nome) e "
+                "rode de novo.")
+        vistos.add(nome_paf(cabecalho))
+        bases_ref += len(seq)
     return n_janelas, bases_ref, bases_preservar
 
 
@@ -167,10 +182,10 @@ def aplicar(origem, destino, intervalos):
     with open(destino, "x") as saida:
         for cabecalho, seq in registros(origem):
             s = bytearray(seq, "ascii")
-            for a, b in intervalos.get((cabecalho.split() or [""])[0], ()):
+            for a, b in intervalos.get(nome_paf(cabecalho), ()):
                 b = min(b, len(s))
                 if a < b:
-                    novas += (b - a) - s.count(b"N", a, b)
+                    novas += (b - a) - s.count(b"N", a, b) - s.count(b"n", a, b)   # n minúsculo já era N
                     s[a:b] = b"N" * (b - a)
             total += len(s)
             saida.write(f">{cabecalho}\n{s.decode('ascii')}\n")

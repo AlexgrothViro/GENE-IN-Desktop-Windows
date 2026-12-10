@@ -1,7 +1,7 @@
 # Gene-In Builder
 
 [![CI](https://github.com/AlexgrothViro/genein-builder/actions/workflows/ci.yml/badge.svg)](https://github.com/AlexgrothViro/genein-builder/actions/workflows/ci.yml)
-![versão 1.1.0](https://img.shields.io/badge/vers%C3%A3o-1.1.0-blue)
+![versão 1.1.1](https://img.shields.io/badge/vers%C3%A3o-1.1.1-blue)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
 ![Linux | WSL2](https://img.shields.io/badge/plataforma-Linux%20%7C%20WSL2-lightgrey)
 [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)](LICENSE)

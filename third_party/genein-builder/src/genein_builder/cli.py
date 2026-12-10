@@ -95,8 +95,10 @@ def _argumentos():
                         "curado no humano e no porco)")
     _opcoes_indice(c)
 
-    sub.add_parser("tela", help="abre menus no próprio terminal para escolher arquivos e rodar o `run` e o `indice`")
-    sub.add_parser("conferir", help="confere o minimap2, o MEGAHIT, a memória e as CPUs; sai com 2 se falta algo")
+    sub.add_parser("tela", help="abre menus no terminal, sem decorar comandos: montar uma amostra ou uma pasta inteira, "
+                                "preparar o genoma do hospedeiro e ver o resultado")
+    sub.add_parser("conferir", help="confere se o minimap2 e o MEGAHIT estão instalados nas versões certas e mostra a "
+                                    "memória e os processadores; diz o que falta")
     return ap
 
 

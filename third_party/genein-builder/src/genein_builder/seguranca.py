@@ -12,13 +12,28 @@ FLAGS_DIRETORIO = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 
 
 def caminho_megahit(valor):
-    """O wrapper 1.2.9 usa shell internamente: argv/-- não protegem metacaracteres."""
+    """O caminho absoluto, se o MEGAHIT 1.2.9 o aceita com segurança; senão, ErroDeUso com o que fazer.
+
+    O wrapper 1.2.9 usa shell internamente: argv/-- não protegem metacaracteres. A restrição fica; aqui ela só é
+    explicada (e a `tela` e o `lote` a conferem antes, com `problema_megahit`)."""
     p = Path(valor).expanduser().resolve()
-    if not _SEGURO_MEGAHIT.fullmatch(str(p)):
-        raise ErroDeUso("MEGAHIT 1.2.9 não aceita este caminho com segurança: "
-                        f"{valor}. Use caminho só com letras ASCII, números, /, ., _, + e - "
-                        "(sem espaços, vírgulas, aspas ou metacaracteres de shell).")
+    problema = problema_megahit(p)
+    if problema:
+        raise ErroDeUso(problema)
     return p
+
+
+def problema_megahit(valor):
+    """None se o MEGAHIT aceita o caminho; senão, a explicação em linguagem simples, com o que fazer."""
+    p = str(Path(valor).expanduser().resolve())
+    if _SEGURO_MEGAHIT.fullmatch(p):
+        return None
+    ruins = list(dict.fromkeys(c for c in p if not _SEGURO_MEGAHIT.fullmatch(c)))
+    nomes = ", ".join("espaço" if c == " " else repr(c) for c in ruins[:6]) + (" e outros" if len(ruins) > 6 else "")
+    return (f"o caminho {p} tem caracteres que o montador (MEGAHIT) não aceita com segurança: {nomes}. Ele só "
+            "aceita letras sem acento, números e os sinais / . _ + -. Mova (ou copie) os arquivos para uma pasta sem espaço "
+            "nem acento no caminho, por exemplo ~/amostras, ou renomeie as pastas (\"Amostras João\" → "
+            "\"Amostras_Joao\") e tente de novo.")
 
 
 @contextmanager

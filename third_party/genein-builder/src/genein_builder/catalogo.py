@@ -384,6 +384,10 @@ def _portoes_antes_do_download(relatorio, partes):
     if not ficam:
         return 0, None
     automatico = partes is None
+    if not automatico and partes > len(ficam):
+        raise ErroDeUso(f"--partes {partes} é maior que o número de sequências que vão para o índice ({len(ficam)}, "
+                        f"pelo assembly_report.txt); o índice teria partes vazias. Nada foi baixado: use --partes "
+                        f"<= {len(ficam)} ou deixe sem --partes para a escolha automática.")
     partes = (indice.partes_sugeridas(ficam)[0] or min(len(ficam), 64)) if automatico else partes
     indice.conferir_memoria(ficam, min(partes, len(ficam)), automatico=automatico)
     bases = sum(ficam)
