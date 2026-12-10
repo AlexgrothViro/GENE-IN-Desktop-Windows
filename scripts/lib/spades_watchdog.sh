@@ -20,6 +20,13 @@ genein_spades_timeout_seconds() {
     echo "[ERRO] GENEIN_SPADES_TIMEOUT_SECONDS deve ser um número inteiro de segundos (0 desliga): '$value'." >&2
     return 2
   fi
+  # Até 9 algarismos (mais de 31 anos): acima disso a aritmética do bash estoura e o limite
+  # viraria negativo, encerrando o SPAdes na hora.
+  local digits="${value#"${value%%[!0]*}"}"
+  if [[ "$digits" =~ ^[0-9]{10,}$ ]]; then
+    echo "[ERRO] GENEIN_SPADES_TIMEOUT_SECONDS grande demais: '$value'. Use até 999999999 segundos (0 desliga)." >&2
+    return 2
+  fi
   printf '%d\n' "$((10#$value))"
 }
 

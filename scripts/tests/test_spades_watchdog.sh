@@ -43,6 +43,9 @@ FAKE_SPADES
 chmod +x "$TMP_DIR/bin/spades.py"
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
+# Vivo = existe e não é zumbi. Um filho encerrado e reparentado ao init fica <defunct> até ser
+# recolhido; sob carga isso passa de 1 s e kill -0 ainda responde (falso "ficou rodando").
+alive() { local state; state="$(ps -o stat= -p "$1" 2>/dev/null)" || return 1; [[ -n "$state" && "$state" != Z* ]]; }
 
 # run_wrapper <script> <case> <sleep> [timeout]
 run_wrapper() {
@@ -80,11 +83,15 @@ for script in spades.sh metaspades.sh; do
   grep -q "GENEIN_SPADES_TIMEOUT_SECONDS" "$TMP_DIR/${name}_hang.log" || fail "$script: mensagem não nomeia a variável"
   child="$(cat "$TMP_DIR/${name}_hang.child")"
   sleep 1
-  if kill -0 "$child" 2>/dev/null; then kill "$child"; fail "$script: processo filho do SPAdes ficou rodando"; fi
+  if alive "$child"; then kill "$child"; fail "$script: processo filho do SPAdes ficou rodando"; fi
   [[ ! -s "$TMP_DIR/${name}_hang/WATCH_${name}/contigs.fasta" ]] || fail "$script: publicou contigs após o tempo-limite"
   # 4. Valor inválido é recusado antes de rodar.
   rc=0; run_wrapper "$script" "${name}_bad" 0 abc || rc=$?
   [[ $rc -ne 0 && $rc -ne 124 ]] || fail "$script: valor inválido deveria ser recusado (saiu $rc)"
   grep -q "GENEIN_SPADES_TIMEOUT_SECONDS" "$TMP_DIR/${name}_bad.log" || fail "$script: recusa sem nomear a variável"
+  # 5. Número grande demais (estouraria a aritmética do bash e viraria limite negativo) é recusado.
+  rc=0; run_wrapper "$script" "${name}_huge" 0 9223372036854775808 || rc=$?
+  [[ $rc -ne 0 && $rc -ne 124 ]] || fail "$script: valor grande demais deveria ser recusado (saiu $rc)"
+  grep -q "GENEIN_SPADES_TIMEOUT_SECONDS" "$TMP_DIR/${name}_huge.log" || fail "$script: recusa do valor grande sem nomear a variável"
 done
 echo "[OK] watchdog do SPAdes: desligado por padrão; com limite encerra a árvore e sai 124"
