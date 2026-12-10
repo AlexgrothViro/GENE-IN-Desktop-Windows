@@ -63,5 +63,24 @@ class ImportMessageTests(unittest.TestCase):
         self.assertClean(self.run_import(self.root, 'BAD', [bad]), 'terceira linha')
 
 
+    def test_corrupt_gzip_message_is_portuguese_only_and_names_the_file_once(self):
+        bad = self.root / 'S_R1.fastq.gz'
+        bad.write_bytes(b'\x1f\x8b\x08\x00' + b'\x00' * 40)
+        result = self.run_import(self.root, 'GZ', [bad])
+        self.assertClean(result, 'corrompido')
+        self.assertNotIn('File looks corrupt', result.stdout)
+        self.assertEqual(result.stdout.count(str(bad)), 1, result.stdout)
+
+    def test_missing_file_names_the_requested_file(self):
+        missing = self.root / 'nao' / 'existe' / 'S_R1.fastq'
+        self.assertClean(self.run_import(self.root, 'MISS', [missing]), str(missing))
+
+    def test_only_one_or_two_files_are_accepted(self):
+        r1 = self.root / 'S_R1.fastq'
+        fastq(r1, 1)
+        self.assertClean(self.run_import(self.root, 'TRES', [r1, r1, r1]), 'um ou dois')
+        self.assertClean(self.run_import(self.root, 'ZERO', []), 'um ou dois')
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import signal
 import subprocess
@@ -159,6 +160,8 @@ def refusal_message(detail):
     lines = [line.strip() for line in str(detail).splitlines() if line.strip()]
     text = lines[-1] if lines else 'erro sem descrição'
     text = text.removeprefix('[ERRO]').strip()
+    # The validator's corrupt-file message is bilingual; the window shows the Portuguese half.
+    text = re.sub(r' / File looks corrupt or unreadable \(gzip/UTF-8\)\. Re-import the complete original FASTQ\.', '', text)
     if 'FASTQ duplicado' in text:
         return ('Os arquivos R1 e R2 escolhidos têm o mesmo conteúdo (provavelmente uma cópia do mesmo arquivo). '
                 'Escolha o arquivo R1 e o arquivo R2 da amostra e importe de novo.')
@@ -287,8 +290,12 @@ def main():
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(130))
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts/lib'))
     from input_validation import validate_sample_id
+    sources = sys.argv[3:]
+    if len(sources) not in (1, 2):
+        print('Escolha um ou dois arquivos FASTQ (R1, ou R1 e R2) e importe de novo.', flush=True)
+        sys.exit(1)
     try:
-        import_sample(sys.argv[1], validate_sample_id(sys.argv[2]), sys.argv[3:])
+        import_sample(sys.argv[1], validate_sample_id(sys.argv[2]), sources)
     except BlockingIOError:
         print('Esta amostra já está sendo importada. Aguarde o fim da importação em andamento.', flush=True)
         sys.exit(1)
@@ -297,7 +304,8 @@ def main():
         print(str(error), flush=True)
         sys.exit(1)
     except FileNotFoundError as error:
-        print(f'Arquivo não encontrado: {error.filename}. Confira o caminho e importe de novo.', flush=True)
+        missing = next((source for source in sources if not os.path.exists(source)), error.filename)
+        print(f'Arquivo não encontrado: {missing}. Confira o caminho e importe de novo.', flush=True)
         sys.exit(1)
     except ValueError as error:
         print(f'Importação recusada: {error}', flush=True)

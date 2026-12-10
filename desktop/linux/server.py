@@ -141,9 +141,16 @@ def answers_bad_request(method):
 def import_sources(payload):
     """Resolve the selected FASTQ files; only regular files under /mnt (Windows drives) are accepted."""
     keys = ('r1',) if payload.get('single') else ('r1', 'r2')
-    sources = [Path(payload[key]).resolve(strict=True) for key in keys]
+    sources = []
+    for key in keys:
+        try:
+            sources.append(Path(payload[key]).resolve(strict=True))
+        except FileNotFoundError:
+            raise ValueError(f'Arquivo não encontrado: {payload[key]}. Escolha o arquivo de novo.') from None
     for source in sources:
-        source.relative_to('/mnt')
+        if not source.is_relative_to('/mnt'):
+            raise ValueError('Escolha arquivos de um disco do Windows (C:, D: …, que no Linux ficam em /mnt). '
+                             'Arquivos de dentro do Linux não são importados por aqui.')
         if not source.is_file() or not source.name.lower().endswith(('.fq', '.fastq', '.fq.gz', '.fastq.gz')):
             raise ValueError('Selecione arquivos FASTQ locais.')
     if len(sources) == 2 and os.path.samefile(*sources):
