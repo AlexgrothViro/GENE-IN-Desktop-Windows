@@ -68,6 +68,10 @@ def _open_text(path: Path) -> TextIO:
     return path.open("r", encoding="utf-8", errors="strict")
 
 
+# Phred+33/+64 quality characters: printable ASCII 33–126, as in the Gene-In Builder (fastq.py).
+_PHRED_ASCII = re.compile(r"[!-~]*")
+
+
 def _corrupt_fastq(path: Path | str) -> ValueError:
     return ValueError(f"{CORRUPT_FASTQ} ({path})")
 
@@ -92,6 +96,9 @@ def _read_fastq_record(handle: TextIO, path: Path | str, record_no: int):
         raise ValueError(f"Símbolo incompatível na sequência FASTQ em {path}, registro {record_no}. Confira o arquivo original.")
     if len(sequence) != len(quality):
         raise ValueError(f"Sequência/qualidade com tamanhos diferentes em {path}, registro {record_no}. Corrija o registro ou importe novamente o FASTQ original.")
+    if not _PHRED_ASCII.fullmatch(quality):
+        raise ValueError(f"FASTQ inválido em {path}, registro {record_no}: qualidade fora do intervalo ASCII 33–126 "
+                         "(Phred). Confira o arquivo original ou importe-o de novo.")
     names = header[1:].split(maxsplit=2)
     if not names:
         raise ValueError(f"Identificador FASTQ ausente em {path}, registro {record_no}.")

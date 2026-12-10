@@ -135,6 +135,18 @@ class InputValidationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, r"com '\.' .*converta '\.' em 'N'"):
                 validation.validate_fastq(path)
 
+    def test_quality_outside_phred_ascii_33_126_is_rejected(self):
+        # Achado #24: same range as the Gene-In Builder (fastq.py).
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "qualidade.fastq"
+            path.write_text("@limites\nACGT\n+\n!~I5\n", encoding="utf-8")
+            self.assertEqual(validation.validate_fastq(path), 1)
+            for quality in ("II I", "II\x7fI", "IIéI", "II\x1fI"):
+                with self.subTest(quality=repr(quality)):
+                    path.write_text(f"@controle\nACGT\n+\n{quality}\n", encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "qualidade fora do intervalo ASCII 33–126"):
+                        validation.validate_fastq(path)
+
     def test_pairs_without_mate_marks_cannot_be_checked_for_order(self):
         # Documented limit: SRA-style or unmarked headers carry no R1/R2 information.
         with tempfile.TemporaryDirectory() as directory:
