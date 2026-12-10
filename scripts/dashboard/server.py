@@ -128,20 +128,28 @@ def run_server(args_list=None):
         print(f"[INFO] Porta solicitada: {args.port}; porta escolhida: {actual_port}.", flush=True)
     url_host = "127.0.0.1" if args.host in ("localhost", "0:0:0:0:0:0:0:1", "::1") else args.host
     session_url = f"http://{url_host}:{actual_port}/?{session.TOKEN_PARAMETER}={server.dashboard_token}"
-    print("Painel ativo. Abra este endereço no navegador (ele vale só para esta sessão):", flush=True)
-    print(f"  {session_url}", flush=True)
     ready_file = Path(args.ready_file) if args.ready_file else None
     if ready_file:
-        ready_file.parent.mkdir(parents=True, exist_ok=True)
         # Exclusive creation prevents a stale launcher receipt from being reused, and mode
-        # 0600 keeps the session token away from other users of the machine.
+        # 0600 keeps the session token away from other users of the machine. The receipt is
+        # written before the panel is announced, so a refusal never follows "Painel ativo".
         try:
+            ready_file.parent.mkdir(parents=True, exist_ok=True)
             fd = os.open(ready_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as receipt:
                 receipt.write(session_url + "\n")
-        except OSError:
+        except FileExistsError:
             server.server_close()
-            raise
+            print(f"[ERRO] O arquivo de prontidão {ready_file} já existe (sobra de uma sessão anterior). "
+                  "Feche o painel antigo, apague esse arquivo e abra o painel de novo.", file=sys.stderr, flush=True)
+            raise SystemExit(2)
+        except OSError as exc:
+            server.server_close()
+            print(f"[ERRO] Não foi possível gravar o arquivo de prontidão {ready_file}: {exc.strerror or exc}.",
+                  file=sys.stderr, flush=True)
+            raise SystemExit(2)
+    print("Painel ativo. Abra este endereço no navegador (ele vale só para esta sessão):", flush=True)
+    print(f"  {session_url}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
