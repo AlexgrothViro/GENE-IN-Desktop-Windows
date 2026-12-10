@@ -24,6 +24,7 @@ A versão gravada vem de ``genein-builder --version``; o commit e o status vêm 
 from __future__ import annotations
 
 import argparse
+import gzip
 import importlib.util
 import json
 import os
@@ -33,6 +34,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import zlib
 from pathlib import Path
 
 
@@ -239,6 +241,30 @@ def check_resumo(raw: Path, manifest: dict, version: str) -> None:
             raise ValueError(
                 f"{RESUMO_NAME} incoerente: {block['total']!r} {labels[section]} declarados, {count} na saída."
             )
+    readings = resumo.get("leituras")
+    if not isinstance(readings, dict) or type(readings.get("pares_nao_montados")) is not int:
+        raise ValueError(
+            f"{RESUMO_NAME} incompleto: 'leituras.pares_nao_montados' ausente ou não inteiro. "
+            "O arquivo pode ter sido editado ou corrompido; repita a montagem."
+        )
+    unassembled = _fastq_records(raw / "nao_montadas_R1.fq.gz")
+    if readings["pares_nao_montados"] != unassembled:
+        raise ValueError(
+            f"{RESUMO_NAME} incoerente: {readings['pares_nao_montados']} pares não montados declarados, "
+            f"{unassembled} em nao_montadas_R1.fq.gz."
+        )
+
+
+def _fastq_records(path: Path) -> int:
+    """Registros de um FASTQ gzip (0 se ausente), lidos em fluxo, como o importador do Motor."""
+    if not path.is_file():
+        return 0
+    try:
+        with gzip.open(path, "rb") as handle:
+            lines = sum(1 for _ in handle)
+    except (OSError, EOFError, zlib.error) as exc:
+        raise ValueError(f"{path.name} ilegível ({exc}). Repita a montagem.") from exc
+    return lines // 4
 
 
 def packaged_commit() -> str:

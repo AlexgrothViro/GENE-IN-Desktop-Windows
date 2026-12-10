@@ -67,6 +67,12 @@ elif mode == "fragmentos":
     resumo["fragmentos"]["total"] = 9
 elif mode == "restritos":
     resumo["contigs_restritos"]["total"] = 0
+elif mode == "sem_leituras":
+    del resumo["leituras"]
+elif mode == "leituras_texto":
+    resumo["leituras"]["pares_nao_montados"] = "0"
+elif mode == "nao_montadas":
+    resumo["leituras"]["pares_nao_montados"] = 3
 (saida / "resumo.json").write_text(json.dumps(resumo))
 """
 
@@ -103,6 +109,9 @@ class BuilderResumoTests(unittest.TestCase):
             "contigs": "contigs",
             "fragmentos": "fragmentos",
             "restritos": "restritos",
+            "sem_leituras": "pares_nao_montados",
+            "leituras_texto": "pares_nao_montados",
+            "nao_montadas": "pares não montados",
         }
         for mode, fragment in expectations.items():
             with self.subTest(mode=mode), TemporaryDirectory() as tmp:
