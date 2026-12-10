@@ -96,7 +96,7 @@ def _database_identity(config: dict, database_manifest: str) -> dict:
 
 def _effective_parameters(config: dict) -> dict:
     keys = (
-        "analysis_profile", "analysis_strategy", "assembler", "threads", "velvet_k",
+        "analysis_profile", "analysis_strategy", "assembler", "input_mode", "threads", "velvet_k",
         "spades_params", "advanced_kmers", "blast_task", "blast_word_size", "blast_evalue",
         "qc_min_len", "qc_min_qual", "qc_adapter_r1", "qc_adapter_r2",
         "host_filter_enabled", "host_name", "host_accession", "host_index_prefix",

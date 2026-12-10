@@ -3,7 +3,9 @@
 import copy
 import json
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -51,6 +53,37 @@ class ExecutionChoicesTests(unittest.TestCase):
         self.assertEqual(execution_choices(data)[0], "Gene-In Builder")
         self.assertEqual(rows(data)[0], "| Montador selecionado | Gene-In Builder |")
         self.assertEqual(data["provenance"]["effective_parameters"]["pipeline"]["assembler"], "builder")
+
+    def test_imported_assembly_is_not_reported_as_the_configured_assembler(self):
+        # Paridade com o Motor: --contigs (e --builder-dir no Motor) keep the default ASSEMBLER in the
+        # configuration, but no assembler of the pipeline ran: the report says where the sequences came from.
+        cases = (
+            ({"assembler": "velvet", "input_mode": "BUILDER"}, "Gene-In Builder (saída importada)"),
+            ({"assembler": "velvet", "input_mode": "CONTIGS"}, "Nenhum (contigs fornecidos)"),
+            ({"assembler": "velvet", "input_mode": "READS"}, "velvet"),
+        )
+        for pipeline, expected in cases:
+            with self.subTest(mode=pipeline["input_mode"]):
+                data = with_provenance(pipeline)
+                self.assertEqual(execution_choices(data)[0], expected)
+                self.assertEqual(rows(data)[0], f"| Montador selecionado | {expected} |")
+
+    def test_contigs_run_records_the_input_mode(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            config, manifest = tmp / "resolved_config.json", tmp / "a1_search_profile.json"
+            subprocess.run([sys.executable, str(ROOT / "scripts/pipeline/resolve_config.py"), "pipeline",
+                            "--repo-root", str(tmp), "--sample-name", "a1",
+                            "--analysis-profiles-config", str(ROOT / "config/analysis_profiles.json"),
+                            "--out", str(config), "--cli", f"CONTIGS={tmp / 'contigs.fa'}"],
+                           check=True, capture_output=True)
+            subprocess.run([sys.executable, str(ROOT / "scripts/pipeline/search_profile_manifest.py"),
+                            "--config", str(config), "--sample", "a1", "--out", str(manifest)],
+                           check=True, capture_output=True)
+            pipeline = json.loads(manifest.read_text(encoding="utf-8"))["effective_parameters"]
+            self.assertEqual((pipeline["assembler"], pipeline.get("input_mode")), ("velvet", "CONTIGS"))
+            data = with_provenance(pipeline)
+            self.assertEqual(execution_choices(data)[0], "Nenhum (contigs fornecidos)")
 
     def test_records_without_provenance_say_so(self):
         data = json.loads(FIXTURE.read_text(encoding="utf-8"))

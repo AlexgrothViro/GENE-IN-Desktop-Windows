@@ -200,6 +200,8 @@ def render_provenance(provenance: dict) -> str:
 
 # Readable names in the report only; the recorded value (e.g. ASSEMBLER=builder) is not changed.
 ASSEMBLER_LABELS = {"consensus": "MULTI — SPAdes, metaSPAdes e Velvet", "builder": "Gene-In Builder"}
+# --builder-dir and --contigs keep the configured ASSEMBLER, but no assembler of the pipeline ran.
+IMPORTED_INPUT_LABELS = {"BUILDER": "Gene-In Builder (saída importada)", "CONTIGS": "Nenhum (contigs fornecidos)"}
 
 
 def execution_choices(data):
@@ -219,6 +221,7 @@ def execution_choices(data):
     if not isinstance(assembler, str) or not assembler.strip():
         assembler = "Não registrado"
     assembler = ASSEMBLER_LABELS.get(assembler.strip(), assembler)
+    assembler = IMPORTED_INPUT_LABELS.get(pipeline.get("input_mode"), assembler)
     return assembler.replace("|", r"\|").replace("\n", " ").replace("\r", " "), decoy
 
 
