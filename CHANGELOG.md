@@ -4,6 +4,17 @@
 
 O instalador final verificável está indisponível. A abertura do executável empacotado no CI da base e a instalação histórica da `0.1.7` em VM são verificações distintas. A `0.2.0` aguarda aceite em VM Windows com o instalador final, em instalação limpa e atualização com preservação de dados.
 
+### Correções do parecer do painel crítico (10/12/2026)
+
+Sem mudança científica; detalhes em `docs/desenvolvimento/desktop/RESULTADOS.md`.
+
+- Análise com o Gene-In Builder e Evidence V2 não para mais na coleta de candidatos: a coleta aceita as mesmas versões do adaptador (1.1.1, 1.1.0, 1.0.2, 1.0.1, 1.0.0, 3.0.0b1), definidas num lugar só. `resumo.json` ausente, corrompido ou incoerente é recusado; os fragmentos restritos só são exigidos quando incluídos.
+- Instalar ou atualizar o Gene-In Builder pela tela inicial mostra o andamento e pode ser cancelado; fechar a janela avisa qual operação está em curso. Um Builder antigo aparece como desatualizado, com **Atualizar montador Gene-In Builder…**. A instalação confere ~2 GB livres, usa o cache do ambiente, recusa uma segunda instalação simultânea e explica a falta de internet.
+- Importação recusada (cópia, R1/R2 invertidos, FASTQ inválido) mostra uma linha em português, sem traceback. Qualidade fora do ASCII 33–126 é recusada.
+- Tempo-limite opcional do SPAdes e do metaSPAdes (`GENEIN_SPADES_TIMEOUT_SECONDS`), desligado por padrão.
+- Tela inicial: rótulo único do Builder, um só **Salvar diagnóstico**, **Verificar novamente** em destaque e orientação de `wsl --shutdown` no tempo esgotado do WSL. Painel: saídas parciais após cancelar, sem reexecução para importação e "Gene-In Builder" no lugar de `builder` (também no laudo).
+- `genein --version` sem pacote instalado e identidade de checkout de outro dono, como no Motor. Cabeçalhos `X-Frame-Options`, `base-uri` e `form-action` como no Motor. Guia do SmartScreen. `verify-package` confere o Builder dentro do `source.tar`.
+
 ### Regras do motor 2.1.0 e Builder 1.1.0 (revisão de 09/12/2026)
 
 Motor embutido `2.1.0+desktop.0.2.0`. Leva ao Desktop as correções do motor 2.1.0, feitas depois da revisão pré-lançamento de 02/12/2026 (amostra sintética suja e controle negativo). Nenhum dado real novo foi medido.

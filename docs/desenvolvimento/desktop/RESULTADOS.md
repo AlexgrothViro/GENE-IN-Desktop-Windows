@@ -2,6 +2,43 @@
 
 A rodada mais recente vem primeiro. As rodadas da 0.1.7 (14 e 15/11/2026) estão no fim do arquivo.
 
+## 10/12/2026 — correções do parecer do painel crítico (madrugada)
+
+Branch `madrugada/desktop-0.2.0-20261210`, sobre `b4baf1c`, sem push. Cada correção começou por um teste que falhou na revisão anterior; o detalhe de cada falha está no log da madrugada. Não é mudança científica: nenhum limiar de E-value/score, critério de veredito, `scientific_review`, corte de comprimento ou parâmetro de minimap2/MEGAHIT mudou. A validação de qualidade do FASTQ (#24) e a recusa de `resumo.json` incoerente (#5) recusam entradas inválidas; não mudam o que é aceito como evidência.
+
+| Achado | Antes | Agora | Teste que falhou antes |
+|---|---|---|---|
+| #1 bloqueador | `collect_candidate_queries.py` aceitava só 1.0.1, 1.0.0 e 3.0.0b1: toda análise `--evidence-v2` com o Builder 1.1.0 embutido parava depois do BLAST (`ValueError`, exit 1, reproduzido com saída real do Builder 1.1.0) | Uma lista só, `MODERN_VERSIONS` do adaptador (1.1.1, 1.1.0, 1.0.2, 1.0.1, 1.0.0, 3.0.0b1), importada pelo coletor e pelo estado do Builder; versão desconhecida recusada com mensagem que nomeia a encontrada e as aceitas | `test_builder_version_contract.py` |
+| #5 | Adaptador publicava com `resumo.json` ausente ou corrompido; o coletor exigia `fragmentos_restritos.fasta` mesmo com a ingestão desligada | `check_resumo`: ausente, corrompido, versão, status ou totais (contigs, fragmentos, restritos) em desacordo → falha registrada, nada publicado (também em `convert`); restritos só exigidos com `GENEIN_BUILDER_INCLUDE_RESTRICTED=1` | `test_builder_adapter_resumo.py` |
+| #6 | `genein --version` caía com `PackageNotFoundError`; `git rev-parse` sem `safe.directory` | Portado do Motor | `tests/test_cli.py`, `tests/test_identity.py` (checkout de outro dono) |
+| #7 | Traceback de Python na tela inicial para FASTQ duplicado, invertido ou inválido | Uma linha em português com o que fazer | `desktop/tests/test_import_messages.py` |
+| #8 | Instalar o Builder travava a janela: sem progresso, Cancelar desabilitado, fechar dizia "Não há preparação ativa" | Operação ativa como a preparação: `setsid` com id de operação, andamento na linha de estado, **Cancelar instalação do Builder** funcional, aviso ao fechar que nomeia a operação | `builder-operation.test.cjs`, `test_install_builder.py` |
+| #14 | Builder 1.0.2 instalado aparecia como pronto e não podia ser atualizado | Estado `outdated` (continua utilizável) e botão **Atualizar montador Gene-In Builder…**; atualização que não termina devolve a versão anterior | `test_builder_status.py`, `test_install_builder.py` |
+| #15 | Sem checagem de espaço, cache em `~/micromamba`, trava bloqueante, erro offline cru | Recusa abaixo de ~2 GiB antes do download, `MAMBA_ROOT_PREFIX=$bundle_dir/mamba`, `flock -n` ("Já existe uma instalação do Gene-In Builder em andamento"), mensagem sem internet | `test_install_builder.py` |
+| #21 | SPAdes travado prendia a análise sem fim | `GENEIN_SPADES_TIMEOUT_SECONDS` opcional, **desligado por padrão**; ao estourar encerra a árvore e sai 124 | `scripts/tests/test_spades_watchdog.sh` |
+| #22 | Rótulos diferentes, dois "Salvar diagnóstico", `wsl-timeout` sem orientação, parciais ocultas após cancelar, "Revisar e reexecutar" em importação, `builder` cru, `previous` errado após reversão, timeout cru no `prepare()` | Rótulo único **Instalar montador Gene-In Builder…**; um botão de diagnóstico; **Verificar novamente** em destaque com orientação de `wsl --shutdown`; parciais após cancelar; nome **Gene-In Builder** na interface e no laudo (o JSON guarda `builder`); `previous` preservado e `failedSource` registrado | `builder-operation.test.cjs`, `js_modules.test.mjs`, `activation.test.cjs`, `test_report_execution_choices.py` |
+| #9 | Sem passo a passo do SmartScreen | `COMECAR.md` e guia do Desktop: SHA-256 → **Mais informações** → **Executar mesmo assim** | `product_copy.test.cjs` |
+| #24 | Qualidade com espaço, DEL ou acento passava | Faixa ASCII 33–126, como o Builder | `test_input_validation.py` |
+| #25 | Sem `X-Frame-Options`, `base-uri`, `form-action` | Iguais ao `session.py` do Motor | `test_security.py` |
+| #26 | Limpeza sem novas tentativas | `maxRetries: 5` | `revision.test.cjs` |
+| #27 | `verify-package.cjs` não olhava o Builder no `source.tar` | `scripts/source-archive.cjs` exige fonte, lock, instalador e versão igual à do adaptador | `source-archive.test.cjs` |
+
+Também corrigido: as mensagens do adaptador e o `check_env.sh` mandavam rodar `bundle/install_builder.sh`, que não existe.
+
+### Verificações
+
+- Suíte engineering: 815 passed, 2 skipped; 157 passed; JS do painel 43/43; ShellCheck sem avisos nos scripts alterados. `node --test`: 71 pass, 11 skipped, 0 fail. Python de `desktop/tests` (unittest, como na CI): 96 OK.
+- Builder real 1.1.0 (venv local, MEGAHIT 1.2.9, minimap2 2.28) com leituras sintéticas de semente fixa: `test_builder_installed.py` 2 passed; adaptador + coletor `exit 0` (o coletor da `b4baf1c` saiu com `exit 1`). Com o Builder 1.1.1 da madrugada: `convert` e coletor `exit 0`, `BUILDER_VERSION="1.1.1"`.
+- `package-source.cjs` em Linux, num clone: `source.tar` com o Builder 1.1.0 conferido; `environment_id` igual ao da `b4baf1c` (a próxima preparação não reinstala o ambiente).
+- Receita: nenhum script listado em `environment-recipe.json` mudou; hashes e `version` ficam iguais.
+
+### Não verificado e decisões do autor
+
+- Nada foi rodado em Windows: cancelamento real do `setsid`, diálogo ao fechar, SmartScreen, limpeza com `powershell.exe`.
+- Ligar um tempo-limite padrão do SPAdes; assinatura Authenticode (`signExecutable` continua `false`).
+- Quando o `third_party/genein-builder` passar a 1.1.1, `EXPECTED_VERSION`, `PINNED_BUILDER_COMMIT` e o `PIN` do teste mudam juntos; `test_builder_version_contract.py` e `source-archive` acusam a divergência.
+- `desktop/BASE.json` e `RELEASE.json` dependem da escolha do repositório público do Motor; ficaram como estão.
+
 ## 09/12/2026 — achado 7: o Motor abre as execuções do Desktop
 
 O autor pediu a correção do achado 7 com teste e registro. Revisões de partida: Desktop `3138afa`, Motor `ddca3aa`. Não é mudança científica: nenhum parâmetro, limiar ou regra de decisão mudou. Mudaram a leitura de arquivos no Motor e a mensagem da página nos dois.
@@ -337,14 +374,14 @@ Instalação relatada pelo autor no Anexo A da revisão: instalador de `a4a2ec9`
 
 - O WSL registrou `HCS_E_CONNECTION_TIMEOUT` em mais de uma distribuição. O Desktop distinguia incorretamente esse código como falta de virtualização. A tela agora orienta a verificar novamente e mantém o código no diagnóstico. A consulta inicial à distribuição e as leituras na abertura do painel têm limite de espera. Uma verificação posterior de leitura e gravação de 8 MiB funcionou no disco Linux e no volume Windows. Os registros de montagem anteriores mostram espera em I/O, com ocorrências nos dois volumes. A relação entre o timeout do serviço e o bloqueio do SPAdes segue indeterminada.
 - Enquanto o servidor confirma um cancelamento, o painel mostra a solicitação em andamento, acompanha a resposta e evita um segundo pedido. A execução só aparece como cancelada após confirmação do servidor.
-- O Builder 1.1.0 responde à consulta de versão, mas está fora da lista de compatibilidade desta candidata. A tela de preparação e o painel exibem a versão encontrada e a incluída, 1.0.2, e indicam a opção de instalação. A verificação distingue instalação ausente, incompleta, incompatível ou não verificável. A versão incluída e a lista de compatibilidade permanecem as mesmas.
+- O Builder 1.1.0 responde à consulta de versão, mas está fora da lista de compatibilidade desta candidata. A tela de preparação e o painel exibem a versão encontrada e a incluída, 1.0.2, e indicam a opção de instalação. A verificação distingue instalação ausente, incompleta, incompatível ou não verificável. A versão incluída e a lista de compatibilidade permanecem as mesmas. *(Superado: `b4baf1c` embute o 1.1.0, e em 10/12/2026 a lista passou a ser uma só, no adaptador: 1.1.1, 1.1.0, 1.0.2, 1.0.1, 1.0.0 e 3.0.0b1; ver a seção de 10/12.)*
 
 ## 09/12/2026 — correções da auditoria de usabilidade
 
 - A importação confere a ordem dos mates quando marcada nos cabeçalhos, rejeita cópias do mesmo conteúdo e informa o arquivo em que encontrou corrupção. O upload aceita nomes acentuados, informa o limite do envio inteiro e impede seleção simultânea de ZIP e par. As importações do mesmo identificador usam o mesmo lock por amostra.
 - O assistente guarda o rascunho na sessão, corrige o atalho para o conteúdo e valida entradas do formulário antes de iniciar o job. O acompanhamento informa falta de atualizações e preserva o comando de cancelamento. A causa do bloqueio intermitente do SPAdes no WSL permanece em investigação.
 - O laudo identifica o montador selecionado e o estado registrado do decoy. Cada download leva o identificador da execução. O painel oculta o FASTA vazio de montagem. Quando todas as leituras são descartadas, o job termina no QC e guarda os relatórios de diagnóstico como saídas parciais.
-- A preparação opcional do Builder só registra sucesso após a verificação e preserva o prefixo interrompido ao repetir. A interface aponta para a tela de preparação quando o Builder está indisponível. O adaptador desta versão reconhece o 1.0.2 incluído e recusa o wheel avulso 1.1.0. Os testes do Builder usam a verificação de versão real e processos fictícios para as falhas de preparação.
+- A preparação opcional do Builder só registra sucesso após a verificação e preserva o prefixo interrompido ao repetir. A interface aponta para a tela de preparação quando o Builder está indisponível. O adaptador desta versão reconhece o 1.0.2 incluído e recusa o wheel avulso 1.1.0. Os testes do Builder usam a verificação de versão real e processos fictícios para as falhas de preparação. *(Superado em 10/12/2026: o 1.1.0 é o incluído e o 1.0.2 instalado aparece como desatualizado, com atualização pela tela.)*
 
 ## 08/12/2026 — regressão local da candidata 7723ed2
 

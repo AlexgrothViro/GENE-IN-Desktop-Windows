@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Contrato do adaptador opcional genein-builder 0.4.0, sem o pacote privado."""
+"""Contrato do adaptador opcional do Gene-In Builder (legado 0.4.0 e contrato 1.x), sem o pacote instalado."""
 from __future__ import annotations
 
 import contextlib
