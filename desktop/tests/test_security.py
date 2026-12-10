@@ -45,6 +45,19 @@ class SecurityTests(unittest.TestCase):
             self.assertEqual(response.status, 200)
             self.assertIn('frame-ancestors', response.headers['Content-Security-Policy'])
 
+    def test_security_headers_match_the_motor_session(self):
+        # Achado #25: same framing, base and form rules as scripts/dashboard/session.py of the Motor.
+        for headers in ({'X-GeneIn-Session': 'a'*64}, {}):
+            try:
+                response = self.request('/api/desktop/health', **headers)
+            except urllib.error.HTTPError as error:
+                response = error
+            with response:
+                self.assertEqual(response.headers['X-Frame-Options'], 'DENY')
+                policy = response.headers['Content-Security-Policy']
+                for directive in ("frame-ancestors 'none'", "base-uri 'none'", "form-action 'self'", "object-src 'none'"):
+                    self.assertIn(directive, policy)
+
     def test_challenge_proves_the_server_without_receiving_the_secret(self):
         nonce = 'b'*64
         with self.request('/api/desktop/challenge?nonce='+nonce) as response:
