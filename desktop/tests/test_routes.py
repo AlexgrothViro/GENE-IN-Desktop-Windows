@@ -76,6 +76,18 @@ class RouteTests(unittest.TestCase):
             )
             launch.assert_not_called()
 
+    def test_json_with_the_wrong_shape_is_a_400_not_a_500(self):
+        # Resíduo do achado C7 nas rotas próprias do Desktop (rodada cega de 10/12/2026).
+        status, payload = self.call_json('/api/desktop/import', raw=b'[]', Origin=self.server.origin)
+        self.assertEqual(status, 400)
+        self.assertIn('error', payload)
+        with patch.object(module, 'desktop_preflight_status', return_value={'ok': True, 'builder_available': True}), \
+                patch.object(module.DashboardHandler, 'start_job') as launch:
+            status, _headers, _content = self.call('/api/run', {'action': 'pipeline', 'params': ['x']},
+                                                   Origin=self.server.origin)
+            self.assertEqual(status, 400)
+            launch.assert_not_called()
+
     def test_outdated_builder_stays_available_for_analyses(self):
         outdated = {'state': 'outdated', 'version': '1.1.0', 'expected_version': '1.1.1', 'message': 'x'}
         with patch.object(module, 'builder_status', return_value=outdated), \

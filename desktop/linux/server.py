@@ -184,7 +184,10 @@ class DesktopHandler(DashboardHandler):
         size = int(self.headers.get('Content-Length', '0'))
         if not 0 < size < limit:
             raise ValueError(message)
-        return json.loads(self.rfile.read(size))
+        payload = json.loads(self.rfile.read(size))
+        if not isinstance(payload, dict):
+            raise ValueError(message)
+        return payload
 
     def do_GET(self):
         parsed = urlsplit(self.path)
@@ -328,6 +331,8 @@ class DesktopHandler(DashboardHandler):
         return json_response(self, 200, {'job_id': job_id})
 
     def start_job(self, action, params):
+        if params is not None and not isinstance(params, dict):
+            return json_response(self, 400, {'error': 'params deve ser um objeto JSON'})
         if action == 'rebuild_env':
             return json_response(self, 409, {'error': 'Use Ambiente → Preparar/Reparar com o painel encerrado. O ambiente ativo não será reinstalado.'})
         if action in {'pipeline', 'evidence_pipeline', 'evidence_batch', 'assembly_only', 'advanced_analysis', 'compare_contigs'}:
