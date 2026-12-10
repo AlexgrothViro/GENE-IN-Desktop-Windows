@@ -44,7 +44,7 @@ EXPECTED_DISTRIBUTION = "genein-builder"
 # estado do Builder no Desktop (desktop/linux/builder_status.py) importam estas constantes.
 # EXPECTED_VERSION é o Builder embutido (third_party/genein-builder; um teste confere). As demais
 # versões do contrato 1.x (-1/-2/-o, resumo.json) e a candidata 3.0.0b1 continuam aceitas para
-# instalações anteriores. A 1.1.1 embutida é a candidata de correção de 10/12/2026 (commit 141a505 da
+# instalações anteriores. A 1.1.1 embutida é a candidata de correção de 10/12/2026 (commit cf2cfad da
 # branch da madrugada do Builder; a tag genein-builder-1.1.1 é decisão do autor).
 EXPECTED_VERSION = "1.1.1"
 BETA_VERSION = "3.0.0b1"
@@ -53,7 +53,7 @@ MODERN_VERSIONS = ("1.1.1", "1.1.0", "1.0.2", "1.0.1", "1.0.0", BETA_VERSION)
 PREVIOUS_VERSIONS = tuple(v for v in MODERN_VERSIONS if v not in (EXPECTED_VERSION, BETA_VERSION))
 SUPPORTED_VERSIONS = (*MODERN_VERSIONS, LEGACY_VERSION)
 assert EXPECTED_VERSION in MODERN_VERSIONS
-PINNED_BUILDER_COMMIT = "141a5050fa73a699f4c14b863de5d0015583092f"
+PINNED_BUILDER_COMMIT = "cf2cfad3afea560d386fcde7e054e6adfdecd5cc"
 MOTORS = ("v1", "megahit")
 # O adaptador não passa -k: o v1 monta com k = 31. O MEGAHIT (padrão do contrato 1.x) usa a própria lista de k.
 BUILDER_K = {"v1": "31", "megahit": "NA"}

@@ -23,7 +23,7 @@ SPEC = importlib.util.spec_from_file_location("builder_adapter", ADAPTER_PATH)
 builder_adapter = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(builder_adapter)
 
-PIN = "141a5050fa73a699f4c14b863de5d0015583092f"
+PIN = "cf2cfad3afea560d386fcde7e054e6adfdecd5cc"
 OTHER_COMMIT = "a" * 40
 MARK = "ESPECIFICIDADE_NAO_VALIDADA"
 TABLE_HEADER = (
