@@ -91,7 +91,7 @@ async function windowsRuntime(t,probe){
   Object.defineProperty(process,'platform',{value:'win32'});Object.defineProperty(process,'arch',{value:'x64'});
   t.after(()=>{Object.defineProperty(process,'platform',platform);Object.defineProperty(process,'arch',arch);});
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'genein-unlisted-'));
-  t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+  t.after(()=>fs.rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:200}));
   const runtime=new WslRuntime(dir,'archive','scripts',()=>{});
   await runtime.load();
   runtime.probe=async()=>probeWsl(fakeWsl(probe).execute);
@@ -122,7 +122,7 @@ test('status logs the original WSL answer once for the saved diagnostic',async t
   Object.defineProperty(process,'platform',{value:'win32'});Object.defineProperty(process,'arch',{value:'x64'});
   t.after(()=>{Object.defineProperty(process,'platform',platform);Object.defineProperty(process,'arch',arch);});
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'genein-probe-log-'));
-  t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+  t.after(()=>fs.rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:200}));
   const lines=[];const runtime=new WslRuntime(dir,'archive','scripts',line=>lines.push(line));
   await runtime.load();
   runtime.probe=async()=>probeWsl(fakeWsl({'--list':failure('Access is denied.\nError code: Wsl/E_ACCESSDENIED')}).execute);
@@ -134,7 +134,7 @@ test('a failed logon registration still requires a reboot and allows manual resu
   {skip:process.platform!=='win32'},async t=>{
     t.mock.method(os,'release',()=> '10.0.26300');
     const dir=await fs.mkdtemp(path.join(os.tmpdir(),'genein-windows-setup-'));
-    t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+    t.after(()=>fs.rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:200}));
     const script=path.join(dir,'fixture.ps1');
     await fs.writeFile(script,`Write-Output '{"exitCode":3010,"resumeRegistered":false,"resumeError":"Registry denied"}'\n`);
     const diagnostics=[];
@@ -201,7 +201,7 @@ test('corrupt runtime state recovers its existing owner from backup',async()=>{
     const runtime=new WslRuntime(dir,'archive','scripts');await runtime.load();const owner=runtime.state.owner;
     await fs.writeFile(path.join(dir,'runtime.json'),'{broken');
     const retry=new WslRuntime(dir,'archive','scripts');await retry.load();assert.equal(retry.state.owner,owner);
-  }finally{await fs.rm(dir,{recursive:true,force:true});}
+  }finally{await fs.rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:200});}
 });
 test('a fake backend is rejected before receiving any credential',async()=>{
   const calls=[];
@@ -220,7 +220,7 @@ test('tar metadata is deterministic and ends on a block boundary',()=>{
 test('the optional Builder installs into its own prefix and never touches the scientific environment',
   {skip:process.platform==='win32'},async t=>{
     const dir=await fs.mkdtemp(path.join(os.tmpdir(),'genein-builder-arm-'));
-    t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+    t.after(()=>fs.rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:200}));
     const scripts=path.join(dir,'scripts');
     await fs.mkdir(scripts);
     await fs.writeFile(path.join(scripts,'install-builder.sh'),'echo instalado\n');
@@ -267,4 +267,11 @@ test('the setup screen offers the Builder only once the environment is ready',as
   assert.match(script,/window\.genein\.installBuilder\(\)/);
   const preload=await fs.readFile(path.join(__dirname,'../preload.cjs'),'utf8');
   assert.match(preload,/installBuilder:\(\)=>ipcRenderer\.invoke\('install-builder'\)/);
+});
+
+test('temporary folders are removed with retries (powershell.exe may still hold them on Windows, achado #26)',async()=>{
+  const source=await fs.readFile(__filename,'utf8');
+  const removals=[...source.matchAll(/fs\.rm\(dir,\{([^}]*)\}\)/g)].map(match=>match[1]);
+  assert.ok(removals.length>=4);
+  for(const options of removals)assert.match(options,/maxRetries:5/,options);
 });
