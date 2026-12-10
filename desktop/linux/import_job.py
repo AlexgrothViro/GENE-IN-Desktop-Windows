@@ -150,6 +150,24 @@ def acknowledge_import_reviews(root):
     return {'review_directories': moved, 'warnings': warnings}
 
 
+class ImportRefused(ValueError):
+    """Entrada recusada antes da cópia; a mensagem já é a que o usuário lê."""
+
+
+def refusal_message(detail):
+    """Mensagem curta em português, com o que fazer, a partir do erro da validação do FASTQ."""
+    lines = [line.strip() for line in str(detail).splitlines() if line.strip()]
+    text = lines[-1] if lines else 'erro sem descrição'
+    text = text.removeprefix('[ERRO]').strip()
+    if 'FASTQ duplicado' in text:
+        return ('Os arquivos R1 e R2 escolhidos têm o mesmo conteúdo (provavelmente uma cópia do mesmo arquivo). '
+                'Escolha o arquivo R1 e o arquivo R2 da amostra e importe de novo.')
+    if 'Confira a ordem R1/R2' in text:
+        return ('R1 e R2 parecem invertidos: o arquivo escolhido como R1 contém leituras R2 (ou o contrário). '
+                'Troque os dois arquivos de lugar e importe de novo.')
+    return f'Arquivo recusado na conferência do FASTQ: {text} Nenhum arquivo foi copiado.'
+
+
 def digest(path, decompress=False):
     value = hashlib.sha256()
     opener = gzip.open if decompress else open
@@ -185,11 +203,13 @@ def _import_locked(root, raw, sample, sources):
         raise FileExistsError('A amostra já existe. Use outro identificador; os arquivos anteriores foram preservados.')
     sources = [Path(source).resolve(strict=True) for source in sources]
     if len(sources) == 2 and os.path.samefile(*sources):
-        raise ValueError('R1 e R2 precisam ser arquivos diferentes.')
+        raise ImportRefused('R1 e R2 apontam para o mesmo arquivo. Escolha o arquivo R1 e o arquivo R2 da amostra.')
     command = [sys.executable, str(root / 'scripts/lib/input_validation.py'), 'fastq', str(sources[0])]
     if len(sources) == 2:
         command += ['--mate', str(sources[1])]
-    subprocess.run(command, check=True)
+    validation = subprocess.run(command, capture_output=True, text=True, errors='replace')
+    if validation.returncode != 0:
+        raise ImportRefused(refusal_message(validation.stderr or validation.stdout))
     published = []
     # Recovery does not see this directory until its lock is already held.
     stage = None
@@ -267,7 +287,21 @@ def main():
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(130))
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts/lib'))
     from input_validation import validate_sample_id
-    import_sample(sys.argv[1], validate_sample_id(sys.argv[2]), sys.argv[3:])
+    try:
+        import_sample(sys.argv[1], validate_sample_id(sys.argv[2]), sys.argv[3:])
+    except BlockingIOError:
+        print('Esta amostra já está sendo importada. Aguarde o fim da importação em andamento.', flush=True)
+        sys.exit(1)
+    except (FileExistsError, ImportRefused) as error:
+        # Expected refusals: the user reads this line in the setup window, never a traceback.
+        print(str(error), flush=True)
+        sys.exit(1)
+    except FileNotFoundError as error:
+        print(f'Arquivo não encontrado: {error.filename}. Confira o caminho e importe de novo.', flush=True)
+        sys.exit(1)
+    except ValueError as error:
+        print(f'Importação recusada: {error}', flush=True)
+        sys.exit(1)
 
 
 if __name__ == '__main__':
