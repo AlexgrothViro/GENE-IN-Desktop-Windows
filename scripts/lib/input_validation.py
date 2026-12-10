@@ -80,9 +80,19 @@ def _read_fastq_record(handle: TextIO, path: Path | str, record_no: int):
     lines = [handle.readline() for _ in range(4)]
     if not any(lines):
         return None
+    if not lines[0].strip():
+        # Blank lines at the end of the file are tolerated (editors add them); a blank
+        # line followed by more records is an error that says what it is.
+        if not any(line.strip() for line in lines[1:]) and not any(line.strip() for line in handle):
+            return None
+        raise ValueError(f"FASTQ inválido em {path}, registro {record_no}: linha em branco no meio do arquivo. "
+                         "Apague as linhas em branco entre os registros ou importe novamente o FASTQ original.")
     if any(line == "" for line in lines):
         raise ValueError(f"FASTQ truncado em {path}, registro {record_no}. Importe novamente o arquivo original completo.")
     header, sequence, plus, quality = [line.rstrip("\r\n") for line in lines]
+    if header.startswith("\ufeff"):
+        raise ValueError(f"FASTQ inválido em {path}: o arquivo começa com uma marca BOM (UTF-8 com BOM), que não "
+                         "faz parte do formato FASTQ. Salve o arquivo como UTF-8 sem BOM ou importe o FASTQ original.")
     if not header.startswith("@"):
         raise ValueError(f"FASTQ inválido em {path}, registro {record_no}: cabeçalho deve iniciar com '@'. Corrija o registro ou importe novamente o FASTQ original.")
     if not plus.startswith("+"):

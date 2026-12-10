@@ -189,5 +189,30 @@ class InputValidationTests(unittest.TestCase):
                 validation.validate_fastp_json(path)
 
 
+class BlankLinesAndBomTests(unittest.TestCase):
+    """Achado C5 da caçada (10/12/2026), em paridade com o Gene-In Builder 1.1.1."""
+
+    def write(self, text: str) -> Path:
+        handle = tempfile.NamedTemporaryFile("w", suffix=".fastq", delete=False, encoding="utf-8")
+        handle.write(text)
+        handle.close()
+        self.addCleanup(Path(handle.name).unlink)
+        return Path(handle.name)
+
+    def test_blank_lines_at_the_end_are_accepted(self):
+        path = self.write("@r1/1\nACGT\n+\nIIII\n\n\r\n\n")
+        self.assertEqual(validation.validate_fastq(path), 1)
+
+    def test_blank_line_in_the_middle_is_explained(self):
+        path = self.write("@r1/1\nACGT\n+\nIIII\n\n@r2/1\nACGT\n+\nIIII\n")
+        with self.assertRaisesRegex(ValueError, "linha em branco"):
+            validation.validate_fastq(path)
+
+    def test_bom_is_named(self):
+        path = self.write("﻿@r1/1\nACGT\n+\nIIII\n")
+        with self.assertRaisesRegex(ValueError, "BOM"):
+            validation.validate_fastq(path)
+
+
 if __name__ == "__main__":
     unittest.main()
