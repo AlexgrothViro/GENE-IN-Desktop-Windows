@@ -1,4 +1,4 @@
-# Começar — Gene-In Desktop 0.2.0
+# Começar — Gene-In Desktop 0.2.1
 
 **Candidata · ainda não publicada.** Aguarde o instalador oficial e o arquivo `SHA256SUMS.txt` da mesma entrega. O aceite em VM Windows com o instalador final está pendente para instalação limpa e para atualização com preservação de dados.
 

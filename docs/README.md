@@ -1,6 +1,6 @@
 # Documentação do Gene-In Desktop
 
-**Gene-In Desktop `0.2.0` (candidata · ainda não publicada) sobre o motor embutido `2.1.0+desktop.0.2.0`.** Comece pelo [README](../README.md) ou vá direto para [Começar](COMECAR.md). O [histórico na fonte Git](../CHANGELOG.md) preserva as mudanças por versão.
+**Gene-In Desktop `0.2.1` (candidata · ainda não publicada) sobre o motor embutido `2.1.1+desktop.0.2.1`.** Comece pelo [README](../README.md) ou vá direto para [Começar](COMECAR.md). O [histórico na fonte Git](../CHANGELOG.md) preserva as mudanças por versão.
 
 ## Usar o programa
 
@@ -32,4 +32,4 @@
 | Regras visuais e de contraste da documentação | [Guia de estilo](ESTILO.md) |
 | Localizar repositórios e marcos anteriores | [Repositórios e histórico](repositorios-e-historico.md) |
 
-O contrato Evidence continua `2.0.0-alpha.2`. O nome `fragment_recovery_20_100_v1` é política declarada, não prova de que o braço curto executou. A revisão científica registrada na `0.2.0` é `scientific_review_20261202_v1` (`scientific_review_20261005_v1` em execuções anteriores). A versão do software não altera retrospectivamente resultados ou portões científicos. O [contrato de saídas](contrato-saidas.md) e o [domínio de validação](validacao.md) descrevem a leitura atual.
+O contrato Evidence continua `2.0.0-alpha.2`. O nome `fragment_recovery_20_100_v1` é política declarada, não prova de que o braço curto executou. A revisão científica registrada na `0.2.1` é `scientific_review_20261202_v1` (`scientific_review_20261005_v1` em execuções anteriores). A versão do software não altera retrospectivamente resultados ou portões científicos. O [contrato de saídas](contrato-saidas.md) e o [domínio de validação](validacao.md) descrevem a leitura atual.

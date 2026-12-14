@@ -32,7 +32,7 @@ app.on('browser-window-created',(_event,window)=>{
       await until(()=>window.webContents.executeJavaScript("Boolean(document.getElementById('version').textContent)"));
       const ui=await window.webContents.executeJavaScript(`({
         preload:typeof window.genein?.status==='function',
-        handler:typeof document.getElementById('save').onclick==='function',
+        handler:typeof document.getElementById('save-diagnostic').onclick==='function',
         background:getComputedStyle(document.documentElement).backgroundColor,
         styles:document.styleSheets.length,
         status:document.getElementById('status').textContent,
@@ -41,7 +41,7 @@ app.on('browser-window-created',(_event,window)=>{
       assert.equal(ui.preload,true);assert.equal(ui.handler,true);assert.ok(ui.styles>0);
       assert.notEqual(ui.background,'rgba(0, 0, 0, 0)');
       messages.push({ui});
-      await window.webContents.executeJavaScript("document.getElementById('save').click()");
+      await window.webContents.executeJavaScript("document.getElementById('save-diagnostic').click()");
       await until(()=>fs.stat(settings.diagnostic).then(()=>true,()=>false));
       assert.match(await fs.readFile(settings.diagnostic,'utf8'),/Dados do ambiente:/);
       if(settings.withRuntime){

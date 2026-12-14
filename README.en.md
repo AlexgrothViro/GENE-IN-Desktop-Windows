@@ -2,18 +2,18 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/produto-desktop-dark.svg">
-  <img alt="Desktop Windows · v0.2.0" src="docs/assets/produto-desktop-light.svg" width="236" height="24">
+  <img alt="Desktop Windows · v0.2.1" src="docs/assets/produto-desktop-light.svg" width="236" height="24">
 </picture>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/status-candidate-dark.svg">
   <img alt="Candidate · not yet published" src="docs/assets/status-candidate-light.svg" width="240" height="24">
 </picture>
 
-Windows application that runs the embedded Gene-In engine (`2.1.0+desktop.0.2.0`) in its own WSL2 environment. It organizes candidate sequences for human review and includes a 20–100 bp search path that complements assembly.
+Windows application that runs the embedded Gene-In engine (`2.1.1+desktop.0.2.1`) in its own WSL2 environment. It organizes candidate sequences for human review and includes a 20–100 bp search path that complements assembly.
 
 ## Version status
 
-**Candidate · not yet published** (`0.2.0`). A verifiable final installer is unavailable. Clean installation and upgrade with data preservation still require acceptance testing on Windows VMs with the final installer.
+**Candidate · not yet published** (`0.2.1`). A verifiable final installer is unavailable. Clean installation and upgrade with data preservation still require acceptance testing on Windows VMs with the final installer.
 
 ## Get started
 
@@ -31,10 +31,10 @@ Windows application that runs the embedded Gene-In engine (`2.1.0+desktop.0.2.0`
 
 - Packaging, receipts and the setup interface with dummy data were covered by software checks. The historical Windows VM test with WSL2 used `0.1.7`. See the [validation record](docs/validacao.md).
 - Synthetic tests cover specific scenarios. Recovery of 20–100 bp fragments, sensitivity and specificity in real samples remain unmeasured for this candidate. Outputs support research screening and human review. Similarity alone cannot establish origin, species or diagnosis.
-- Reference databases are prepared separately. The [optional bundled Builder](docs/desktop/MONTADOR-BUILDER.md) is `1.1.1`.
+- Reference databases are prepared separately. The [optional bundled Builder](docs/desktop/MONTADOR-BUILDER.md) is `1.1.2`.
 
 ## License and citation
 
 [GNU General Public License v3.0 or later](LICENSE). See the [third-party notices](THIRD_PARTY_NOTICES.md), including the optional Builder's MIT license.
 
-Cite Desktop `0.2.0` and the commit recorded in `build_identity.desktop`. See the [citation guide](docs/citacao.md) and [CITATION.cff in the Git source](CITATION.cff).
+Cite Desktop `0.2.1` and the commit recorded in `build_identity.desktop`. See the [citation guide](docs/citacao.md) and [CITATION.cff in the Git source](CITATION.cff).

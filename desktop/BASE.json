@@ -1,8 +1,8 @@
 {
-  "upstream": "https://github.com/AlexgrothViro/GENE-IN-2.0.0",
-  "commit": "c4da44a796dd8da983497a41910dbda1d8698bce",
-  "softwareVersion": "2.1.0",
-  "desktopVersion": "0.2.0",
-  "date": "2026-12-02",
-  "note": "Base histórica: motor Gene-In 2.1.0 na main do repositório GENE-IN-2.0.0 (c4da44a, merge do PR #22); o código é igual ao do commit e6a9b1c de https://github.com/AlexgrothViro/Gene-In, que difere só em quatro arquivos de documentação. As regras de evidência da 2.1.0 foram levadas à mão; o Desktop mantém o próprio armazenamento compactado, métricas não medidas como null e o laudo graduado. Módulos de banco: custom_database.py e verify_blast_database_manifest.py iguais aos da base. db_manager.sh e scripts/lib/common.sh diferem desde a candidata 0.2.0 (3fad551): o Desktop confere a contagem do FASTA com a mesma consulta do NCBI, grava um recibo de download, reaproveita bancos antigos cujo índice confere e marca as falhas com os mesmos códigos [DATABASE_*] do motor. promote_blast_database.py difere de propósito (o Desktop preserva as gerações anteriores do banco, d031063). Base anterior: 8f8891e (2.0.2)."
+  "upstream": "https://github.com/AlexgrothViro/Gene-In",
+  "commit": "bf859524f787cd7ab32c65323a73588de4c8dca5",
+  "softwareVersion": "2.1.1",
+  "desktopVersion": "0.2.1",
+  "date": "2026-12-14",
+  "note": "Base pública: motor Gene-In 2.1.1 na main do repositório https://github.com/AlexgrothViro/Gene-In (bf85952, merge do PR #2). Traz as correções do painel de revisão da 2.1.1 (espelho oficial do micromamba no GitHub mantendo o SHA-256, aceitação do Builder 1.1.2, laudo com --contigs nomeando montagem externa, parâmetros do veredito no registro, backups limitados e validação de entrada) sem alterar regras científicas, limiares ou perfis. O Desktop mantém o próprio armazenamento compactado, métricas não medidas como null e o laudo graduado. Módulos de banco: custom_database.py e verify_blast_database_manifest.py iguais aos da base. db_manager.sh e scripts/lib/common.sh diferem desde a candidata 0.2.0 (3fad551): o Desktop confere a contagem do FASTA com a mesma consulta do NCBI, grava um recibo de download, reaproveita bancos antigos cujo índice confere e marca as falhas com os mesmos códigos [DATABASE_*] do motor. promote_blast_database.py difere de propósito (o Desktop preserva as gerações anteriores do banco, d031063). Base anterior: c4da44a (2.1.0)."
 }

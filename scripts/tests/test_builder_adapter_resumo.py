@@ -91,7 +91,7 @@ class BuilderResumoTests(unittest.TestCase):
         return code, outdir, err.getvalue()
 
     def test_coherent_resumo_is_published(self):
-        for version in ("1.1.0", "1.0.2", "1.1.1"):
+        for version in ("1.1.0", "1.0.2", "1.1.1", "1.1.2"):
             with self.subTest(version=version), TemporaryDirectory() as tmp:
                 code, outdir, stderr = self.run_mock(Path(tmp), "ok", version)
                 self.assertEqual(code, 0, stderr)

@@ -1,6 +1,12 @@
 # Histórico de entregas
 
-## 0.2.0 — candidata ainda não publicada
+## 0.2.1 — candidata ainda não publicada
+
+- **Base atualizada para o Motor 2.1.1 e Builder 1.1.2:** `desktop/BASE.json` aponta para `AlexgrothViro/Gene-In` no commit `bf85952` (Motor `2.1.1`, versão do Desktop `2.1.1+desktop.0.2.1`) e traz o espelho oficial do GitHub para o `micromamba` em `bundle/install_wsl.sh` (mantendo o SHA-256 fixado), com atualização de hash em `desktop/environment-recipe.json`.
+- **Gene-In Builder 1.1.2 embutido:** `third_party/genein-builder/` atualizado para `genein-builder-1.1.2` (`80c226c`); adaptador e coletor aceitam `1.1.2` mantendo compatibilidade com `1.1.1`, `1.1.0`, `1.0.2`, `1.0.1`, `1.0.0`, `3.0.0b1` e `0.4.0`.
+- **Correções no workflow `Desktop Windows`:** `desktop/scripts/renderer-smoke.cjs` passa a usar `save-diagnostic` (botão atual da interface), e `desktop/linux/install-builder.sh` corrige a captura síncrona de stderr do `micromamba` para exibir a mensagem offline com orientação de internet antes do `grep` no log.
+
+## 0.2.0 — candidata histórica
 
 O instalador final verificável está indisponível. A abertura do executável empacotado no CI da base e a instalação histórica da `0.1.7` em VM são verificações distintas. A `0.2.0` aguarda aceite em VM Windows com o instalador final, em instalação limpa e atualização com preservação de dados.
 
