@@ -56,7 +56,7 @@ export function outcomePanel(outcome) {
   if (outcome === "NO_EVIDENCE_RECOVERED" || outcome === "SEM_CANDIDATOS_PARA_REVISAO" || outcome === "NO_SIGNAL") {
     return outcomePlate(
       "NO_EVIDENCE_RECOVERED",
-      "A análise foi tecnicamente válida e não recuperou candidato classificável nas condições configuradas.",
+      "A análise foi tecnicamente válida e não recuperou candidato classificável nas condições configuradas. Ausência de candidato não exclui o vírus: fragmentos curtos, baixa cobertura, banco incompleto ou vírus divergente (blastn) podem ficar abaixo da sensibilidade do método.",
       "Sem candidatos para revisão",
     );
   }

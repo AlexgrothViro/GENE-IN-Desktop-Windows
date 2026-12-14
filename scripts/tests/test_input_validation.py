@@ -16,6 +16,12 @@ SPEC.loader.exec_module(validation)
 
 
 class InputValidationTests(unittest.TestCase):
+    def test_non_text_sample_id_is_a_validation_error(self):
+        for value in (123, 1.5, ["a"], {"id": "a"}):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    validation.validate_sample_id(value)
+
     def test_sample_id_rejects_path_traversal_and_shell_chars(self):
         for value in ("../sample", "a/b", "sample name", "$(touch x)", ""):
             with self.subTest(value=value):

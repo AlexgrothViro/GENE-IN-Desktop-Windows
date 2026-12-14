@@ -258,7 +258,10 @@ def render(
         f"categoria `{item.get('category', '')}`, locus `{item.get('locus_id', '')}`, "
         f"classe `{item.get('candidate_class', 'NOT_EVALUATED')}`"
         for item in candidates
-    ) or "- Nenhum candidato recuperado nas condições avaliadas."
+    ) or (
+        "- Nenhum candidato recuperado nas condições avaliadas. Isso não exclui o vírus: fragmentos curtos, "
+        "baixa cobertura, banco incompleto ou vírus divergente podem ficar abaixo da sensibilidade do método."
+    )
     if exploratory:
         candidate_lines += (
             f"\n\n{len(exploratory)} locus(i) exploratório(s) em `exploratory_candidates` (alinhamento abaixo de "

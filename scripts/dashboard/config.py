@@ -71,6 +71,9 @@ PREFLIGHT_TOOLS = (
 
 ASSEMBLER_TOOLS = frozenset({"velveth", "spades.py", "metaspades.py"})
 
+# Quantos backups de picornavirus.env ficam guardados (os mais novos).
+CONFIG_BACKUPS_KEPT = 20
+
 SUPPORTED_ENV_KEYS = frozenset({
     "THREADS", "ASSEMBLER", "VELVET_K", "MIN_CONTIG_LEN",
     "BLAST_EVALUE", "BLAST_MAX_TARGET_SEQS", "DB", "SAMPLE_NAME",
@@ -454,6 +457,7 @@ def save_config_env(updates):
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
         backup_path = env_path.parent / f"{env_path.name}.bak-{timestamp}-{uuid.uuid4().hex[:8]}"
         shutil.copy2(env_path, backup_path)
+        _trim_config_backups(env_path)
 
     existing_lines = []
     existing_keys = set()
@@ -486,6 +490,23 @@ def save_config_env(updates):
 
     _write_private_text(env_path, "\n".join(existing_lines) + "\n")
     return load_config_env()
+
+
+def _trim_config_backups(env_path: Path, keep: int | None = None) -> None:
+    """Mantém apenas os backups mais recentes; antes eles cresciam sem limite."""
+    if keep is None:
+        keep = CONFIG_BACKUPS_KEPT
+    backups = sorted(
+        env_path.parent.glob(f"{env_path.name}.bak-*"),
+        key=lambda item: item.name,
+        reverse=True,
+    )
+    for stale in backups[keep:]:
+        try:
+            stale.unlink()
+        except OSError:
+            # Um backup que não pôde ser removido não impede a gravação.
+            pass
 
 
 def _write_private_text(path: Path, text: str) -> None:

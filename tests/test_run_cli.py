@@ -70,13 +70,13 @@ def fastq(tmp_path, name):
 def test_r1_without_r2_is_rejected(cli_repo, tmp_path):
     args = build_args(r1=fastq(tmp_path, "r1.fq"), output_root=tmp_path / "out",
                        blast_db=blast_db(tmp_path), sample="s1")
-    with pytest.raises(ValueError, match="--r1 and --r2"):
+    with pytest.raises(ValueError, match="--r1 e --r2 vão juntos"):
         pipeline_cli.prepare(args, cli_repo)
 
 
 def test_sample_without_any_input_is_rejected(cli_repo, tmp_path):
     args = build_args(output_root=tmp_path / "out", blast_db=blast_db(tmp_path), sample="s1")
-    with pytest.raises(ValueError, match="requires --r1/--r2"):
+    with pytest.raises(ValueError, match="precisa de uma entrada"):
         pipeline_cli.prepare(args, cli_repo)
 
 
@@ -91,14 +91,14 @@ def test_assembly_consensus_rejects_explicit_assembler(cli_repo, tmp_path):
     args = build_args(single=fastq(tmp_path, "se.fq"), output_root=tmp_path / "out",
                        blast_db=blast_db(tmp_path), sample="s1",
                        analysis_profile="assembly-consensus", assembler="spades")
-    with pytest.raises(ValueError, match="cannot be combined"):
+    with pytest.raises(ValueError, match="não se combina"):
         pipeline_cli.prepare(args, cli_repo)
 
 
 def test_output_root_inside_source_tree_is_rejected(cli_repo, tmp_path):
     args = build_args(single=fastq(tmp_path, "se.fq"), output_root=cli_repo / "inside",
                        blast_db=blast_db(tmp_path), sample="s1")
-    with pytest.raises(ValueError, match="outside the Gene-In source tree"):
+    with pytest.raises(ValueError, match="fora da pasta do Gene-In"):
         pipeline_cli.prepare(args, cli_repo)
 
 
@@ -107,7 +107,7 @@ def test_existing_output_root_is_never_overwritten(cli_repo, tmp_path):
     existing.mkdir()
     args = build_args(single=fastq(tmp_path, "se.fq"), output_root=existing,
                        blast_db=blast_db(tmp_path), sample="s1")
-    with pytest.raises(ValueError, match="already exists"):
+    with pytest.raises(ValueError, match="já existe"):
         pipeline_cli.prepare(args, cli_repo)
 
 
@@ -125,7 +125,7 @@ def test_batch_manifest_rejects_sample_metadata(cli_repo, tmp_path):
                         f"B1\tS1\tsample\tshotgun\tnone\t{r1}\t{r2}\t\n", encoding="utf-8")
     args = build_args(batch_manifest=manifest, output_root=tmp_path / "out",
                        blast_db=blast_db(tmp_path), role="positive")
-    with pytest.raises(ValueError, match="Batch inputs and sample metadata"):
+    with pytest.raises(ValueError, match="vêm do manifesto"):
         pipeline_cli.prepare(args, cli_repo)
 
 
@@ -136,7 +136,7 @@ def test_batch_manifest_rejects_skip_qc(cli_repo, tmp_path):
                         f"B1\tS1\tsample\tshotgun\tnone\t{r1}\t{r2}\t\n", encoding="utf-8")
     args = build_args(batch_manifest=manifest, output_root=tmp_path / "out",
                        blast_db=blast_db(tmp_path), skip_qc=True)
-    with pytest.raises(ValueError, match="only supported for single samples"):
+    with pytest.raises(ValueError, match="só vale para amostra única"):
         pipeline_cli.prepare(args, cli_repo)
 
 
@@ -353,7 +353,7 @@ def test_host_index_requires_host_name(cli_repo, tmp_path):
     args = build_args(single=fastq(tmp_path, "se.fq"), output_root=tmp_path / "out",
                        blast_db=blast_db(tmp_path), sample="s1",
                        host_index=bowtie2_index(tmp_path))
-    with pytest.raises(ValueError, match="requires --host-name"):
+    with pytest.raises(ValueError, match="exige --host-name"):
         pipeline_cli.prepare(args, cli_repo)
 
 
@@ -361,7 +361,7 @@ def test_host_index_is_never_silently_skipped(cli_repo, tmp_path):
     args = build_args(single=fastq(tmp_path, "se.fq"), output_root=tmp_path / "out",
                        blast_db=blast_db(tmp_path), sample="s1", host_name="Sus scrofa",
                        host_index=bowtie2_index(tmp_path), skip_host_filter=True)
-    with pytest.raises(ValueError, match="do not combine it with --skip-host-filter"):
+    with pytest.raises(ValueError, match="não use junto com --skip-host-filter"):
         pipeline_cli.prepare(args, cli_repo)
 
 
@@ -379,7 +379,7 @@ def test_incomplete_host_index_is_rejected_before_reserving_output(cli_repo, tmp
 def test_declared_host_without_index_is_rejected(cli_repo, tmp_path):
     args = build_args(single=fastq(tmp_path, "se.fq"), output_root=tmp_path / "out",
                        blast_db=blast_db(tmp_path), sample="s1", host_name="Sus scrofa")
-    with pytest.raises(ValueError, match="only runs with --host-index"):
+    with pytest.raises(ValueError, match="só roda com --host-index"):
         pipeline_cli.prepare(args, cli_repo)
 
 

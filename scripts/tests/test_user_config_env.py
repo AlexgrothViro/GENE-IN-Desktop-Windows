@@ -248,3 +248,22 @@ assert before == after
 """
     result = subprocess.run([sys.executable, "-c", code], env=env, text=True, capture_output=True)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_config_backups_are_capped(tmp_path, monkeypatch):
+    """Os backups de picornavirus.env eram criados sem limite a cada gravação."""
+    import importlib
+    import sys
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    monkeypatch.setenv("GENEIN_CONFIG_FILE", str(tmp_path / "picornavirus.env"))
+    config = importlib.reload(importlib.import_module("dashboard.config"))
+    monkeypatch.setattr(config, "CONFIG_BACKUPS_KEPT", 3)
+
+    env_path = config.CONFIG_ENV_PRIMARY
+    for threads in range(1, 8):
+        config.save_config_env({"THREADS": str(threads)})
+
+    backups = sorted(env_path.parent.glob(f"{env_path.name}.bak-*"))
+    assert len(backups) <= 3, backups
+    assert env_path.read_text(encoding="utf-8").count("THREADS=") == 1

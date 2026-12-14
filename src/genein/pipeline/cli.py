@@ -101,7 +101,7 @@ def _identifier(root: Path, kind: str, value: str) -> str:
         text=True, capture_output=True, check=False,
     )
     if result.returncode:
-        raise ValueError(result.stderr.strip() or f"Invalid {kind}: {value}")
+        raise ValueError(result.stderr.strip() or f"{kind} inválido: {value}")
     return result.stdout.strip()
 
 
@@ -249,12 +249,12 @@ def _host_arguments(args) -> None:
     """Host filtering is explicit: it is never enabled, nor dropped, by accident."""
     if args.host_index:
         if args.skip_host_filter:
-            raise ValueError("--host-index enables host filtering; do not combine it with --skip-host-filter.")
+            raise ValueError("--host-index liga o filtro de hospedeiro; não use junto com --skip-host-filter.")
         if not args.host_name:
-            raise ValueError("--host-index requires --host-name to record which host was filtered.")
+            raise ValueError("--host-index exige --host-name, para registrar qual hospedeiro foi filtrado.")
         _bowtie2_index(args.host_index)
     elif args.host_name or args.host_accession:
-        raise ValueError("--host-name/--host-accession describe a filter that only runs with --host-index.")
+        raise ValueError("--host-name/--host-accession descrevem um filtro que só roda com --host-index.")
 
 
 def _input_preflight(args, root: Path) -> None:
@@ -274,27 +274,27 @@ def _input_preflight(args, root: Path) -> None:
 def prepare(args, root: Path) -> tuple[Path, list[str], dict[str, str], str]:
     """Validate the invocation before reserving or writing anything."""
     if os.name != "posix":
-        raise ValueError("genein run requires Linux/WSL and the Gene-In bioinformatics environment.")
+        raise ValueError("genein run precisa de Linux ou do Ubuntu no WSL2, com o ambiente científico do Gene-In instalado.")
     if bool(args.r1) != bool(args.r2):
-        raise ValueError("--r1 and --r2 must be supplied together.")
+        raise ValueError("--r1 e --r2 vão juntos: informe os dois arquivos do par.")
     if args.batch_manifest:
         if any((args.r1, args.r2, args.single, args.contigs, args.library_mode, args.umi_mode, args.role, args.expected_target)):
-            raise ValueError("Batch inputs and sample metadata must come from the batch manifest.")
+            raise ValueError("Num lote, as entradas e os dados da amostra vêm do manifesto (--batch-manifest).")
         if args.skip_qc:
-            raise ValueError("The existing batch workflow requires measured post-QC denominators; --skip-qc is only supported for single samples.")
+            raise ValueError("O lote precisa dos denominadores medidos depois do QC; --skip-qc só vale para amostra única.")
     elif not any((args.r1, args.single, args.contigs)):
-        raise ValueError("A sample requires --r1/--r2, --single or --contigs.")
+        raise ValueError("A amostra precisa de uma entrada: --r1/--r2, --single ou --contigs.")
     if args.role == "positive" and not (args.expected_target or "").strip():
         raise ValueError("Controle positivo exige um alvo esperado. Informe --expected-target antes de iniciar a execução.")
     if args.analysis_profile == "assembly-consensus" and args.assembler:
-        raise ValueError("--assembler cannot be combined with --analysis-profile assembly-consensus.")
+        raise ValueError("--assembler não se combina com --analysis-profile assembly-consensus (esse perfil escolhe os montadores).")
     _host_arguments(args)
     _input_preflight(args, root)
     output = Path(args.output_root).expanduser().resolve()
     if output.is_relative_to(root):
-        raise ValueError("--output-root must be outside the Gene-In source tree.")
+        raise ValueError("--output-root precisa ficar fora da pasta do Gene-In. Escolha uma pasta em outro lugar, por exemplo ~/genein-resultados.")
     if output.exists():
-        raise ValueError(f"Output directory already exists; choose a new execution directory: {output}")
+        raise ValueError(f"A pasta de saída já existe; escolha uma pasta nova para esta execução: {output}")
     run_id = _identifier(root, "run-id", args.run_id or str(uuid.uuid4()))
     db = str(Path(args.blast_db).expanduser().resolve())
     try:

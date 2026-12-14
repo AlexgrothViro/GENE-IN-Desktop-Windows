@@ -215,6 +215,8 @@ def launch_claimed_job(job_id, command, env):
                 stdout=PIPE,
                 stderr=STDOUT,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 bufsize=1,
                 env=env,
                 start_new_session=(os.name != "nt"),
@@ -1077,7 +1079,7 @@ def _run_job(job_id, action, params, leases):
         env.update(extra_env)
         if extra_env.get("GENEIN_WORK_ROOT"):
             Path(extra_env["GENEIN_WORK_ROOT"]).mkdir(parents=True, exist_ok=False)
-    except (ValueError, KeyError) as e:
+    except (ValueError, KeyError, OSError) as e:
         with jobs_lock:
             if jobs[job_id].get("status") == "cancelled":
                 return
