@@ -1,5 +1,7 @@
 # Painel e opções
 
+O identificador da amostra acompanha os registros de entrada e saída. O identificador da execução distingue processamentos da mesma amostra. O rótulo da execução é descritivo. Consulte o [Guia de leitura dos resultados](leitura-dos-resultados.md).
+
 [Documentação](README.md)
 
 **Nova análise** conduz a execução individual. Na etapa **Configuração**,

@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { getJSON, waitForValidation } from "./api.js";
-import { analysisDimensions, badge, button, buttonClass, dataTable, field, h, linkButton, metric, outcomePanel, pageHeader, panel, statusPanel, toast } from "./components.js";
+import { analysisDimensions, conclusionLabel, reviewNotice, badge, button, buttonClass, dataTable, field, h, linkButton, metric, outcomePanel, pageHeader, panel, statusPanel, toast } from "./components.js";
 import { advancedShell } from "./advanced.js";
 import { competitiveChart, comparisonMetricChart, coverageChart, gateMatrixChart, locusIntervalChart, stageTimelineChart, supportChart } from "./charts.js";
 import { comparisonMetricValue, elapsed, evidenceLabel, formatDate } from "./adapters.js";
 import { routeHref } from "./router.js";
 
 const DATASET_LABELS = {
-  coverage: "Cobertura 1×/3× e profundidade", read_support: "Suporte por templates",
+  coverage: "Cobertura 1×/3× e profundidade", read_support: "Suporte por unidades de leitura (templates)",
   fragment_evidence: "Fragmentos", hsp_evidence: "HSPs", locus_evidence: "Loci",
-  competitive_hits: "Especificidade competitiva", template_lineage: "Linhagem e UMI",
+  competitive_hits: "Especificidade competitiva — Em desenvolvimento", template_lineage: "Linhagem e UMI",
 };
 
 function valueCard(label, value, hint = "") {
@@ -34,7 +34,8 @@ function analyticsStatus(summary) {
   }
   const outcome = outcomePanel(summary.metadata.analysis_outcome);
   if (outcome) block.append(outcome);
-  else block.append(statusPanel("success", "Artefatos validados", "Os dados abaixo são leituras dos artefatos verificados."));
+  else block.append(statusPanel("success", "Integridade dos arquivos verificada", "A verificação dos arquivos não avalia a validade científica dos resultados."));
+  block.append(reviewNotice());
   return block;
 }
 
@@ -43,7 +44,7 @@ function gateTable(gates) {
     { key: "gate_id", label: "Gate" },
     { key: "status", label: "Estado", render: (row) => badge(row.status, row.status) },
     { key: "reason", label: "Motivo" },
-  ], gates, "Gates e motivos");
+  ], gates, "Critérios de avaliação e justificativas");
 }
 
 function analysisSummary(summary) {
@@ -252,7 +253,7 @@ export async function renderAnalytics(runId, options = {}) {
     const identity = [
       valueCard("Execução", summary.run_id), valueCard("Amostra", summary.metadata.sample_id),
       valueCard("Status técnico", summary.metadata.execution_status),
-      valueCard("Conclusão computacional", summary.metadata.analysis_outcome),
+      valueCard("Conclusão computacional", conclusionLabel(summary.metadata.analysis_outcome)),
       valueCard("Recuperação", summary.metadata.evidence_label || evidenceLabel(summary.metadata.evidence_level)),
       valueCard("Finalizada", formatDate(summary.metadata.finished_at)),
     ];
@@ -272,7 +273,7 @@ export async function renderAnalytics(runId, options = {}) {
     body.append(graphs);
 
     const technical = h("details", { id: "analytics-details", class: "gi-analytics-data" }, [
-      h("summary", { text: "Detalhes técnicos · candidatos, proveniência, etapas e gates" }),
+      h("summary", { text: "Detalhes técnicos · candidatos, origem dos dados, etapas e critérios" }),
     ]);
     let technicalLoaded = false;
     technical.addEventListener("toggle", async () => {
@@ -289,7 +290,7 @@ export async function renderAnalytics(runId, options = {}) {
         ]));
       });
       stages.append(list);
-      technical.append(stages, panel("Gates e motivos", [gateMatrixChart(summary.gates), gateTable(summary.gates)]));
+      technical.append(stages, panel("Critérios de avaliação e justificativas", [gateMatrixChart(summary.gates), gateTable(summary.gates)]));
     });
     body.append(technical);
 
@@ -337,6 +338,7 @@ export async function renderComparison(selected = [], options = {}) {
       body.append(payload.compatibility.overlay_allowed
         ? statusPanel("success", "Versões e políticas compatíveis", "A comparação verificou as versões e a política. Confira a configuração de cada execução na tabela.")
         : statusPanel("blocked", "Sobreposição bloqueada", payload.compatibility.reason));
+      body.append(reviewNotice());
       const identities = payload.runs.map((run) => {
         const prefix = run.provenance?.effective_parameters?.pipeline?.evidence?.composite_db;
         let decoy = "Não registrado";
@@ -346,7 +348,7 @@ export async function renderComparison(selected = [], options = {}) {
       body.append(dataTable([
         { key: "run_id", label: "Execução" }, { key: "sample_id", label: "Amostra" },
         { key: "pipeline_version", label: "Pipeline" }, { key: "policy_version", label: "Política" },
-        { key: "schema_version", label: "Schema" }, { key: "decoy", label: "Banco competitivo (decoy)" },
+        { key: "schema_version", label: "Schema" }, { key: "decoy", label: "Banco competitivo (decoy) — Em desenvolvimento" },
         { key: "validation", label: "Validação" },
       ], identities, "Identidade e compatibilidade"));
       const metricKeys = [...new Set(payload.runs.flatMap((run) => Object.keys(run.metrics || {})))].sort();
@@ -369,9 +371,9 @@ export async function renderComparison(selected = [], options = {}) {
       body.append(panel("Métricas lado a lado", [dataTable(metricColumns, metricRows, "Valores absolutos e diferenças")]));
       body.append(panel("Candidatos — valores absolutos", [comparisonMetricChart(payload.runs, "candidate_count", "Candidatos")]));
       const gates = payload.runs.flatMap((run) => run.gates.map((gate) => ({ run_id: run.run_id, ...gate })));
-      body.append(panel("Matriz comparativa de gates", [dataTable([
+      body.append(panel("Comparação dos critérios de avaliação", [dataTable([
         { key: "run_id", label: "Execução" }, { key: "gate_id", label: "Gate" }, { key: "status", label: "Estado" }, { key: "reason", label: "Motivo" },
-      ], gates, "Gates comparados") ]));
+      ], gates, "Critérios comparados") ]));
       for (const [dataset, title, chart] of [
         ["coverage", "Cobertura por execução", coverageChart],
         ["read_support", "Suporte por execução", supportChart],

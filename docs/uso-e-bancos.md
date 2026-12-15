@@ -1,12 +1,14 @@
 # Uso e bancos de referência
 
-Quem analisa escolhe o índice do hospedeiro e o FASTA ou o perfil do banco. Perfis de picornavírus e o exemplo opcional Sus scrofa são registro histórico de estudos já feitos. Não são o domínio atual e não foram invalidados. Outro organismo e outro banco usam os mesmos comandos, com os arquivos correspondentes. O domínio de validação está pendente; veja [validação](validacao.md) e o [contrato de saídas](contrato-saidas.md).
+O banco consultado delimita o conjunto de referências disponível para comparação. A atribuição depende desse conjunto e não confirma a presença do alvo. Consulte o [Guia de leitura dos resultados](leitura-dos-resultados.md).
+
+Os exemplos de hospedeiro e de banco documentam contextos específicos de uso. Eles não definem o domínio de validação do programa. Consulte o [estado da validação científica](validacao.md).
 
 | Campo do domínio | Estado |
 |---|---|
 | Tarefa/uso, resolução taxonômica, catálogo e versão, plataforma/biblioteca, matrizes, significado de poucas reads, interferentes, custo dos erros | PENDENTE DE DECISÃO DO AUTOR |
 
-No Gene-In Desktop, instale pelo instalador `.exe`, abra o aplicativo pelo menu Iniciar, prepare o ambiente e clique em **Abrir Gene-In**; o [guia do Desktop](desktop/LEIA-ME.md) descreve esse percurso. As opções abaixo estão no painel. Os exemplos de linha de comando mostram os parâmetros equivalentes da CLI 2.0.2, com caminhos Linux e arquivos que devem ser substituídos pelos da sua análise; a CLI e a instalação manual estão documentadas no repositório original.
+No Gene-In Desktop, instale pelo instalador `.exe`, abra o aplicativo pelo menu Iniciar, prepare o ambiente e clique em **Abrir Gene-In**; o [guia do Desktop](desktop/LEIA-ME.md) descreve esse percurso. As opções abaixo estão no painel. Os exemplos de linha de comando mostram os parâmetros equivalentes da CLI do Motor, com caminhos Linux e arquivos que devem ser substituídos pelos da sua análise; a CLI e a instalação manual estão documentadas no repositório original.
 
 ## Utilidades e escolha de entrada
 

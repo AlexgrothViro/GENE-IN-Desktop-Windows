@@ -224,6 +224,22 @@ class ValidationTrackTests(unittest.TestCase):
         self.assertIn("locus.minimum_candidate_bp", PARAMETER_REGISTRY)
         self.assertEqual(PARAMETER_REGISTRY["blast.dual_mode_max_bp"].stage, "initial_blast")
 
+    def test_parameter_registry_covers_verdict_and_control_parameters(self):
+        """Os parâmetros que decidem o veredito entram na comparação controlada."""
+        profile = json.loads((ROOT / "config/evidence_profiles.json").read_text(encoding="utf-8"))
+        thresholds = profile["profiles"]["open-analysis"]["thresholds"]
+        for key in (
+            "multi_locus_minimum",
+            "multi_locus_total_bp",
+            "genome_breadth_1x",
+            "median_covered_depth",
+        ):
+            self.assertIn(key, thresholds)
+            self.assertIn(f"sample_evidence.{key}", PARAMETER_REGISTRY)
+            self.assertTrue(PARAMETER_REGISTRY[f"sample_evidence.{key}"].connected_in_pipeline)
+        self.assertIn("controls.provisional_sample_to_negative_ratio", PARAMETER_REGISTRY)
+        self.assertIn("controls.uncontrolled_maximum", PARAMETER_REGISTRY)
+
     def test_pipeline_panel_covers_length_ladder_and_hard_competitors(self):
         panel = json.loads(
             (ROOT / "config/experimental/validation/sample_panel_pipeline.json").read_text(encoding="utf-8")

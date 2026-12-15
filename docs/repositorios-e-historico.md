@@ -1,8 +1,8 @@
 # Gene-In — fonte e histórico
 
-Esta fonte acompanha o Gene-In Desktop `0.2.0`, com motor embutido `2.1.0+desktop.0.2.0`. O motor independente tem sua própria identidade. Use o [guia do Desktop](desktop/LEIA-ME.md) para conferir o aplicativo e o [guia de citação](citacao.md) para identificar a revisão efetivamente executada.
+Esta fonte acompanha o Gene-In Desktop `0.2.1`, com motor embutido `2.1.1+desktop.0.2.1`. O motor independente tem sua própria identidade. Use o [guia do Desktop](desktop/LEIA-ME.md) para conferir o aplicativo e o [guia de citação](citacao.md) para identificar a revisão efetivamente executada.
 
-As candidatas estão em revisão com acesso restrito. Consulte o [histórico na fonte Git](../CHANGELOG.md) e o [estado da validação](validacao.md) para distinguir mudanças de software e evidência por versão.
+O repositório é público. A versão candidata do Desktop está em revisão. Consulte o [histórico na fonte Git](../CHANGELOG.md) e o [estado da validação](validacao.md) para distinguir mudanças de software e evidência por versão.
 
 ## Repositórios históricos
 

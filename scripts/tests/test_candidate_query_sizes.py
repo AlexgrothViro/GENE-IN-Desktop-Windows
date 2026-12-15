@@ -217,7 +217,7 @@ class AllSizeQueryTests(unittest.TestCase):
     def test_builder_manifest_versions_statuses_and_unfinished_runs(self):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
-            for version in ("1.1.1", "1.1.0", "1.0.2", "1.0.1", "1.0.0", "3.0.0b1"):
+            for version in ("1.1.2", "1.1.1", "1.1.0", "1.0.2", "1.0.1", "1.0.0", "3.0.0b1"):
                 module.builder_inputs(builder_run(base / version, version=version))
             # 0.4.0, still accepted by the adapter, has no unassembled reads: no extras, a warning.
             legacy = base / "old" / "manifesto_execucao.json"

@@ -752,12 +752,15 @@ else
   REPORT_RESCUE_EXE="false"
   REPORT_RESCUE_REASON="fluxo 1.1 não solicitou resgate nesta execução"
 fi
+REPORT_EXTRA_ARGS=()
+[[ -z "${METADATA_FILE:-}" || ! -f "${METADATA_FILE}" ]] || REPORT_EXTRA_ARGS=(--assembly-metadata "$METADATA_FILE")
 "$SCRIPT_DIR/report_minimal.sh" --sample "$SAMPLE_NAME" --contigs "$ASSEMBLY_CONTIGS" --blast "$OUT" --out "$REPORT" \
   --search-profile "$SEARCH_PROFILE_MANIFEST" \
   --short-fragment-mode "$SF_MODE_REQUESTED" --short-fragment-mode-executed "$SF_MODE_EXECUTED" \
   --short-fragment-blast "$SF_BLAST_REQUESTED" --short-fragment-blast-executed "$SF_BLAST_EXECUTED" \
   --rescue-requested "$REPORT_RESCUE_REQ" --rescue-executed "$REPORT_RESCUE_EXE" \
-  --rescue-reason "$REPORT_RESCUE_REASON" --rescue-raw "${RESCUE_RAW_OUT:-}"
+  --rescue-reason "$REPORT_RESCUE_REASON" --rescue-raw "${RESCUE_RAW_OUT:-}" \
+  "${REPORT_EXTRA_ARGS[@]}"
 evidence_state_status running "done" running
 case "${EVIDENCE_V2,,}" in
   true|1|yes)

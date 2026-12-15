@@ -89,9 +89,10 @@ fi
 echo '[INFO] Preparando o ambiente separado do Gene-In Builder.'
 # Same package cache as the scientific environment (install_wsl.sh): nothing goes to ~/micromamba.
 download_log="$(mktemp "$bundle_dir/.builder-download.XXXXXX")"
+exec 3>&1
 if ! MAMBA_ROOT_PREFIX="$bundle_dir/mamba" "$micromamba" create --yes --prefix "$target" --file "$lock" \
-    2> >(tee "$download_log" >&2); then
-  wait  # tee flushes the last lines before they are read
+    2>&1 1>&3 | tee "$download_log" >&2; then
+  exec 3>&-
   if grep -Eiq 'resolve host|could not connect|connection (refused|reset|timed out)|network is unreachable|temporary failure in name resolution|timed out|ssl|curl error|download error' "$download_log"; then
     echo 'Não foi possível baixar os pacotes do Gene-In Builder. Verifique a conexão com a internet e tente de novo; o ambiente principal do Gene-In não foi alterado.' >&2
   else
@@ -100,6 +101,7 @@ if ! MAMBA_ROOT_PREFIX="$bundle_dir/mamba" "$micromamba" create --yes --prefix "
   rm -f -- "$download_log"
   exit 5
 fi
+exec 3>&-
 rm -f -- "$download_log"
 "$target/bin/python" -m pip install --no-build-isolation --no-deps --no-index "$builder_source"
 current="$(installed_version)"

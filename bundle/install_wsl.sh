@@ -77,7 +77,10 @@ mkdir -p "$BIN_DIR" "$MAMBA_ROOT"
 # que contém bin/micromamba, não do binário ELF publicado à parte.
 MICROMAMBA_VERSION="2.9.0"
 MICROMAMBA_SHA256="8761c382127e6363bd9e0a2451aa3ef90d071a79133f736e2f759a3bf13040dd"
+# A mesma etiqueta é publicada em dois lugares oficiais; o hash acima vale para
+# os dois, e é ele que autoriza o arquivo, venha de onde vier.
 MICROMAMBA_URL="https://micro.mamba.pm/api/micromamba/linux-64/${MICROMAMBA_VERSION}"
+MICROMAMBA_URL_ALT="https://github.com/mamba-org/micromamba-releases/releases/download/${MICROMAMBA_VERSION}-0/micromamba-linux-64.tar.bz2"
 
 verify_mamba_archive() {
   local file="$1"
@@ -100,7 +103,18 @@ if [[ ! -x "$MICRO" ]]; then
     cp "$local_bundle" "$archive"
   else
     echo "[INFO] Bundle local não encontrado. Baixando micromamba ${MICROMAMBA_VERSION}..."
-    curl --fail --location --silent --show-error --output "$archive" "$MICROMAMBA_URL"
+    if ! curl --fail --location --silent --show-error --output "$archive" "$MICROMAMBA_URL"; then
+      echo "[INFO] Endereço principal indisponível; tentando o espelho oficial no GitHub..."
+      if ! curl --fail --location --silent --show-error --output "$archive" "$MICROMAMBA_URL_ALT"; then
+        echo "[ERRO] Não foi possível baixar o micromamba ${MICROMAMBA_VERSION}." >&2
+        echo "       Endereços tentados:" >&2
+        echo "         ${MICROMAMBA_URL}" >&2
+        echo "         ${MICROMAMBA_URL_ALT}" >&2
+        echo "       Libere esses endereços na rede ou baixe o arquivo em outra máquina e salve como" >&2
+        echo "       bundle/cache/micromamba.tar.bz2 nesta cópia (instalação sem internet)." >&2
+        exit 2
+      fi
+    fi
   fi
   verify_mamba_archive "$archive"
   tar -xvjf "$archive" -C "$tmp" bin/micromamba

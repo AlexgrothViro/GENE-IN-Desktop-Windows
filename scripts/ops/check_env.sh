@@ -581,7 +581,8 @@ if [[ -n "${BLAST_DB:-}" ]]; then
       echo "  [INFO] BLAST_DB ainda não preparado. Execute: bash bundle/run.sh db DB=${DB}"
     else
       echo "  [AVISO] Caminho BLAST_DB configurado ($BLAST_DB), mas índices estão ausentes e a referência não foi encontrada."
-      echo "          Execute: bash bundle/run.sh db DB=${DB}"
+      echo "          Execute: bash bundle/run.sh db DB=${DB} (perfil nomeado: baixa do NCBI, precisa de internet)."
+      echo "          Com um FASTA seu, sem internet: bash bundle/run.sh db DB=meu_banco REF_FASTA=/caminho/referencia.fa"
     fi
   else
     echo "  [OK] Índices BLAST encontrados e validados."
@@ -597,7 +598,9 @@ else
     if [[ -s "$REF_FASTA" || -s "data/ref/${DB}.fa" || -s "data/${DB}_db.fa" ]]; then
       echo "  [INFO] BLAST_DB ainda não encontrado. Execute: bash bundle/run.sh db DB=${DB}"
     else
-      echo "  [AVISO] BLAST_DB não configurado e referência não encontrada. Execute: bash bundle/run.sh db DB=${DB}"
+      echo "  [AVISO] BLAST_DB não configurado e referência não encontrada."
+      echo "          Execute: bash bundle/run.sh db DB=${DB} (perfil nomeado: baixa do NCBI, precisa de internet)."
+      echo "          Com um FASTA seu, sem internet: bash bundle/run.sh db DB=meu_banco REF_FASTA=/caminho/referencia.fa"
     fi
   fi
 fi

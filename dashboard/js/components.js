@@ -39,7 +39,7 @@ export const DIMENSION_LABELS = {
   evidence_level: "Recuperação de candidatos",
   promotion_status: "Disponibilidade",
   control_status: "Estado dos controles (control_status)",
-  reported_conclusion: "Conclusão reportável (reported_conclusion)",
+  reported_conclusion: "Conclusão registrada (reported_conclusion)",
 };
 
 function outcomePlate(outcome, detail, label) {
@@ -52,11 +52,21 @@ function outcomePlate(outcome, detail, label) {
   ]);
 }
 
+export function reviewNotice() {
+  return statusPanel("warning", "Em espera — revisão dos critérios de evidência",
+    "A revisão abrange a distinção entre cobertura local e cobertura do genoma, a especificidade em múltiplas regiões e os controles com suporte zero. Os candidatos exigem revisão humana. O remapeamento e a comparação competitiva (decoy) estão em desenvolvimento.");
+}
+
+// Preserve os valores nos arquivos. Um código computacional isolado não confirma presença.
+export function conclusionLabel(value) {
+  return value === "DETECTED" ? "Candidato para revisão humana — avaliação em espera" : value;
+}
+
 export function outcomePanel(outcome) {
   if (outcome === "NO_EVIDENCE_RECOVERED" || outcome === "SEM_CANDIDATOS_PARA_REVISAO" || outcome === "NO_SIGNAL") {
     return outcomePlate(
       "NO_EVIDENCE_RECOVERED",
-      "A análise foi tecnicamente válida e não recuperou candidato classificável nas condições configuradas.",
+      "A análise foi tecnicamente válida e não recuperou candidato classificável nas condições configuradas. Ausência de candidato não exclui o vírus: fragmentos curtos, baixa cobertura, banco incompleto ou vírus divergente (blastn) podem ficar abaixo da sensibilidade do método.",
       "Sem candidatos para revisão",
     );
   }
@@ -77,7 +87,7 @@ export function outcomePanel(outcome) {
   if (outcome === "NOT_EVALUABLE") {
     return outcomePlate(
       "NOT_EVALUABLE",
-      "A execução não pôde ser avaliada cientificamente. O status técnico do job não substitui esta conclusão.",
+      "Não foi possível avaliar a evidência científica desta execução. O estado do processamento informa apenas se a tarefa foi concluída.",
     );
   }
   return null;
@@ -86,6 +96,7 @@ export function outcomePanel(outcome) {
 export function analysisDimensions(values = {}) {
   const rows = Object.entries(DIMENSION_LABELS).map(([key, dimension]) => {
     const value = values[key] == null || values[key] === "" ? "Não informado" : values[key];
+    if (key === "analysis_outcome" || key === "reported_conclusion") return { dimension, key, value: conclusionLabel(value) };
     return { dimension, key, value: key === "execution_status" && value !== "Não informado" ? badge(value) : key === "evidence_level" ? evidenceLabel(value) : value };
   });
   return dataTable(

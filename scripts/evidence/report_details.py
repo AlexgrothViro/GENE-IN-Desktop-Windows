@@ -36,10 +36,10 @@ def render_panel_summary(run_dir: Path) -> str:
         return ""
     target, competitor = comparison["target_sseqid"], comparison.get("competitor_sseqid")
     task = comparison.get("task", "blastn")
-    target_metric = f'{float(comparison["target_bitscore"]):g} bits, {float(comparison["target_qcov"]):.2%} da query'
+    target_metric = f'{float(comparison["target_bitscore"]):g} bits, {float(comparison["target_qcov"]):.2%} da sequência consultada'
     lines = [f"Comparação de maior bitscore do alvo ({task}) — `{target}`: {target_metric}."]
     if competitor:
-        competitor_metric = f'{float(comparison["competitor_bitscore"]):g} bits, {float(comparison["competitor_qcov"]):.2%} da query'
+        competitor_metric = f'{float(comparison["competitor_bitscore"]):g} bits, {float(comparison["competitor_qcov"]):.2%} da sequência consultada'
         lines.append(f"Melhor referência competidora nessa comparação — `{competitor}`: {competitor_metric}.")
         if comparison["specificity_status"] == "TARGET_SPECIFIC":
             lines.append("A sequência favorece o alvo pelos critérios do painel.")
@@ -121,16 +121,16 @@ def render_details(run_dir: str | Path, data: dict) -> str:
         "",
         "As contagens abaixo mantêm unidades distintas. Um identificador de query, uma sequência distinta, um HSP, um locus e um accession são unidades diferentes.",
         "",
-        "| Etapa/unidade | Contagem | Estado ou definição |",
+        "| Unidade de contagem | Contagem | Estado ou definição |",
         "|---|---:|---|",
-        f"| IDs de contigs/query recuperados em alinhamentos | {len(qids)} | qseqid distintos em `{fragment_path.name}` |",
+        f"| Identificadores distintos de sequências alinhadas | {len(qids)} | valores distintos de `qseqid` em `{fragment_path.name}` |",
         f"| Sequências distintas | {len(unique_sequences)} | hashes SHA-256 distintos entre fragmentos alinhados |",
-        f"| HSPs | {hsp_count} | todos os HSPs na tabela; elegíveis: {eligible_count}, rejeitados: {rejected_count} |",
+        f"| HSPs | {hsp_count} | segmentos de alinhamento na tabela. Elegíveis: {eligible_count}, rejeitados: {rejected_count} |",
         f"| Loci | {locus_count} | linhas de `locus_evidence.tsv` |",
-        f"| Accessions de referência | {len(accessions)} | sseqid distintos; não somar como genomas recuperados |",
+        f"| Identificadores de referência distintos | {len(accessions)} | valores distintos de `sseqid`. A contagem não representa genomas recuperados |",
         f"| Montadores identificados nos alinhamentos | {', '.join(assembler_methods) if assembler_methods else 'Nenhum identificado nas consultas alinhadas'} | campo `assembly_method` das consultas alinhadas |",
-        f"| Candidatos retidos para avaliação posterior | {len(candidates)} | seleção final: NÃO EXECUTADA neste classificador |",
-        "| Excluídos por gates de promoção | não avaliado | nenhum gate de promoção foi executado; zero não é contagem medida |",
+        f"| Candidatos retidos para avaliação posterior | {len(candidates)} | o classificador não executa a seleção final |",
+        "| Exclusões na seleção final | não avaliado | a seleção não foi executada. Não há contagem de exclusões |",
         "",
         "| Classe de candidato | Contagem |",
         "|---|---:|",
@@ -138,7 +138,7 @@ def render_details(run_dir: str | Path, data: dict) -> str:
     for label in ("EXPLORATORY_FRAGMENT", "LOCUS_CANDIDATE", "NOT_EVALUATED"):
         lines.append(f"| {label} | {class_counts.get(label, 0)} |")
     assembly_statuses = Counter(candidate.get("assembly_support", {}).get("status", "NOT_EVALUATED") for candidate in candidates)
-    lines.extend(["", "| Suporte por reads | Loci | Cobertura por reads | Loci | Concordância entre montadores | Candidatos |", "|---|---:|---|---:|---|---:|"])
+    lines.extend(["", "| Suporte por leituras | Loci | Cobertura por leituras | Loci | Concordância entre montadores | Candidatos |", "|---|---:|---|---:|---|---:|"])
     support_names = sorted(support_counts) or ["NOT_EVALUATED"]
     coverage_names = sorted(coverage_counts) or ["NOT_EVALUATED"]
     for i in range(max(len(support_names), len(coverage_names))):
@@ -151,7 +151,7 @@ def render_details(run_dir: str | Path, data: dict) -> str:
     if not reason_counts:
         lines.append("- Nenhum.")
     if data.get("scientific_revision"):
-        lines.extend(["", "## Bases alinhadas únicas na referência", "",
+        lines.extend(["", "## Posições distintas com alinhamento na referência", "",
                       "União de posições por referência/segmento, incluindo as duas orientações e todos os perfis de busca. Essas bases podem incluir alinhamentos espúrios; não representam bases virais de origem confirmada.", "",
                       "| Referência | Segmento | Bases alinhadas únicas | Estado |",
                       "|---|---|---:|---|"])
@@ -160,12 +160,12 @@ def render_details(run_dir: str | Path, data: dict) -> str:
             bases_cell = "não avaliado" if reference.get("status") == "NOT_EVALUATED" or bases is None else bases
             lines.append(f"| `{reference['reference_id']}` | {reference['segment']} | {bases_cell} | {reference['status']} |")
         lines.extend(["", "Qualificação científica dos candidatos: NOT_EVALUATED. Disponibilidade para revisão não é elegibilidade para confirmação.", "",
-                      "| Candidato/locus | Taxon rotulado na referência | Atribuição no painel |",
+                      "| Candidato/locus | Táxon indicado na referência | Atribuição no painel |",
                       "|---|---|---|"])
         for candidate in candidates:
             lines.append(f"| `{candidate.get('locus_id', '')}` | {candidate.get('taxon') or 'não informado'} | {candidate.get('taxonomic_status', 'NOT_EVALUATED')} |")
         lines.extend(["", "PANEL_TAXON_PREFERRED indica preferência entre os hits taxonômicos reportados no painel; não confirma espécie. AMBIGUOUS mantém a atribuição em revisão."])
-    lines.extend(["", "## Detalhe por candidato/locus", "", "Identidade e comprimento vêm dos HSPs elegíveis associados ao locus. A cobertura de alinhamento divide as bases alinhadas pelo comprimento da query. A cobertura 1×/3× da evidência graduada mede a fração do locus coberta pelas leituras remapeadas nessas profundidades. Bitscore, e-value e identidade ordenam alinhamentos; são escores de ranqueamento, não probabilidade. Esta tabela não emite um marcador de empate do melhor hit: a linha mostrada é a de maior bitscore já escolhida pela ordenação existente. O candidato continua disponível para avaliação; a classe não é uma seleção final.", "", "| Locus | Query(s) | Referência/accession | Classe | Identidade % | Alinhamento máx. (bp) | Query: bases alinhadas/total | Cobertura de alinhamento da query | Especificidade | Suporte | Cobertura reads | Concordância de montagem |", "|---|---|---|---|---:|---:|---|---:|---|---|---|---|"])
+    lines.extend(["", "## Detalhamento por candidato e região", "", "Identidade e comprimento vêm dos HSPs elegíveis associados ao locus. A cobertura da sequência consultada é a razão entre o número de bases alinhadas e o comprimento da sequência. A cobertura 1×/3× da evidência graduada mede a fração do locus coberta pelas leituras remapeadas nessas profundidades. A pontuação em bits, o valor E e a identidade descrevem o alinhamento. Nenhuma dessas medidas estima a probabilidade de presença na amostra. A tabela apresenta o alinhamento de maior pontuação em bits e não identifica empates. A classe atribuída é provisória. O candidato permanece disponível para revisão.", "", "| Locus | Sequências consultadas | Identificador da referência | Classe | Identidade (%) | Maior alinhamento (pb) | Bases alinhadas / total da consulta | Cobertura da sequência consultada | Especificidade | Suporte | Cobertura por leituras | Concordância de montagem |", "|---|---|---|---|---:|---:|---|---:|---|---|---|---|"])
     for candidate in candidates:
         locus_id = candidate.get("locus_id", "")
         best = best_by_locus.get(locus_id, {})

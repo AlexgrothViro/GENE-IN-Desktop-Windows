@@ -32,7 +32,7 @@ def _load(name, path):
 collector = _load("collector_versions", COLLECTOR)
 adapter = _load("adapter_versions", ADAPTER)
 
-ACCEPTED = ("1.0.0", "1.0.1", "1.0.2", "1.1.0", "1.1.1", "3.0.0b1")
+ACCEPTED = ("1.0.0", "1.0.1", "1.0.2", "1.1.0", "1.1.1", "1.1.2", "3.0.0b1")
 
 
 def builder_run(base: Path, version: str, *, restricted: bool = True) -> Path:
@@ -51,7 +51,7 @@ def builder_run(base: Path, version: str, *, restricted: bool = True) -> Path:
 class BuilderVersionContractTests(unittest.TestCase):
     def test_collector_accepts_every_version_the_adapter_accepts(self):
         with tempfile.TemporaryDirectory() as directory:
-            for version in ("1.1.0", "1.0.2", "1.1.1", *ACCEPTED):
+            for version in ("1.1.0", "1.0.2", "1.1.1", "1.1.2", *ACCEPTED):
                 with self.subTest(version=version):
                     extra = collector.builder_inputs(builder_run(Path(directory) / version, version))
                     self.assertEqual(len(extra["unassembled_fastqs"]), 2)
@@ -87,7 +87,7 @@ class BuilderVersionContractTests(unittest.TestCase):
             base = Path(directory)
             contigs = base / "contigs.fasta"
             contigs.write_text(">builder|class=contig|source_id=c\n" + "ACGT" * 60 + "\n")
-            for version in ("1.1.0", "1.0.2", "1.1.1"):
+            for version in ("1.1.0", "1.0.2", "1.1.1", "1.1.2"):
                 with self.subTest(version=version):
                     manifest = builder_run(base / version, version)
                     result = subprocess.run(

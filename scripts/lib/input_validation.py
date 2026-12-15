@@ -33,6 +33,8 @@ CORRUPT_FASTQ = (
 
 
 def validate_sample_id(value: str) -> str:
+    if value is not None and not isinstance(value, str):
+        raise ValueError("identificador de amostra invalido: deve ser texto")
     value = (value or "").strip()
     if not SAMPLE_RE.fullmatch(value):
         raise ValueError(

@@ -182,8 +182,8 @@ class AlertTests(unittest.TestCase):
         untested = classify("s", [locus], [], [], [], "UNCONTROLLED", "shotgun")
         self.assertEqual([item["code"] for item in untested["alerts"]], ["COMPETITION_NOT_TESTED"])
         report = render(untested)
-        self.assertIn("Não é diagnóstico clínico", report.split("## Estado público")[0])
-        self.assertIn("COMPETITION_NOT_TESTED", report.split("## Estado público")[0])
+        self.assertIn("Não é diagnóstico clínico", report.split("## Síntese dos resultados")[0])
+        self.assertIn("COMPETITION_NOT_TESTED", report.split("## Síntese dos resultados")[0])
         tested = classify("s", [locus], VerdictTests.specific(VerdictTests()), [], [], "UNCONTROLLED", "shotgun")
         self.assertEqual(tested["alerts"], [])
 

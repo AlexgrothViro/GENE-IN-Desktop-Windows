@@ -1,6 +1,20 @@
 # Estado da validação científica
 
-A entrega atual organiza candidatos de alinhamento para revisão humana. Hospedeiro e banco são escolhas da análise. O interesse declarado continua sendo fragmentos de 20–100 pb e poucas leituras.
+O Gene-In reúne sequências candidatas para revisão humana. A interpretação restringe-se aos dados e às referências da execução. O desempenho em amostras reais permanece sem estimativa para esta versão.
+
+## Pendências de interpretação
+
+**Em espera.** A [revisão do Motor](https://github.com/AlexgrothViro/Gene-In/pull/2) apontou três situações em que o código `DETECTED` pode aparecer com evidência insuficiente.
+
+- A cobertura de uma região pode ser apresentada como cobertura de todo o genoma.
+- Na classificação `MULTI_LOCUS`, a especificidade das regiões pode estar em aberto.
+- Um controle pode constar como validado mesmo com suporte zero.
+
+Essas pendências continuam abertas. O painel apresenta os candidatos para revisão humana. Os arquivos exportados preservam os códigos originais. O código `DETECTED` não confirma a presença do vírus. Consulte o [Guia de leitura dos resultados](leitura-dos-resultados.md).
+
+**Em desenvolvimento.** O remapeamento e a comparação competitiva (decoy) continuam disponíveis como opções experimentais. A conferência dos arquivos verifica sua integridade. A interpretação dos resultados ainda exige revisão.
+
+## Alcance dos testes de software
 
 O caminho dos fragmentos de 20–100 pb é exercitado por testes de software: o ensaio mecânico do CI usa sequências sintéticas aleatórias de 20 a 100 pb, e os testes do Desktop usam fixtures sintéticas de 150 pb. Esses testes exercitam os cenários cobertos pelas respectivas fixtures. **Não demonstram a recuperação de fragmentos de 20–100 pb em amostras**, nem estimam sensibilidade ou precisão.
 
@@ -21,7 +35,7 @@ O PASS de 150 pb não entra na linha de 20–100 pb.
 | Técnica, Linux, fixtures de 150 pb no snapshot local 0694ec6 | Desfechos declarados do teste canônico nas duas fixtures sintéticas, com hospedeiro desligado e perfil A | Domínio de 20–100 pb, poucas leituras, matriz ou táxon |
 | Analítica, módulo curto isolado em outra candidata | Auto-recuperação de queries do próprio genoma quando ele está no catálogo daquele ensaio, e hits locais também fora desse desenho, como registro histórico | Fluxo público de ponta a ponta, ranking entre ferramentas, generalização |
 | Real, uma run pública com spike-in no pacote daquele módulo | Alinhamentos de um subconjunto a um catálogo de três referências, sem verdade por read | Desempenho por amostra, coorte, uso clínico |
-| Windows | No CI da base `135350c`, houve geração, conferência e abertura do executável empacotado. A instalação em VM Windows com WSL2 registrada no histórico foi da `0.1.7` (`09ae582`). | Aceite com o instalador final da `0.2.0`: instalação em Windows limpo sem WSL e atualização com WSL existente, verificando a preservação dos dados. |
+| Windows | No CI da base `135350c`, houve geração, conferência e abertura do executável empacotado. A instalação em VM Windows com WSL2 registrada no histórico foi da `0.1.7` (`09ae582`). | Aceite com o instalador final da `0.2.1`: instalação em Windows limpo sem WSL e atualização com WSL existente, verificando a preservação dos dados. |
 | IA / avaliador | Proposta escrita, sem execução neste material | Benefício de um avaliador ou de um modelo de linguagem |
 
 ## Notas sobre comparadores

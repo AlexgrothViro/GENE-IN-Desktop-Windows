@@ -71,6 +71,9 @@ PREFLIGHT_TOOLS = (
 
 ASSEMBLER_TOOLS = frozenset({"velveth", "spades.py", "metaspades.py"})
 
+# Quantos backups de picornavirus.env ficam guardados (os mais novos).
+CONFIG_BACKUPS_KEPT = 20
+
 SUPPORTED_ENV_KEYS = frozenset({
     "THREADS", "ASSEMBLER", "VELVET_K", "MIN_CONTIG_LEN",
     "BLAST_EVALUE", "BLAST_MAX_TARGET_SEQS", "DB", "SAMPLE_NAME",
@@ -454,6 +457,7 @@ def save_config_env(updates):
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
         backup_path = env_path.parent / f"{env_path.name}.bak-{timestamp}-{uuid.uuid4().hex[:8]}"
         shutil.copy2(env_path, backup_path)
+        _trim_config_backups(env_path)
 
     existing_lines = []
     existing_keys = set()
@@ -488,6 +492,23 @@ def save_config_env(updates):
     return load_config_env()
 
 
+def _trim_config_backups(env_path: Path, keep: int | None = None) -> None:
+    """Mantém apenas os backups mais recentes; antes eles cresciam sem limite."""
+    if keep is None:
+        keep = CONFIG_BACKUPS_KEPT
+    backups = sorted(
+        env_path.parent.glob(f"{env_path.name}.bak-*"),
+        key=lambda item: item.name,
+        reverse=True,
+    )
+    for stale in backups[keep:]:
+        try:
+            stale.unlink()
+        except OSError:
+            # Um backup que não pôde ser removido não impede a gravação.
+            pass
+
+
 def _write_private_text(path: Path, text: str) -> None:
     """Create or replace the file as mode 0600, independent of umask.
 
@@ -506,7 +527,27 @@ def _write_private_text(path: Path, text: str) -> None:
             os.close(fd)
 
 
+WINDOWS_DRIVE_PATH = re.compile(r"^([A-Za-z]):[\\/](.*)$")
+# WSL automount root (wsl.conf default). Tests patch it to a temporary folder.
+WSL_MOUNT_ROOT = "/mnt"
+
+
+def windows_to_wsl_path(raw):
+    """Map ``D:\\pasta\\x`` or ``D:/pasta/x`` to ``/mnt/d/pasta/x``; return other values unchanged."""
+    match = WINDOWS_DRIVE_PATH.match(raw)
+    if not match:
+        return raw
+    return f"{WSL_MOUNT_ROOT}/{match.group(1).lower()}/{match.group(2).replace(chr(92), '/')}"
+
+
+def host_index_prefix(value):
+    """Normalize the Bowtie2 prefix typed in the dashboard: trim, drop quotes, convert Windows drives."""
+    return windows_to_wsl_path(str(value or "").strip().strip('"').strip("'"))
+
+
 def validate_host_index(prefix):
+    typed = str(prefix or "").strip().strip('"').strip("'")
+    prefix = windows_to_wsl_path(typed)
     if not prefix:
         return {"valid": False, "reason": "Caminho do indice nao especificado"}
     for extension in ("bt2", "bt2l"):
@@ -519,13 +560,14 @@ def validate_host_index(prefix):
             if checked.returncode == 0:
                 return {"valid": True, "path": str(components[0])}
             return {"valid": False, "reason": "Índice Bowtie2 completo, mas ilegível. Prepare novamente com bowtie2-build."}
-    return {"valid": False, "reason": f"Índice Bowtie2 incompleto em {prefix}. Prepare com bowtie2-build e informe o prefixo sem .1.bt2; veja docs/hospedeiro.md."}
+    shown = prefix if prefix == typed else f"{prefix} (convertido de {typed})"
+    return {"valid": False, "reason": f"Índice Bowtie2 incompleto em {shown}. Prepare com bowtie2-build e informe o prefixo sem .1.bt2; veja docs/hospedeiro.md."}
 
 
 def host_env_from_params(params):
     env = dict(os.environ)
 
-    host_ref = (params.get("host_reference") or "").strip()
+    host_ref = host_index_prefix(params.get("host_reference"))
     if host_ref:
         res = validate_host_index(host_ref)
         if not res["valid"]:

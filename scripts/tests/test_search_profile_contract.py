@@ -301,7 +301,7 @@ class MinimalReportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=ROOT / "scripts/tests") as tmp:
             text = self.run_report(Path(tmp))
         self.assertNotIn("## Perfil de busca", text)
-        self.assertIn("## Assembly", text)
+        self.assertIn("## Montagem de sequências", text)
 
 
 if __name__ == "__main__":

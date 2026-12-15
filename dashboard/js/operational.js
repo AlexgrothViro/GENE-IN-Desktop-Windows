@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { getJSON, postForm, postJSON } from "./api.js";
 import { assemblerLabel, jobLabel, elapsed, formatDate, normalizeStatus, runIdentity } from "./adapters.js";
-import { analysisDimensions, badge, button, buttonClass, dataTable, field, h, linkButton, metric, openModal, outcomePanel, pageHeader, panel, panelHead, statusPanel, toast } from "./components.js";
+import { analysisDimensions, conclusionLabel, reviewNotice, badge, button, buttonClass, dataTable, field, h, linkButton, metric, openModal, outcomePanel, pageHeader, panel, panelHead, statusPanel, toast } from "./components.js";
 import { activateJob, persistActiveJob, optionalEvidenceParams, optionalEvidenceIssues, optionalEvidenceWizard, effectiveOptionalEvidence } from "./state.js";
 
 const WIZARD_STEPS = ["Ambiente", "Banco", "Amostra", "Configuração", "Revisão", "Execução"];
@@ -59,11 +59,11 @@ export function optionalEvidenceControls(store) {
     h("p", { text: "Ative as estratégias separadamente para esta execução. Tenha os arquivos preparados e mantenha todos os componentes de cada índice na mesma pasta." }),
   ]);
   for (const [key, label, description, fields] of [
-    ["competitionEnabled", "Usar comparação competitiva (decoy)",
+    ["competitionEnabled", "Comparação competitiva (decoy) — Em desenvolvimento",
       "Compara as sequências candidatas com o alvo e com referências alternativas do banco competitivo. Uma correspondência também sustentada pelas referências competidoras pode limitar a atribuição ao alvo.",
       [["competitionDb", "Prefixo do banco competitivo", "Escolha o manifesto .db-manifest.json que acompanha o banco BLAST completo. O botão preenche o prefixo automaticamente."],
         ["competitionLabels", "Tabela de rótulos (TSV)", "Escolha o .tsv que identifica as referências desse banco e distingue o alvo das referências competidoras."]]],
-    ["remappingEnabled", "Remapear leituras para conferir suporte",
+    ["remappingEnabled", "Remapeamento — Em desenvolvimento",
       `Alinha as leituras pareadas da amostra selecionada (${store.get().wizard.sample || "nenhuma selecionada"}) à referência indicada para medir o suporte e a cobertura. Para trocar os FASTQ R1/R2, volte à etapa Amostra.`,
       [["remappingReference", "Referência do remapeamento (FASTA)", "Escolha o FASTA local usado para construir o índice Bowtie2, por exemplo um arquivo .fasta, .fa ou .fna."],
         ["remappingIndex", "Prefixo do índice de remapeamento", "Escolha um componente .bt2 ou .bt2l do índice completo construído com esse mesmo FASTA. O botão preenche o prefixo automaticamente."]]],
@@ -110,7 +110,7 @@ export function optionalEvidenceControls(store) {
       const mode = h("select", { id: "wizard-library-mode" }, [["unknown", "Não informado"], ["shotgun", "Shotgun"], ["amplicon", "Amplicon"], ["targeted", "Enriquecimento direcionado"]].map(([value, text]) => h("option", { value, text })));
       controls.push(["libraryMode", mode]);
       mode.addEventListener("change", () => { store.set({ wizard: { libraryMode: mode.value } }); result.replaceChildren(); });
-      inputs.append(field("Tipo de biblioteca", mode, "Sem essa informação, a interpretação do suporte permanece limitada. O remapeamento deste fluxo exige reads pareadas."));
+      inputs.append(field("Tipo de biblioteca de sequenciamento", mode, "Sem essa informação, a interpretação do suporte é limitada. O remapeamento nesta interface requer leituras pareadas."));
     }
     root.append(inputs);
     refresh();
@@ -153,7 +153,7 @@ const HISTORY_ARTIFACT_TYPES = {
   run_labeled_hits_tsv: ["Hits classificados", "labeled"], run_adj_identity_tsv: ["Identidade ajustada", "adj_identity"],
   run_hit_contigs_fasta: ["FASTA de hits", "hit_contigs_fasta"], run_assembly_contigs_fasta: ["Contigs montados", "assembly_contigs_fasta"],
   run_advanced_alignment: ["Alinhamento avançado", "run_advanced_alignment"], run_advanced_tree: ["Árvore", "run_advanced_tree"],
-  run_advanced_gate: ["Gate avançado", "run_advanced_gate"], run_advanced_hits: ["Hits avançados", "run_advanced_hits"],
+  run_advanced_gate: ["Critério avançado", "run_advanced_gate"], run_advanced_hits: ["Alinhamentos avançados", "run_advanced_hits"],
   run_advanced_refs: ["Referências avançadas", "run_advanced_refs"], run_advanced_summary: ["Resumo avançado", "run_advanced_summary"],
 };
 
@@ -170,7 +170,7 @@ export function renderHome() {
   root.append(h("section", { class: "gi-masthead" }, [
     h("div", { class: "gi-masthead__text" }, [
       h("h1", { text: "Análise metagenômica viral com evidência graduada" }),
-      h("p", { text: "Gene-In organiza resultados com rastreabilidade para revisão especializada. A recuperação de fragmentos curtos é complementar; os resultados não têm finalidade clínica. Execução local." }),
+      h("p", { text: "O Gene-In processa os dados localmente e registra a origem dos resultados para revisão especializada. A recuperação de fragmentos curtos é complementar. Os resultados não têm finalidade clínica." }),
       h("div", { class: "gi-btnrow" }, [linkButton("Iniciar nova análise", "#/new"), linkButton("Acompanhar execução", "#/track", "quiet")]),
       h("a", { href: "/help", text: "Ajuda, instalação, bancos e licenças" }),
     ]),
@@ -266,13 +266,13 @@ export function sampleImportCard(store, { onImported, framed = true } = {}) {
   upload.append(uploadProgress);
   upload.append(
     heading("Importar amostra"),
-    h("p", { text: "Escolha o par R1/R2 ou um ZIP com esse par. O envio inteiro, incluindo o formulário, é limitado a 500 MiB. Para arquivos maiores, use Caminho local (avançado) logo abaixo." }),
+    h("p", { text: "A importação associa os arquivos R1 e R2 ao mesmo identificador de amostra. Selecione os dois arquivos ou um ZIP que contenha o par. O envio inteiro, incluindo o formulário, é limitado a 500 MiB. Para arquivos maiores, use Caminho local (avançado) logo abaixo." }),
     h("p", { text: "A ordem R1/R2 é conferida quando os cabeçalhos marcam o membro do par (/1, /2 ou 1:N:…). Arquivos sem essa marca, como os do SRA, não permitem a conferência: verifique a ordem antes de importar." }),
     field("Identificador da amostra", h("input", { name: "sample", id: "import-upload-sample", type: "text", required: "required", "data-kind": "id" })),
-    field("FASTQ R1", filePicker("r1file", "import-upload-r1", ".fastq,.fq,.fastq.gz,.fq.gz")),
-    field("FASTQ R2", filePicker("r2file", "import-upload-r2", ".fastq,.fq,.fastq.gz,.fq.gz")),
-    field("Arquivo .zip (opcional)", filePicker("zipfile", "import-upload-zip", ".zip"), "Alternativa ao par R1/R2."),
-    field("Substituir explicitamente uma amostra já importada", h("input", { name: "replace", id: "import-replace", type: "checkbox", value: "true" }), "Sobrescreve as entradas R1/R2 desse identificador. Confirme os arquivos; execuções em andamento bloqueiam a substituição."),
+    field("Arquivo de leituras R1 (FASTQ)", filePicker("r1file", "import-upload-r1", ".fastq,.fq,.fastq.gz,.fq.gz")),
+    field("Arquivo de leituras R2 (FASTQ)", filePicker("r2file", "import-upload-r2", ".fastq,.fq,.fastq.gz,.fq.gz")),
+    field("Arquivo ZIP (alternativa ao par de arquivos)", filePicker("zipfile", "import-upload-zip", ".zip"), "Alternativa ao par R1/R2."),
+    field("Substituir os arquivos da amostra já importada", h("input", { name: "replace", id: "import-replace", type: "checkbox", value: "true" }), "Sobrescreve as entradas R1/R2 desse identificador. Confirme os arquivos; execuções em andamento bloqueiam a substituição."),
     h("button", { class: buttonClass(), type: "submit", text: "Importar upload" }),
     uploadStatus,
   );
@@ -284,9 +284,9 @@ export function sampleImportCard(store, { onImported, framed = true } = {}) {
   const local = h("details", {}, [
     h("summary", { text: "Caminho local (avançado)" }),
     h("p", { text: "Aceita caminho Windows com normalização automática para o ambiente WSL." }),
-    field("Nome da amostra", sampleName),
-    field("Caminho R1", r1Path),
-    field("Caminho R2", r2Path),
+    field("Identificador da amostra", sampleName),
+    field("Caminho do arquivo R1", r1Path),
+    field("Caminho do arquivo R2", r2Path),
     h("label", { class: "gi-field gi-field--check" }, [h("span", {}, [copy, " Copiar arquivos (em vez de symlink)"])]),
     button("Importar por caminho", async () => {
       const sample = sampleName.value.trim();
@@ -404,7 +404,7 @@ export async function renderNewAnalysis(store, rerender) {
     selectOptions(select, wizard.samples || [], (item) => item, (item) => item);
     select.value = wizard.sample;
     select.addEventListener("change", () => { store.set({ wizard: { sample: select.value }, context: { sample: select.value || "Não selecionada" } }); });
-    card.append(field("Amostra pareada já importada", select, "Selecione uma amostra existente ou adicione abaixo um par FASTQ R1/R2 ou um ZIP com esse par."));
+    card.append(field("Amostra importada com leituras pareadas", select, "Selecione uma amostra existente ou adicione abaixo um par FASTQ R1/R2 ou um ZIP com esse par."));
     const importer = sampleImportCard(store, {
       framed: false,
       onImported: async (sampleId) => {
@@ -432,7 +432,7 @@ export async function renderNewAnalysis(store, rerender) {
     expected.addEventListener("change", () => store.set({ wizard: { expectedTarget: expected.value.trim() } }));
     expected.required = role.value === "positive";
     role.addEventListener("change", () => { expected.required = role.value === "positive"; });
-    card.append(field("Papel da amostra", role), field("Lote (opcional)", batch, "Identifica a execução. A avaliação conjunta de controles usa o manifesto em Ferramentas → Configuração e lotes."), field("Alvo esperado (obrigatório para controle positivo)", expected));
+    card.append(field("Função da amostra no experimento", role), field("Identificador do lote (opcional)", batch, "Identifica a execução. A avaliação conjunta de controles usa o manifesto em Ferramentas → Configuração e lotes."), field("Alvo esperado (obrigatório para controle positivo)", expected));
   }
   if (wizard.step === 3) {
     card.append(panelHead("4. Configuração"));
@@ -443,7 +443,7 @@ export async function renderNewAnalysis(store, rerender) {
     if (wizard.environment?.builder_available === false) card.append(builderPreparation(store, rerender));
     const runLabel = h("input", { id: "wizard-label", type: "text", maxlength: "120", value: wizard.label || "" });
     runLabel.addEventListener("change", () => store.set({ wizard: { label: runLabel.value.trim() } }));
-    card.append(field("Rótulo desta execução (opcional)", runLabel));
+    card.append(field("Rótulo da execução (opcional)", runLabel));
     const details = h("details", { open: "open" }, [h("summary", { text: "Limpeza das leituras e configurações técnicas" })]);
     const kmer = h("input", { id: "wizard-kmer", type: "number", min: "15", max: "127", value: wizard.kmer });
     kmer.addEventListener("change", () => store.set({ wizard: { kmer: kmer.value } }));
@@ -487,10 +487,10 @@ export async function renderNewAnalysis(store, rerender) {
       ["Papel da amostra", ROLE_LABELS[wizard.role || "sample"] || wizard.role], ["Lote", wizard.batchId || "Não informado"],
       ["Adaptador R1", wizard.qcAdapterR1 || "Configuração salva ou busca automática"],
       ["Adaptador R2", wizard.qcAdapterR2 || "Configuração salva ou busca automática"],
-      ["Comparação competitiva (decoy)", `${optional.competitionEnabled ? "Ligada" : "Desligada"} (${wizard.competitionEnabled == null ? "configuração" : "esta execução"})`],
+      ["Comparação competitiva (decoy) — Em desenvolvimento", `${optional.competitionEnabled ? "Ligada" : "Desligada"} (${wizard.competitionEnabled == null ? "configuração" : "esta execução"})`],
       ["Banco competitivo", optional.competitionEnabled ? optional.competitionDb || "Não informado" : "Não utilizado"],
       ["Rótulos competitivos", optional.competitionEnabled ? optional.competitionLabels || "Não informado" : "Não utilizados"],
-      ["Remapeamento", `${optional.remappingEnabled ? "Ligado" : "Desligado"} (${wizard.remappingEnabled == null ? "configuração" : "esta execução"})`],
+      ["Remapeamento — Em desenvolvimento", `${optional.remappingEnabled ? "Ligado" : "Desligado"} (${wizard.remappingEnabled == null ? "configuração" : "esta execução"})`],
       ["Referência do remapeamento", optional.remappingEnabled ? optional.remappingReference || "Não informada" : "Não utilizada"],
       ["Índice do remapeamento", optional.remappingEnabled ? optional.remappingIndex || "Não informado" : "Não utilizado"],
       ["Biblioteca do remapeamento", optional.remappingEnabled ? optional.libraryMode : "Não utilizada"],
@@ -593,7 +593,7 @@ export async function renderTrack(store, rerender, requestedJobId = "") {
     const lastProgressAt = progressed ? now : active.lastProgressAt;
     const updated = persistActiveJob({ ...active, ...job, status, lastProgressAt, stageSignature });
     store.set({ activeJob: updated, context: { job: statusLabel } });
-    root.append(statusPanel(status, `Status técnico: ${statusLabel}`, `Tempo decorrido: ${elapsed(job.started_at || active.startedAt, job.finished_at || Date.now())}. Este painel descreve o job, não a evidência científica.`));
+    root.append(statusPanel(status, `Status técnico: ${statusLabel}`, `Tempo decorrido: ${elapsed(job.started_at || active.startedAt, job.finished_at || Date.now())}. Este painel mostra o andamento da execução. Os resultados requerem interpretação especializada.`));
     if (cancelling) {
       root.append(statusPanel("warning", "Aguardando o processo encerrar", "Os arquivos já gravados permanecem disponíveis. Aguarde a confirmação do cancelamento antes de reexecutar."));
     } else if (status === "running" && now - lastProgressAt >= 5 * 60 * 1000) {
@@ -603,7 +603,7 @@ export async function renderTrack(store, rerender, requestedJobId = "") {
       root.append(statusPanel(
         job.experimental_warning ? "not_evaluable" : "done",
         `Relatórios: ${job.evidence_v2_status || "não informado"}`,
-        job.experimental_warning || `analysis_outcome: ${job.experimental_analysis_outcome || "ainda não disponível"}.`,
+        job.experimental_warning || `analysis_outcome: ${conclusionLabel(job.experimental_analysis_outcome) || "ainda não disponível"}.`,
       ));
     }
     if (Array.isArray(job.stage_status)) {
@@ -698,7 +698,7 @@ function gradedContent(graded, sampleIds = []) {
   const columns = [
     ...(sampleIds.length ? [{ key: "sample_id", label: "Amostra" }] : []),
     { key: "reference_id", label: "Referência" }, { key: "level", label: "Nível" },
-    { key: "unique_templates", label: "Templates", render: row => row.unique_templates ?? "NA" },
+    { key: "unique_templates", label: "Templates distintos", render: row => row.unique_templates ?? "NA" },
     { key: "distinct_starts", label: "Inícios distintos", render: row => row.distinct_starts ?? "NA" },
     ...[["breadth_1x", "1×"], ["breadth_3x", "3×"]].map(([key, depth]) => ({
       key, label: `Cobertura ${depth}`,
@@ -775,10 +775,11 @@ export async function renderResults(store, selectedRunId = "") {
       if (!result.valid_alpha2) {
         root.append(statusPanel("not_evaluable", "Lote ainda não validado", result.compatibility?.message || "Atualize os resultados após a validação dos arquivos."));
       } else {
-        root.append(statusPanel("done", "Lote concluído", "Cada amostra conserva sua própria conclusão. Controles sem suporte medido permanecem não avaliados."));
+        root.append(statusPanel("done", "Lote concluído", "Cada linha resume uma amostra. A conclusão do processamento não comprova a presença do alvo."));
+        root.append(reviewNotice());
         root.append(dataTable([
           { key: "sample_id", label: "Amostra" },
-          { key: "analysis_outcome", label: "Conclusão computacional" },
+          { key: "analysis_outcome", label: "Conclusão computacional", render: row => conclusionLabel(row.analysis_outcome) },
           { key: "control_status", label: "Controle", render: row => row.control_status === "NOT_EVALUATED" ? "Não avaliado" : row.control_status },
         ], result.evidence_v2.samples));
         const graded = await getJSON(`/api/desktop/graded?run=${encodeURIComponent(run.id)}`);
@@ -798,7 +799,7 @@ export async function renderResults(store, selectedRunId = "") {
         root.append(statusPanel("not_evaluable", "Execução incompleta ou inválida", summary.validation.message || "Artefatos não validados não são apresentados como resultado final."));
         root.append(outcomePanel("NOT_EVALUABLE"));
       } else {
-        root.append(outcomePanel(summary.metadata.analysis_outcome));
+        root.append(outcomePanel(summary.metadata.analysis_outcome), reviewNotice());
         try {
           const graded = await getJSON(`/api/desktop/graded?run=${encodeURIComponent(run.id)}`);
           const card = panel("Evidência graduada", [h("p", { text: "Atribuição limitada ao banco e aos dados medidos. Não é diagnóstico clínico." })]);

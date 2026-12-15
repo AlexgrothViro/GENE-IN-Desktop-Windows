@@ -1,8 +1,12 @@
 # Gene-In Desktop — Windows e WSL2
 
-**Candidata · ainda não publicada** (`0.2.0`), com motor próprio `2.1.0+desktop.0.2.0`. O instalador final verificável está indisponível. O [guia Começar](../COMECAR.md) descreve o percurso previsto. O Gene-In apoia a análise metagenômica viral: organiza sequências candidatas para revisão humana, com relatório de evidência graduada; a recuperação de fragmentos curtos é complementar. Similaridade não identifica a origem nem a espécie. Os resultados apoiam revisão especializada e não constituem diagnóstico clínico. Interface Electron 45.2.3 e motor original Linux. REA/Bancada/Geneious não integram este produto. O Gene-In Builder entra apenas como montador opcional, instalado sob demanda.
+**Candidata · ainda não publicada** (`0.2.1`), com motor próprio `2.1.1+desktop.0.2.1`. O instalador final verificável está indisponível. O [guia Começar](../COMECAR.md) descreve o percurso previsto. O Gene-In apoia a análise metagenômica viral. O relatório organiza as sequências candidatas por nível de evidência para revisão humana. Na análise, a recuperação de fragmentos curtos é complementar. Similaridade não identifica a origem nem a espécie. Os resultados apoiam revisão especializada e não constituem diagnóstico clínico. Interface Electron 45.2.3 e motor original Linux. REA/Bancada/Geneious não integram este produto. O Gene-In Builder entra apenas como montador opcional, instalado sob demanda.
 
-Alvo técnico desta candidata: Windows 11 x64, build 22000 ou posterior. Windows 10 e ARM não foram validados e ficam fora da promessa de suporte atual. Essa restrição é uma decisão técnica registrada, não uma afirmação de incompatibilidade universal do WSL com Windows 10.
+Plataforma prevista para esta candidata — Windows 11 x64, build 22000 ou posterior. Windows 10 e ARM não foram validados e estão fora do escopo de suporte atual. Essa restrição é uma decisão técnica registrada, não uma afirmação de incompatibilidade universal do WSL com Windows 10.
+
+## Leitura dos relatórios
+
+O relatório individual identifica a amostra. O relatório de lote reúne os registros por amostra. Ambos requerem revisão humana. O remapeamento e a comparação competitiva (decoy) estão em desenvolvimento. Consulte o [guia de leitura dos resultados](../leitura-dos-resultados.md) e o [contrato de saídas](../contrato-saidas.md).
 
 ## Instalação e uso
 
@@ -18,10 +22,10 @@ Este é o único percurso de instalação do Gene-In Desktop: **instalador `.exe
 | **Falha de acesso, serviço ou virtualização** | O erro original do Windows, com **Verificar novamente** e **Salvar diagnóstico**. Nada é alterado. |
 | **Desktop já preparado** | **Abrir Gene-In**. O reparo continua nesta mesma tela. |
 
-3. Clique em **Preparar / reparar Gene-In Desktop**. O programa baixa Ubuntu Base com checksum fixado, cria sua própria distribuição WSL2 e instala as versões científicas registradas na base. Esta etapa requer internet e espaço para o ambiente, dados e temporários.
+3. Clique em **Preparar / reparar Gene-In Desktop**. O programa baixa Ubuntu Base com checksum fixado, cria sua própria distribuição WSL2 e instala as versões científicas registradas na base (com espelho oficial no GitHub caso o endereço principal do micromamba esteja indisponível, mantendo o SHA-256 fixado). Esta etapa requer internet e espaço para o ambiente, dados e temporários.
 4. Clique em **Abrir Gene-In**. O painel abre dentro do programa, com suas opções existentes de análise, bancos, lotes, montagem, comparação e filogenia condicionada aos requisitos.
 5. Em **Nova análise**, os montadores Velvet, SPAdes, metaSPAdes e MULTI já estão prontos. O [montador Gene-In Builder](MONTADOR-BUILDER.md) é opcional e se instala por um botão na tela de ambiente, num ambiente separado que não altera o ambiente científico.
-6. Use **Gene-In → Ambiente e importação** para importar FASTQ grandes por seleção de arquivos, construir Evidence Graph de uma execução já promovida ou abrir a pasta de dados.
+6. Use **Gene-In → Ambiente e importação de arquivos** para importar FASTQ grandes por seleção de arquivos, construir Evidence Graph de uma execução já promovida ou abrir a pasta de dados.
 
 ### Se a tela pedir para habilitar o WSL e o WSL já existir
 
@@ -57,7 +61,7 @@ Uma janela de preparação reaberta durante uma importação volta a acompanhar 
 
 ## Atualização, reparo e remoção
 
-O instalador foi projetado para preservar os dados e a distribuição WSL na atualização. A preservação ainda exige aceite em VM Windows com o instalador final da `0.2.0`. A preparação confere o novo pacote antes de adotar a versão e mantém a versão anterior disponível se falhar ou se a rede estiver indisponível. **Rollback automático de schemas ainda não está implementado**. Uma futura mudança de schema exige backup verificado; atualizações comuns do aplicativo sem migração não exigem copiar todos os bancos.
+O instalador foi projetado para preservar os dados e a distribuição WSL na atualização. A preservação ainda exige aceite em VM Windows com o instalador final da `0.2.1`. A preparação confere o novo pacote antes de adotar a versão e mantém a versão anterior disponível se falhar ou se a rede estiver indisponível. **Rollback automático de schemas ainda não está implementado**. Uma futura mudança de schema exige backup verificado; atualizações comuns do aplicativo sem migração não exigem copiar todos os bancos.
 
 Para repetir a preparação, clique em Encerrar painel e em Preparar / reparar Gene-In Desktop. A janela oferece cancelamento da preparação e exportação do diagnóstico. Exportar backup permite escolher projetos/resultados/configuração/logs ou incluir bancos também. Referências próprias sem outra cópia devem ser incluídas. O destino é validado antes de encerrar o painel. Arquivos referenciados por links são copiados para o TAR; links quebrados ou inacessíveis impedem a exportação. O desinstalador Windows foi projetado para preservar o ambiente e os dados, sem remover a distribuição WSL.
 
@@ -71,7 +75,7 @@ O arquivo fonte do motor inclui diretórios e arquivos explicitamente enumerados
 
 ## Alcance da candidata
 
-Esta é uma candidata de engenharia 0.2.0 (`Candidata · ainda não publicada`). A existência de código ou empacotamento não comprova instalação em Windows sem WSL, compatibilidade universal, todos os percursos científicos, equivalência biológica, recuperação de falhas de sistema ou verificação completa de segurança. Qualificação científica e testes de instalação são dimensões distintas; os limites originais do Gene-In continuam vigentes. O aceite desta candidata em máquina virtual Windows ainda está pendente.
+Esta é uma candidata de engenharia 0.2.1 (`Candidata · ainda não publicada`). A existência de código ou empacotamento não comprova instalação em Windows sem WSL, compatibilidade universal, todos os percursos científicos, equivalência biológica, recuperação de falhas de sistema ou verificação completa de segurança. Qualificação científica e testes de instalação são dimensões distintas; os limites originais do Gene-In continuam vigentes. O aceite desta candidata em máquina virtual Windows ainda está pendente.
 
 Pendências: instalação em Windows realmente limpo/reboot, política completa de rollback e backup e ensaio integral de cada percurso acessório. A rota desktop de arquivos estáticos/resultados transmite em blocos; endpoints JSON de relatórios ainda precisam de ensaio de volume. Downloads Ubuntu retomam quando o servidor aceita Range, e a integridade é verificada antes da importação.
 

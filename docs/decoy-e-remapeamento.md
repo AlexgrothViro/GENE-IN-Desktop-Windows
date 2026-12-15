@@ -1,5 +1,7 @@
 # Comparação competitiva e remapeamento no painel
 
+**Em desenvolvimento.** As duas opções são experimentais. A verificação da integridade dos arquivos não comprova a validade científica da interpretação. Consulte o [Guia de leitura dos resultados](leitura-dos-resultados.md).
+
 [Documentação](README.md) / [Uso e bancos](uso-e-bancos.md)
 
 Este guia explica a seleção e a conferência de arquivos previamente preparados
@@ -67,7 +69,7 @@ O pedido B não é retirado em silêncio.
 | Tabela de rótulos (TSV) | O caminho da tabela que acompanha esse banco |
 | Referência do remapeamento (FASTA) | O caminho do arquivo de referência declarado para a análise |
 | Prefixo do índice de remapeamento | O prefixo comum dos componentes do índice, sem a extensão de um componente individual |
-| Tipo de biblioteca | A descrição correspondente aos dados, ou **Não informado** quando esse dado não estiver disponível |
+| Tipo de biblioteca de sequenciamento | A descrição correspondente aos dados, ou **Não informado** quando esse dado não estiver disponível |
 
 O painel aceita caminhos locais Windows e WSL. Em WSL, arquivos de uma unidade
 Windows costumam aparecer sob `/mnt/`. Isso não garante que todas as
@@ -89,7 +91,7 @@ A conferência examina:
   e até 20 exemplos por categoria. A inspeção usa os IDs de acesso retornados
   pela interface pública do banco, sem executar busca.
 - Correspondência entre as sequências da referência e as do índice de remapeamento.
-- Tipo de biblioteca informado entre as opções aceitas.
+- Tipo de biblioteca de sequenciamento informado entre as opções aceitas.
 
 **Arquivos opcionais conferidos** significa que essas verificações de arquivos
 passaram. Não significa que uma análise terminou, que os rótulos cobrem todo o

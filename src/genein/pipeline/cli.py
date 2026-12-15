@@ -42,46 +42,46 @@ def _positive_threads(value: str) -> int:
 
 
 def register_commands(commands) -> None:
-    parser = commands.add_parser("run", help="Run a sample or batch into a new external output directory.")
+    parser = commands.add_parser("run", help="Processamento de uma amostra ou de um lote com saída em novo diretório externo.")
     target = parser.add_mutually_exclusive_group(required=True)
-    target.add_argument("--sample", help="Sample identifier; pair with --r1/--r2, --single or --contigs.")
-    target.add_argument("--batch-manifest", help="Existing Evidence TSV manifest; paths inside are relative to the TSV.")
+    target.add_argument("--sample", help="Identificador da amostra. Opções de entrada — --r1/--r2, --single ou --contigs.")
+    target.add_argument("--batch-manifest", help="Manifesto Evidence em TSV. Os caminhos são relativos ao diretório do manifesto.")
     inputs = parser.add_mutually_exclusive_group()
-    inputs.add_argument("--r1", help="Paired FASTQ mate 1 (requires --r2).")
-    inputs.add_argument("--single", help="Single-end FASTQ.")
-    inputs.add_argument("--contigs", help="FASTA of previously assembled contigs.")
-    parser.add_argument("--r2", help="Paired FASTQ mate 2 (requires --r1).")
-    parser.add_argument("--output-root", required=True, help="New directory outside the source tree; existing directories are never overwritten.")
-    parser.add_argument("--blast-db", required=True, help="Prepared BLAST database prefix with .db-manifest.json; no automatic download.")
-    parser.add_argument("--run-id", help="Run identifier (8–128 safe characters); generated if omitted.")
+    inputs.add_argument("--r1", help="Arquivo FASTQ de leituras R1 (par de --r2).")
+    inputs.add_argument("--single", help="Arquivo FASTQ de leituras não pareadas.")
+    inputs.add_argument("--contigs", help="Arquivo FASTA de contigs previamente montados.")
+    parser.add_argument("--r2", help="Arquivo FASTQ de leituras R2 (par de --r1).")
+    parser.add_argument("--output-root", required=True, help="Novo diretório de saída fora da árvore do código-fonte. Diretórios existentes são preservados.")
+    parser.add_argument("--blast-db", required=True, help="Prefixo do banco BLAST preparado, com .db-manifest.json. Não há transferência automática.")
+    parser.add_argument("--run-id", help="Identificador da execução (8 a 128 caracteres permitidos). Gerado automaticamente quando omitido.")
     parser.add_argument("--threads", type=_positive_threads, default=4)
     parser.add_argument("--assembler", choices=("velvet", "spades", "metaspades", "builder"))
     parser.add_argument("--analysis-profile", choices=("default", "assembly-consensus"))
     parser.add_argument("--kmer")
-    parser.add_argument("--spades-params", help="Extra existing SPAdes options, e.g. --spades-params='-m 4'.")
+    parser.add_argument("--spades-params", help="Opções adicionais do SPAdes, por exemplo, --spades-params='-m 4'.")
     parser.add_argument("--advanced-kmers")
     parser.add_argument("--blast-task", choices=("blastn", "blastn-short"))
     parser.add_argument("--blast-word-size")
     parser.add_argument("--blast-evalue")
-    parser.add_argument("--search-profiles", help="Explicit existing search profiles, e.g. A,C; default behavior is preserved.")
-    parser.add_argument("--evidence-v2", action="store_true", help="Also export Evidence artifacts (always enabled for the existing batch workflow).")
-    parser.add_argument("--evidence-profiles", help="Existing Evidence profile catalog.")
-    parser.add_argument("--library-mode", help="Sample library metadata; use --evidence-v2 to export it.")
-    parser.add_argument("--umi-mode", help="Sample UMI metadata; use --evidence-v2 to export it.")
+    parser.add_argument("--search-profiles", help="Perfis de busca existentes, por exemplo, A,C. A omissão preserva a configuração padrão.")
+    parser.add_argument("--evidence-v2", action="store_true", help="Exportação adicional dos arquivos Evidence, incluída por padrão no processamento em lote.")
+    parser.add_argument("--evidence-profiles", help="Catálogo de perfis Evidence existente.")
+    parser.add_argument("--library-mode", help="Metadados da biblioteca de sequenciamento da amostra. Exportação em --evidence-v2.")
+    parser.add_argument("--umi-mode", help="Metadados dos identificadores moleculares únicos (UMI). Exportação em --evidence-v2.")
     parser.add_argument("--role", choices=("sample", "positive", "negative_extraction", "negative_library", "negative_sequencing"))
     parser.add_argument("--expected-target", help="Required for a positive control.")
-    parser.add_argument("--composite-db", help="Curated competitive BLAST panel for explicit profile B.")
+    parser.add_argument("--composite-db", help="Painel competitivo BLAST com curadoria para o perfil B (em desenvolvimento).")
     parser.add_argument("--subject-labels")
     parser.add_argument("--panel-fasta")
     parser.add_argument("--panel-index")
     parser.add_argument("--host-name")
-    parser.add_argument("--host-index", help="Prepared Bowtie2 host prefix; enables existing host filtering.")
+    parser.add_argument("--host-index", help="Prefixo do índice Bowtie2 do hospedeiro. A opção habilita a filtragem correspondente.")
     parser.add_argument("--host-accession")
     parser.add_argument(
         "--host-expected", choices=("true", "false"),
-        help=("Whether the declared host is expected. The backward-compatible default is true: "
-              "a low alignment rate remains fatal; false permits it with a warning. "
-              "Total host saturation is a recognized completed outcome either way."),
+        help=("Indica se o hospedeiro declarado é esperado. O valor padrão é true. "
+              "Uma taxa de alinhamento baixa interrompe a execução com true e gera um aviso com false. "
+              "Em ambos os casos, a saturação total pelo hospedeiro é um estado de conclusão previsto."),
     )
     for flag in ("skip-qc", "skip-host-filter", "rescue-mode"):
         parser.add_argument(f"--{flag}", action="store_true")
@@ -101,7 +101,7 @@ def _identifier(root: Path, kind: str, value: str) -> str:
         text=True, capture_output=True, check=False,
     )
     if result.returncode:
-        raise ValueError(result.stderr.strip() or f"Invalid {kind}: {value}")
+        raise ValueError(result.stderr.strip() or f"{kind} inválido: {value}")
     return result.stdout.strip()
 
 
@@ -249,12 +249,12 @@ def _host_arguments(args) -> None:
     """Host filtering is explicit: it is never enabled, nor dropped, by accident."""
     if args.host_index:
         if args.skip_host_filter:
-            raise ValueError("--host-index enables host filtering; do not combine it with --skip-host-filter.")
+            raise ValueError("--host-index liga o filtro de hospedeiro; não use junto com --skip-host-filter.")
         if not args.host_name:
-            raise ValueError("--host-index requires --host-name to record which host was filtered.")
+            raise ValueError("--host-index exige --host-name, para registrar qual hospedeiro foi filtrado.")
         _bowtie2_index(args.host_index)
     elif args.host_name or args.host_accession:
-        raise ValueError("--host-name/--host-accession describe a filter that only runs with --host-index.")
+        raise ValueError("--host-name/--host-accession descrevem um filtro que só roda com --host-index.")
 
 
 def _input_preflight(args, root: Path) -> None:
@@ -274,27 +274,27 @@ def _input_preflight(args, root: Path) -> None:
 def prepare(args, root: Path) -> tuple[Path, list[str], dict[str, str], str]:
     """Validate the invocation before reserving or writing anything."""
     if os.name != "posix":
-        raise ValueError("genein run requires Linux/WSL and the Gene-In bioinformatics environment.")
+        raise ValueError("genein run precisa de Linux ou do Ubuntu no WSL2, com o ambiente científico do Gene-In instalado.")
     if bool(args.r1) != bool(args.r2):
-        raise ValueError("--r1 and --r2 must be supplied together.")
+        raise ValueError("--r1 e --r2 vão juntos: informe os dois arquivos do par.")
     if args.batch_manifest:
         if any((args.r1, args.r2, args.single, args.contigs, args.library_mode, args.umi_mode, args.role, args.expected_target)):
-            raise ValueError("Batch inputs and sample metadata must come from the batch manifest.")
+            raise ValueError("Num lote, as entradas e os dados da amostra vêm do manifesto (--batch-manifest).")
         if args.skip_qc:
-            raise ValueError("The existing batch workflow requires measured post-QC denominators; --skip-qc is only supported for single samples.")
+            raise ValueError("O lote precisa dos denominadores medidos depois do QC; --skip-qc só vale para amostra única.")
     elif not any((args.r1, args.single, args.contigs)):
-        raise ValueError("A sample requires --r1/--r2, --single or --contigs.")
+        raise ValueError("A amostra precisa de uma entrada: --r1/--r2, --single ou --contigs.")
     if args.role == "positive" and not (args.expected_target or "").strip():
         raise ValueError("Controle positivo exige um alvo esperado. Informe --expected-target antes de iniciar a execução.")
     if args.analysis_profile == "assembly-consensus" and args.assembler:
-        raise ValueError("--assembler cannot be combined with --analysis-profile assembly-consensus.")
+        raise ValueError("--assembler não se combina com --analysis-profile assembly-consensus (esse perfil escolhe os montadores).")
     _host_arguments(args)
     _input_preflight(args, root)
     output = Path(args.output_root).expanduser().resolve()
     if output.is_relative_to(root):
-        raise ValueError("--output-root must be outside the Gene-In source tree.")
+        raise ValueError("--output-root precisa ficar fora da pasta do Gene-In. Escolha uma pasta em outro lugar, por exemplo ~/genein-resultados.")
     if output.exists():
-        raise ValueError(f"Output directory already exists; choose a new execution directory: {output}")
+        raise ValueError(f"A pasta de saída já existe; escolha uma pasta nova para esta execução: {output}")
     run_id = _identifier(root, "run-id", args.run_id or str(uuid.uuid4()))
     db = str(Path(args.blast_db).expanduser().resolve())
     try:

@@ -121,7 +121,7 @@ stage_file() {
   if [[ ! -f "$src" ]]; then
     log_error "Arquivo não encontrado: $src"
   fi
-  if [[ "$src" == *.gz ]]; then
+  if [[ "${src,,}" == *.gz ]]; then
     if [[ $USE_COPY -eq 1 ]]; then
       cp -f "$src" "$tmp"
     else

@@ -106,6 +106,15 @@ def main():
         action="store_true",
         help="Gera sequência aleatória em vez de extrair da referência"
     )
+    ap.add_argument(
+        "--save-ref",
+        default=None,
+        help=(
+            "Grava a sequência usada num FASTA. Com --random, é o único jeito de ter a "
+            "referência correspondente (para montar um banco local sem NCBI); a sequência "
+            "é sintética e não representa vírus nenhum."
+        ),
+    )
     args = ap.parse_args()
 
     if not args.random and not args.ref:
@@ -120,7 +129,9 @@ def main():
     if args.random:
         random.seed(args.seed)
         seq = "".join(random.choices("ACGT", k=10000))
-        header = "random_synthetic_nohits"
+        # Sem --save-ref a sequência não vai a banco nenhum (controle negativo);
+        # com --save-ref ela vira a referência do exemplo e produz hits de propósito.
+        header = "exemplo_sintetico_10kb" if args.save_ref else "random_synthetic_nohits"
         print("[INFO] Gerando sequência aleatória de 10kb para controle negativo", file=sys.stderr)
     else:
         ref = Path(args.ref)
@@ -128,6 +139,15 @@ def main():
         need = args.min_ref_len if args.min_ref_len and args.min_ref_len > 0 else args.insert
         header, seq = pick_reference(records, need_len=need, mode=args.pick)
         print(f"[INFO] Ref escolhida: {header} (len={len(seq)})", file=sys.stderr)
+
+    if args.save_ref:
+        ref_out = Path(args.save_ref)
+        ref_out.parent.mkdir(parents=True, exist_ok=True)
+        with ref_out.open("wt", encoding="utf-8") as handle:
+            handle.write(f">{header}\n")
+            for start in range(0, len(seq), 70):
+                handle.write(seq[start:start + 70] + "\n")
+        print(f"[OK] Referência gravada: {ref_out}", file=sys.stderr)
 
     if len(seq) < args.insert:
         # redundante (pick_reference já protege), mas mantém segurança
