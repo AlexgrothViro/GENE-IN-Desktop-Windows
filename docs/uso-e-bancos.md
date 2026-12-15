@@ -6,7 +6,7 @@ Quem analisa escolhe o índice do hospedeiro e o FASTA ou o perfil do banco. Per
 |---|---|
 | Tarefa/uso, resolução taxonômica, catálogo e versão, plataforma/biblioteca, matrizes, significado de poucas reads, interferentes, custo dos erros | PENDENTE DE DECISÃO DO AUTOR |
 
-No Gene-In Desktop, instale pelo instalador `.exe`, abra o aplicativo pelo menu Iniciar, prepare o ambiente e clique em **Abrir Gene-In**; o [guia do Desktop](desktop/LEIA-ME.md) descreve esse percurso. As opções abaixo estão no painel. Os exemplos de linha de comando mostram os parâmetros equivalentes da CLI 2.0.2, com caminhos Linux e arquivos que devem ser substituídos pelos da sua análise; a CLI e a instalação manual estão documentadas no repositório original.
+No Gene-In Desktop, instale pelo instalador `.exe`, abra o aplicativo pelo menu Iniciar, prepare o ambiente e clique em **Abrir Gene-In**; o [guia do Desktop](desktop/LEIA-ME.md) descreve esse percurso. As opções abaixo estão no painel. Os exemplos de linha de comando mostram os parâmetros equivalentes da CLI do Motor, com caminhos Linux e arquivos que devem ser substituídos pelos da sua análise; a CLI e a instalação manual estão documentadas no repositório original.
 
 ## Utilidades e escolha de entrada
 

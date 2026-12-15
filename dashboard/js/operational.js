@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { getJSON, postForm, postJSON } from "./api.js";
 import { assemblerLabel, jobLabel, elapsed, formatDate, normalizeStatus, runIdentity } from "./adapters.js";
-import { analysisDimensions, badge, button, buttonClass, dataTable, field, h, linkButton, metric, openModal, outcomePanel, pageHeader, panel, panelHead, statusPanel, toast } from "./components.js";
+import { analysisDimensions, conclusionLabel, reviewNotice, badge, button, buttonClass, dataTable, field, h, linkButton, metric, openModal, outcomePanel, pageHeader, panel, panelHead, statusPanel, toast } from "./components.js";
 import { activateJob, persistActiveJob, optionalEvidenceParams, optionalEvidenceIssues, optionalEvidenceWizard, effectiveOptionalEvidence } from "./state.js";
 
 const WIZARD_STEPS = ["Ambiente", "Banco", "Amostra", "Configuração", "Revisão", "Execução"];
@@ -59,11 +59,11 @@ export function optionalEvidenceControls(store) {
     h("p", { text: "Ative as estratégias separadamente para esta execução. Tenha os arquivos preparados e mantenha todos os componentes de cada índice na mesma pasta." }),
   ]);
   for (const [key, label, description, fields] of [
-    ["competitionEnabled", "Usar comparação competitiva (decoy)",
+    ["competitionEnabled", "Comparação competitiva (decoy) — Em desenvolvimento",
       "Compara as sequências candidatas com o alvo e com referências alternativas do banco competitivo. Uma correspondência também sustentada pelas referências competidoras pode limitar a atribuição ao alvo.",
       [["competitionDb", "Prefixo do banco competitivo", "Escolha o manifesto .db-manifest.json que acompanha o banco BLAST completo. O botão preenche o prefixo automaticamente."],
         ["competitionLabels", "Tabela de rótulos (TSV)", "Escolha o .tsv que identifica as referências desse banco e distingue o alvo das referências competidoras."]]],
-    ["remappingEnabled", "Remapear leituras para conferir suporte",
+    ["remappingEnabled", "Remapeamento — Em desenvolvimento",
       `Alinha as leituras pareadas da amostra selecionada (${store.get().wizard.sample || "nenhuma selecionada"}) à referência indicada para medir o suporte e a cobertura. Para trocar os FASTQ R1/R2, volte à etapa Amostra.`,
       [["remappingReference", "Referência do remapeamento (FASTA)", "Escolha o FASTA local usado para construir o índice Bowtie2, por exemplo um arquivo .fasta, .fa ou .fna."],
         ["remappingIndex", "Prefixo do índice de remapeamento", "Escolha um componente .bt2 ou .bt2l do índice completo construído com esse mesmo FASTA. O botão preenche o prefixo automaticamente."]]],
@@ -487,10 +487,10 @@ export async function renderNewAnalysis(store, rerender) {
       ["Papel da amostra", ROLE_LABELS[wizard.role || "sample"] || wizard.role], ["Lote", wizard.batchId || "Não informado"],
       ["Adaptador R1", wizard.qcAdapterR1 || "Configuração salva ou busca automática"],
       ["Adaptador R2", wizard.qcAdapterR2 || "Configuração salva ou busca automática"],
-      ["Comparação competitiva (decoy)", `${optional.competitionEnabled ? "Ligada" : "Desligada"} (${wizard.competitionEnabled == null ? "configuração" : "esta execução"})`],
+      ["Comparação competitiva (decoy) — Em desenvolvimento", `${optional.competitionEnabled ? "Ligada" : "Desligada"} (${wizard.competitionEnabled == null ? "configuração" : "esta execução"})`],
       ["Banco competitivo", optional.competitionEnabled ? optional.competitionDb || "Não informado" : "Não utilizado"],
       ["Rótulos competitivos", optional.competitionEnabled ? optional.competitionLabels || "Não informado" : "Não utilizados"],
-      ["Remapeamento", `${optional.remappingEnabled ? "Ligado" : "Desligado"} (${wizard.remappingEnabled == null ? "configuração" : "esta execução"})`],
+      ["Remapeamento — Em desenvolvimento", `${optional.remappingEnabled ? "Ligado" : "Desligado"} (${wizard.remappingEnabled == null ? "configuração" : "esta execução"})`],
       ["Referência do remapeamento", optional.remappingEnabled ? optional.remappingReference || "Não informada" : "Não utilizada"],
       ["Índice do remapeamento", optional.remappingEnabled ? optional.remappingIndex || "Não informado" : "Não utilizado"],
       ["Biblioteca do remapeamento", optional.remappingEnabled ? optional.libraryMode : "Não utilizada"],
@@ -603,7 +603,7 @@ export async function renderTrack(store, rerender, requestedJobId = "") {
       root.append(statusPanel(
         job.experimental_warning ? "not_evaluable" : "done",
         `Relatórios: ${job.evidence_v2_status || "não informado"}`,
-        job.experimental_warning || `analysis_outcome: ${job.experimental_analysis_outcome || "ainda não disponível"}.`,
+        job.experimental_warning || `analysis_outcome: ${conclusionLabel(job.experimental_analysis_outcome) || "ainda não disponível"}.`,
       ));
     }
     if (Array.isArray(job.stage_status)) {
@@ -775,10 +775,11 @@ export async function renderResults(store, selectedRunId = "") {
       if (!result.valid_alpha2) {
         root.append(statusPanel("not_evaluable", "Lote ainda não validado", result.compatibility?.message || "Atualize os resultados após a validação dos arquivos."));
       } else {
-        root.append(statusPanel("done", "Lote concluído", "Cada amostra conserva sua própria conclusão. Controles sem suporte medido permanecem não avaliados."));
+        root.append(statusPanel("done", "Lote concluído", "Confira os registros de cada amostra abaixo."));
+        root.append(reviewNotice());
         root.append(dataTable([
           { key: "sample_id", label: "Amostra" },
-          { key: "analysis_outcome", label: "Conclusão computacional" },
+          { key: "analysis_outcome", label: "Conclusão computacional", render: row => conclusionLabel(row.analysis_outcome) },
           { key: "control_status", label: "Controle", render: row => row.control_status === "NOT_EVALUATED" ? "Não avaliado" : row.control_status },
         ], result.evidence_v2.samples));
         const graded = await getJSON(`/api/desktop/graded?run=${encodeURIComponent(run.id)}`);
@@ -798,7 +799,7 @@ export async function renderResults(store, selectedRunId = "") {
         root.append(statusPanel("not_evaluable", "Execução incompleta ou inválida", summary.validation.message || "Artefatos não validados não são apresentados como resultado final."));
         root.append(outcomePanel("NOT_EVALUABLE"));
       } else {
-        root.append(outcomePanel(summary.metadata.analysis_outcome));
+        root.append(outcomePanel(summary.metadata.analysis_outcome), reviewNotice());
         try {
           const graded = await getJSON(`/api/desktop/graded?run=${encodeURIComponent(run.id)}`);
           const card = panel("Evidência graduada", [h("p", { text: "Atribuição limitada ao banco e aos dados medidos. Não é diagnóstico clínico." })]);

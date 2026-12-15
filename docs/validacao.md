@@ -2,6 +2,20 @@
 
 A entrega atual organiza candidatos de alinhamento para revisão humana. Hospedeiro e banco são escolhas da análise. O interesse declarado continua sendo fragmentos de 20–100 pb e poucas leituras.
 
+## Pendências de interpretação
+
+**Em espera.** A [revisão do Motor](https://github.com/AlexgrothViro/Gene-In/pull/2) apontou três situações em que o código `DETECTED` pode aparecer com evidência insuficiente.
+
+- A cobertura de uma região pode ser apresentada como cobertura de todo o genoma.
+- Na classificação `MULTI_LOCUS`, a especificidade das regiões pode estar em aberto.
+- Um controle pode constar como validado mesmo com suporte zero.
+
+Essas pendências continuam abertas. O painel apresenta os candidatos para revisão humana. Os arquivos exportados preservam os códigos originais. A presença de `DETECTED` nesses arquivos não confirma a presença do vírus.
+
+**Em desenvolvimento.** O remapeamento e a comparação competitiva (decoy) continuam disponíveis como opções experimentais. A conferência dos arquivos verifica sua integridade. A interpretação dos resultados ainda exige revisão.
+
+## Alcance dos testes de software
+
 O caminho dos fragmentos de 20–100 pb é exercitado por testes de software: o ensaio mecânico do CI usa sequências sintéticas aleatórias de 20 a 100 pb, e os testes do Desktop usam fixtures sintéticas de 150 pb. Esses testes exercitam os cenários cobertos pelas respectivas fixtures. **Não demonstram a recuperação de fragmentos de 20–100 pb em amostras**, nem estimam sensibilidade ou precisão.
 
 ## Domínio de validação

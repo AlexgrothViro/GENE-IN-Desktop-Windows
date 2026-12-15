@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { getJSON, waitForValidation } from "./api.js";
-import { analysisDimensions, badge, button, buttonClass, dataTable, field, h, linkButton, metric, outcomePanel, pageHeader, panel, statusPanel, toast } from "./components.js";
+import { analysisDimensions, conclusionLabel, reviewNotice, badge, button, buttonClass, dataTable, field, h, linkButton, metric, outcomePanel, pageHeader, panel, statusPanel, toast } from "./components.js";
 import { advancedShell } from "./advanced.js";
 import { competitiveChart, comparisonMetricChart, coverageChart, gateMatrixChart, locusIntervalChart, stageTimelineChart, supportChart } from "./charts.js";
 import { comparisonMetricValue, elapsed, evidenceLabel, formatDate } from "./adapters.js";
@@ -9,7 +9,7 @@ import { routeHref } from "./router.js";
 const DATASET_LABELS = {
   coverage: "Cobertura 1×/3× e profundidade", read_support: "Suporte por templates",
   fragment_evidence: "Fragmentos", hsp_evidence: "HSPs", locus_evidence: "Loci",
-  competitive_hits: "Especificidade competitiva", template_lineage: "Linhagem e UMI",
+  competitive_hits: "Especificidade competitiva — Em desenvolvimento", template_lineage: "Linhagem e UMI",
 };
 
 function valueCard(label, value, hint = "") {
@@ -35,6 +35,7 @@ function analyticsStatus(summary) {
   const outcome = outcomePanel(summary.metadata.analysis_outcome);
   if (outcome) block.append(outcome);
   else block.append(statusPanel("success", "Artefatos validados", "Os dados abaixo são leituras dos artefatos verificados."));
+  block.append(reviewNotice());
   return block;
 }
 
@@ -252,7 +253,7 @@ export async function renderAnalytics(runId, options = {}) {
     const identity = [
       valueCard("Execução", summary.run_id), valueCard("Amostra", summary.metadata.sample_id),
       valueCard("Status técnico", summary.metadata.execution_status),
-      valueCard("Conclusão computacional", summary.metadata.analysis_outcome),
+      valueCard("Conclusão computacional", conclusionLabel(summary.metadata.analysis_outcome)),
       valueCard("Recuperação", summary.metadata.evidence_label || evidenceLabel(summary.metadata.evidence_level)),
       valueCard("Finalizada", formatDate(summary.metadata.finished_at)),
     ];
@@ -337,6 +338,7 @@ export async function renderComparison(selected = [], options = {}) {
       body.append(payload.compatibility.overlay_allowed
         ? statusPanel("success", "Versões e políticas compatíveis", "A comparação verificou as versões e a política. Confira a configuração de cada execução na tabela.")
         : statusPanel("blocked", "Sobreposição bloqueada", payload.compatibility.reason));
+      body.append(reviewNotice());
       const identities = payload.runs.map((run) => {
         const prefix = run.provenance?.effective_parameters?.pipeline?.evidence?.composite_db;
         let decoy = "Não registrado";
@@ -346,7 +348,7 @@ export async function renderComparison(selected = [], options = {}) {
       body.append(dataTable([
         { key: "run_id", label: "Execução" }, { key: "sample_id", label: "Amostra" },
         { key: "pipeline_version", label: "Pipeline" }, { key: "policy_version", label: "Política" },
-        { key: "schema_version", label: "Schema" }, { key: "decoy", label: "Banco competitivo (decoy)" },
+        { key: "schema_version", label: "Schema" }, { key: "decoy", label: "Banco competitivo (decoy) — Em desenvolvimento" },
         { key: "validation", label: "Validação" },
       ], identities, "Identidade e compatibilidade"));
       const metricKeys = [...new Set(payload.runs.flatMap((run) => Object.keys(run.metrics || {})))].sort();

@@ -52,6 +52,16 @@ function outcomePlate(outcome, detail, label) {
   ]);
 }
 
+export function reviewNotice() {
+  return statusPanel("warning", "Em espera — revisão dos critérios de evidência",
+    "Ainda há dúvidas sobre a cobertura do genoma, a especificidade de múltiplas regiões e a avaliação de controles com suporte zero. Trate os candidatos como hipóteses para revisão humana. O remapeamento e a comparação competitiva (decoy) estão em desenvolvimento.");
+}
+
+// Preserve os valores nos arquivos. Um código computacional isolado não confirma presença.
+export function conclusionLabel(value) {
+  return value === "DETECTED" ? "Candidato para revisão humana — avaliação em espera" : value;
+}
+
 export function outcomePanel(outcome) {
   if (outcome === "NO_EVIDENCE_RECOVERED" || outcome === "SEM_CANDIDATOS_PARA_REVISAO" || outcome === "NO_SIGNAL") {
     return outcomePlate(
@@ -86,6 +96,7 @@ export function outcomePanel(outcome) {
 export function analysisDimensions(values = {}) {
   const rows = Object.entries(DIMENSION_LABELS).map(([key, dimension]) => {
     const value = values[key] == null || values[key] === "" ? "Não informado" : values[key];
+    if (key === "analysis_outcome" || key === "reported_conclusion") return { dimension, key, value: conclusionLabel(value) };
     return { dimension, key, value: key === "execution_status" && value !== "Não informado" ? badge(value) : key === "evidence_level" ? evidenceLabel(value) : value };
   });
   return dataTable(
