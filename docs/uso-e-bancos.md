@@ -1,6 +1,8 @@
 # Uso e bancos de referência
 
-Quem analisa escolhe o índice do hospedeiro e o FASTA ou o perfil do banco. Perfis de picornavírus e o exemplo opcional Sus scrofa são registro histórico de estudos já feitos. Não são o domínio atual e não foram invalidados. Outro organismo e outro banco usam os mesmos comandos, com os arquivos correspondentes. O domínio de validação está pendente; veja [validação](validacao.md) e o [contrato de saídas](contrato-saidas.md).
+O banco consultado delimita o conjunto de referências disponível para comparação. A atribuição depende desse conjunto e não confirma a presença do alvo. Consulte o [Guia de leitura dos resultados](leitura-dos-resultados.md).
+
+Os exemplos de hospedeiro e de banco documentam contextos específicos de uso. Eles não definem o domínio de validação do programa. Consulte o [estado da validação científica](validacao.md).
 
 | Campo do domínio | Estado |
 |---|---|

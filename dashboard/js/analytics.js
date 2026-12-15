@@ -7,7 +7,7 @@ import { comparisonMetricValue, elapsed, evidenceLabel, formatDate } from "./ada
 import { routeHref } from "./router.js";
 
 const DATASET_LABELS = {
-  coverage: "Cobertura 1×/3× e profundidade", read_support: "Suporte por templates",
+  coverage: "Cobertura 1×/3× e profundidade", read_support: "Suporte por unidades de leitura (templates)",
   fragment_evidence: "Fragmentos", hsp_evidence: "HSPs", locus_evidence: "Loci",
   competitive_hits: "Especificidade competitiva — Em desenvolvimento", template_lineage: "Linhagem e UMI",
 };
@@ -34,7 +34,7 @@ function analyticsStatus(summary) {
   }
   const outcome = outcomePanel(summary.metadata.analysis_outcome);
   if (outcome) block.append(outcome);
-  else block.append(statusPanel("success", "Artefatos validados", "Os dados abaixo são leituras dos artefatos verificados."));
+  else block.append(statusPanel("success", "Integridade dos arquivos verificada", "A verificação dos arquivos não avalia a validade científica dos resultados."));
   block.append(reviewNotice());
   return block;
 }
@@ -44,7 +44,7 @@ function gateTable(gates) {
     { key: "gate_id", label: "Gate" },
     { key: "status", label: "Estado", render: (row) => badge(row.status, row.status) },
     { key: "reason", label: "Motivo" },
-  ], gates, "Gates e motivos");
+  ], gates, "Critérios de avaliação e justificativas");
 }
 
 function analysisSummary(summary) {
@@ -273,7 +273,7 @@ export async function renderAnalytics(runId, options = {}) {
     body.append(graphs);
 
     const technical = h("details", { id: "analytics-details", class: "gi-analytics-data" }, [
-      h("summary", { text: "Detalhes técnicos · candidatos, proveniência, etapas e gates" }),
+      h("summary", { text: "Detalhes técnicos · candidatos, origem dos dados, etapas e critérios" }),
     ]);
     let technicalLoaded = false;
     technical.addEventListener("toggle", async () => {
@@ -290,7 +290,7 @@ export async function renderAnalytics(runId, options = {}) {
         ]));
       });
       stages.append(list);
-      technical.append(stages, panel("Gates e motivos", [gateMatrixChart(summary.gates), gateTable(summary.gates)]));
+      technical.append(stages, panel("Critérios de avaliação e justificativas", [gateMatrixChart(summary.gates), gateTable(summary.gates)]));
     });
     body.append(technical);
 
@@ -371,9 +371,9 @@ export async function renderComparison(selected = [], options = {}) {
       body.append(panel("Métricas lado a lado", [dataTable(metricColumns, metricRows, "Valores absolutos e diferenças")]));
       body.append(panel("Candidatos — valores absolutos", [comparisonMetricChart(payload.runs, "candidate_count", "Candidatos")]));
       const gates = payload.runs.flatMap((run) => run.gates.map((gate) => ({ run_id: run.run_id, ...gate })));
-      body.append(panel("Matriz comparativa de gates", [dataTable([
+      body.append(panel("Comparação dos critérios de avaliação", [dataTable([
         { key: "run_id", label: "Execução" }, { key: "gate_id", label: "Gate" }, { key: "status", label: "Estado" }, { key: "reason", label: "Motivo" },
-      ], gates, "Gates comparados") ]));
+      ], gates, "Critérios comparados") ]));
       for (const [dataset, title, chart] of [
         ["coverage", "Cobertura por execução", coverageChart],
         ["read_support", "Suporte por execução", supportChart],

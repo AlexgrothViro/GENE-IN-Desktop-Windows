@@ -129,9 +129,9 @@ def render_grades(data: dict, confirmations: list[dict] | None = None, *,
                   thresholds: tuple[int, int] | None = None) -> str:
     thresholds = thresholds or support_thresholds()
     lines = ['## Evidência graduada', '',
-             'Escopo: similaridade → atribuição no painel → suporte por reads → registro externo. Não é diagnóstico clínico.',
+             'O relatório distingue similaridade, atribuição no painel, suporte por leituras e registro externo. Não é diagnóstico clínico.',
              '', support_note(thresholds), '', CONTROL_NOTE]
-    header = ['| Referência | Nível | Templates | Inícios distintos | Cobertura 1× | Cobertura 3× | Empate | Negativo do lote | Motivo |',
+    header = ['| Referência | Nível | Templates | Inícios distintos | Cobertura 1× | Cobertura 3× | Empate | Controle negativo do lote | Motivo |',
               '|---|---|---|---|---|---|---|---|---|']
     primary, similarity = [], []
     for candidate in data.get('candidates', []):
@@ -149,7 +149,7 @@ def render_grades(data: dict, confirmations: list[dict] | None = None, *,
     if primary:
         lines += ['', *header, *primary]
     if not primary and not similarity:
-        lines += ['', 'SEM_SINAL_RECUPERADO nas condições executadas. A presença não pode ser excluída.']
+        lines += ['', 'Nenhum sinal foi recuperado nas condições avaliadas (SEM_SINAL_RECUPERADO). A presença do alvo não pode ser excluída.']
     lines += ['', f'Sinais por similaridade nesta amostra: {len(similarity)}.']
     parameters = (data.get('provenance') or {}).get('parameters') or {}
     if any(str(parameters.get(key)).lower() == 'true' for key in

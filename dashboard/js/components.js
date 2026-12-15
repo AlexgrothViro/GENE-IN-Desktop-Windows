@@ -39,7 +39,7 @@ export const DIMENSION_LABELS = {
   evidence_level: "Recuperação de candidatos",
   promotion_status: "Disponibilidade",
   control_status: "Estado dos controles (control_status)",
-  reported_conclusion: "Conclusão reportável (reported_conclusion)",
+  reported_conclusion: "Conclusão registrada (reported_conclusion)",
 };
 
 function outcomePlate(outcome, detail, label) {
@@ -54,7 +54,7 @@ function outcomePlate(outcome, detail, label) {
 
 export function reviewNotice() {
   return statusPanel("warning", "Em espera — revisão dos critérios de evidência",
-    "Ainda há dúvidas sobre a cobertura do genoma, a especificidade de múltiplas regiões e a avaliação de controles com suporte zero. Trate os candidatos como hipóteses para revisão humana. O remapeamento e a comparação competitiva (decoy) estão em desenvolvimento.");
+    "A revisão abrange a distinção entre cobertura local e cobertura do genoma, a especificidade em múltiplas regiões e os controles com suporte zero. Os candidatos exigem revisão humana. O remapeamento e a comparação competitiva (decoy) estão em desenvolvimento.");
 }
 
 // Preserve os valores nos arquivos. Um código computacional isolado não confirma presença.
@@ -87,7 +87,7 @@ export function outcomePanel(outcome) {
   if (outcome === "NOT_EVALUABLE") {
     return outcomePlate(
       "NOT_EVALUABLE",
-      "A execução não pôde ser avaliada cientificamente. O status técnico do job não substitui esta conclusão.",
+      "Não foi possível avaliar a evidência científica desta execução. O estado do processamento informa apenas se a tarefa foi concluída.",
     );
   }
   return null;

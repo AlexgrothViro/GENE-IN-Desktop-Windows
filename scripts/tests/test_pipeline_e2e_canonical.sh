@@ -225,7 +225,7 @@ if params.get("blast_tsv_sha256_manifest") in (None, "", "não verificado"):
 if params.get("blast_tsv_sha256_manifest") != params.get("blast_tsv_sha256_observed"):
     raise SystemExit("tsv sha256 mismatch")
 summary = Path(sys.argv[2]).read_text(encoding="utf-8")
-for needle in ("## Banco desta execução", "## Braço curto e resgate", "Modo de fragmento curto", "skipped"):
+for needle in ("## Banco desta execução", "## Fragmentos curtos e leituras recuperadas", "Modo de fragmento curto", "skipped"):
     if needle not in summary:
         raise SystemExit(f"summary missing {needle}")
 print("PASS short arm, hash linkage and per-sample DB banner")

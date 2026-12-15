@@ -29,9 +29,9 @@ Aplicativo Windows para triagem metagenômica viral que executa o motor embutido
 
 ## Limitações
 
-**Em espera.** A revisão dos critérios de cobertura, especificidade e controles com suporte zero continua pendente. O código `DETECTED` exige revisão humana.
+**Em espera.** A revisão abrange a cobertura local e genômica, a especificidade em múltiplas regiões e os controles com suporte zero. O código `DETECTED` designa um candidato para revisão humana.
 
-**Em desenvolvimento.** Remapeamento e comparação competitiva (decoy) permanecem opcionais e experimentais. Consulte as [pendências de interpretação](docs/validacao.md#pendências-de-interpretação).
+**Em desenvolvimento.** O remapeamento e a comparação competitiva (*decoy*) são opcionais e experimentais. Consulte o [guia de leitura dos resultados](docs/leitura-dos-resultados.md) e as [limitações científicas](docs/validacao.md).
 
 - **Software e VM.** As verificações de empacotamento, recibos e interface com dados fictícios cobrem cenários de software. O teste histórico de VM Windows com WSL2 foi da `0.1.7`. Consulte o [estado da validação](docs/validacao.md).
 - **Ciência.** Os testes sintéticos exercitam cenários definidos. A recuperação de 20–100 pb, a sensibilidade e a especificidade em amostras reais permanecem sem estimativa para esta candidata. A saída apoia triagem humana em pesquisa. Similaridade por si só não estabelece origem, espécie ou diagnóstico.

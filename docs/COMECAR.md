@@ -2,6 +2,8 @@
 
 **Candidata · ainda não publicada.** Aguarde o instalador oficial e o arquivo `SHA256SUMS.txt` da mesma entrega. O aceite em VM Windows com o instalador final está pendente para instalação limpa e para atualização com preservação de dados.
 
+Para interpretar os arquivos exportados, consulte o [Guia de leitura dos resultados](leitura-dos-resultados.md).
+
 [Voltar ao README](../README.md) · [Guia do Desktop](desktop/LEIA-ME.md) · [Estado da validação](validacao.md)
 
 ## 1. Antes de instalar

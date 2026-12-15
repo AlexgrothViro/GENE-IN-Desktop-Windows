@@ -40,3 +40,14 @@ Quem visita um repositório pela primeira vez deve entender em menos de um minut
 - **Capturas de tela:** só usar imagens confirmadas da **versão exata documentada**, com dados fictícios e sem informações pessoais ou caminhos locais. Se não houver captura confirmada dessa versão, **não usar imagem substituta**.
 - **Fora da navegação de lançamento:** logs e runs de CI, recibos internos de conferência ou ensaios, planos de trabalho, nomes de branches temporárias, caminhos locais de máquina, protocolos executáveis de pesquisa e notas internas de bancada.
 - **Textos em português direto:** preservar exatamente os nomes dos botões da interface (`Abrir Gene-In`, `Preparar / reparar Gene-In Desktop`, `Salvar diagnóstico`, etc.) e os nomes reais dos arquivos e comandos.
+
+## Redação científica dos resultados
+
+O [Guia de leitura dos resultados](leitura-dos-resultados.md) define a terminologia comum dos relatórios, do painel e da documentação.
+
+- **Identificação.** Informe produto, versão do software e unidade de análise no título ou no cabeçalho. Reserve a versão do esquema para a descrição do formato.
+- **Medidas.** Dê nome à unidade contada. Em percentuais, identifique o numerador e o denominador. Escreva “pares de bases (pb)” na primeira ocorrência em prosa e “pb” nas tabelas.
+- **Evidência.** Separe observação, interpretação e limitação. Evite atribuir certeza biológica a uma classificação automática. Distinga o estado do processamento do estado da evidência.
+- **Vocabulário.** Prefira “leitura”, “montagem”, “alinhamento” e “identificador da execução”. Preserve termos consagrados como *contig* e os nomes literais de campos e arquivos.
+- **Ausência de dados.** Diferencie contagem nula, medida indisponível e critério não avaliado. Não transforme valores ausentes em zero na redação.
+- **Recursos experimentais.** Explicite o estágio de desenvolvimento no relatório que possa circular separado da interface.

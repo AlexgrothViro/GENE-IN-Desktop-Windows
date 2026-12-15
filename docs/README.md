@@ -2,6 +2,10 @@
 
 **Gene-In Desktop `0.2.1` (candidata · ainda não publicada) sobre o motor embutido `2.1.1+desktop.0.2.1`.** Comece pelo [README](../README.md) ou vá direto para [Começar](COMECAR.md). O [histórico na fonte Git](../CHANGELOG.md) preserva as mudanças por versão.
 
+## Interpretar os resultados
+
+[Guia de leitura dos resultados](leitura-dos-resultados.md) · [Limitações científicas](validacao.md) · [Como citar o software](citacao.md)
+
 ## Usar o programa
 
 | Necessidade | Documento |

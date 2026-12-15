@@ -2,6 +2,8 @@
 
 Este documento fixa a leitura das saídas. Não altera limiar, perfil, classificação nem a lista de candidatos. Códigos internos antigos permanecem no JSON para compatibilidade. Relatório e interface não os exibem como alegação biológica.
 
+[Guia de leitura dos resultados](leitura-dos-resultados.md) · [Pendências científicas](validacao.md)
+
 ## Níveis de leitura
 
 A ordem é fixa: candidato, atribuição, suporte observado, confirmação externa.

@@ -251,7 +251,7 @@ def render(
         qualification = f"{qualification} ({metrics['qualification_rule']})"
     caveats = list(data["caveats"])
     if candidates:
-        caveats.insert(0, "As sequências estão disponíveis para triagem humana; recuperação não confirma origem viral nem espécie.")
+        caveats.insert(0, "As sequências estão disponíveis para triagem humana; a recuperação não confirma origem viral nem espécie.")
     caveat_lines = "\n".join(f"- {item}" for item in dict.fromkeys(caveats)) or "- Nenhuma."
     candidate_lines = "\n".join(
         f"- `{item.get('candidate_id', '')}` — referência `{item.get('reference_id', '')}`, "
@@ -269,7 +269,7 @@ def render(
         )
     mode_notice = (
         "**ANÁLISE:** resultados calculados com os parâmetros configurados. Uso em pesquisa e triagem "
-        "bioinformática. Não é diagnóstico clínico; candidatos pedem ensaio molecular independente."
+        "bioinformática. Não é diagnóstico clínico; a confirmação requer avaliação independente."
     )
     alert_lines = "".join(
         f"\n>\n> **Atenção — {item.get('code', '')}:** {item.get('message', '')}"
@@ -292,7 +292,7 @@ def render(
         if detailed_artifacts:
             details = render_details(run_path, data)
     candidate_section = (
-        f"## Candidatos medidos\n\n{candidate_lines}"
+        f"## Candidatos com medidas disponíveis\n\n{candidate_lines}"
         if not detailed_artifacts
         else "## Candidatos\n\nOs candidatos recuperados e suas métricas aparecem na tabela por locus abaixo."
         + (f"\n\n{len(exploratory)} locus(i) exploratório(s) ficam em `exploratory_candidates` e fora do veredito."
@@ -332,24 +332,36 @@ def render(
             except ImportError:
                 from query_accounting import render_collection_summary
             collection_summary = render_collection_summary(json.loads(manifest_path.read_text(encoding="utf-8")))
-    return f"""# Gene-In 2.0 — relatório de evidência — {data['sample_id']}
+    return f"""# Gene-In Desktop — Relatório de evidências da amostra {data['sample_id']}
+
+Aplicativo 0.2.1 · Motor incorporado 2.1.1+desktop.0.2.1
+
+> **Interpretação.** Os candidatos requerem revisão humana. A similaridade, por si só, não confirma a presença, a origem ou a espécie. A ausência de candidatos não exclui a presença do alvo.
+>
+> **Em espera.** Permanecem em revisão a distinção entre cobertura local e genômica, a especificidade em múltiplas regiões e a avaliação de controles com suporte zero.
+>
+> **Em desenvolvimento.** Remapeamento e comparação competitiva (decoy). A indicação de uso desses recursos descreve a execução e não comprova sua validade científica.
 
 ## Domínio de validação
 
-domínio de validação: {domain}
+Estado registrado — {domain}
 
 {domain_gap}
 
-Leitura em camadas: candidato, atribuição no catálogo informado, suporte observado, confirmação externa por ensaio ortogonal. Este programa não emite a confirmação externa.
+O relatório distingue candidatos, atribuição no catálogo consultado e suporte observado. A confirmação externa depende de um ensaio independente. O Gene-In registra a informação fornecida pelo usuário e não verifica o ensaio.
 {empty_note}
 
 > {mode_notice}{alert_lines}
 
-## Estado público
+## Síntese dos resultados
+
+**Como ler a tabela**
+
+O estado da execução descreve o processamento dos arquivos. A legenda descreve códigos possíveis e não indica que tenham ocorrido nesta amostra. Quando presente, `DETECTED` designa um candidato para revisão. `NOT_EVALUATED` indica que não houve avaliação. `NA` indica um valor indisponível. Apenas um zero medido representa uma contagem nula.
 
 | Dimensão | Valor |
 |---|---|
-| Run ID | `{data['run_id']}` |
+| Identificador da execução | `{data['run_id']}` |
 | Execução | `{data['execution_status']}` |
 | Resultado da análise | `{public_review_label(data['analysis_outcome'])}` |
 | Recuperação | {evidence_label(data)} |
@@ -378,11 +390,11 @@ Leitura em camadas: candidato, atribuição no catálogo informado, suporte obse
 
 {graded}
 
-## Braço curto e resgate
+## Fragmentos curtos e leituras recuperadas
 
 {_short_arm_block(data)}
 
-## Observações técnicas
+## Limitações e observações técnicas
 
 {caveat_lines}
 

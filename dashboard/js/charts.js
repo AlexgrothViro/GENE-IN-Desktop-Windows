@@ -65,7 +65,7 @@ export function stageTimelineChart(stages = []) {
 
 export function gateMatrixChart(gates = []) {
   const COLORS = chartColors();
-  if (!gates.length) return statusPanel("empty", "Nenhum gate informado", "Não há gates para representar nesta execução.");
+  if (!gates.length) return statusPanel("empty", "Nenhum critério informado", "Esta execução não registra critérios de avaliação.");
   const rows = gates.map((gate) => ({ ...gate, value: String(gate.status).toUpperCase() === "PASS" ? 1 : 0 }));
   return mountPlot({
     height: Math.max(240, rows.length * 30 + 90),
@@ -73,7 +73,7 @@ export function gateMatrixChart(gates = []) {
     x: { domain: [0, 1], ticks: 1, label: "0 bloqueado · 1 passou", grid: true }, y: { label: null },
     color: { domain: ["PASS", "BLOCKED", "NOT_EVALUABLE"], range: [COLORS.pass, COLORS.blocked, COLORS.pending], legend: true },
     marks: [globalThis.Plot.dot(rows, { x: "value", y: "gate_id", fill: "status", r: 8, tip: true })],
-  }, "Matriz de gates", "Cada gate aparece como passou, bloqueado ou não avaliável; os motivos estão na tabela seguinte.");
+  }, "Matriz dos critérios de avaliação", "A tabela seguinte informa o estado de cada critério e a justificativa correspondente.");
 }
 
 export function coverageChart(rows = []) {

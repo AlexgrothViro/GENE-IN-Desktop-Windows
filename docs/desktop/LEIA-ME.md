@@ -1,8 +1,12 @@
 # Gene-In Desktop — Windows e WSL2
 
-**Candidata · ainda não publicada** (`0.2.1`), com motor próprio `2.1.1+desktop.0.2.1`. O instalador final verificável está indisponível. O [guia Começar](../COMECAR.md) descreve o percurso previsto. O Gene-In apoia a análise metagenômica viral: organiza sequências candidatas para revisão humana, com relatório de evidência graduada; a recuperação de fragmentos curtos é complementar. Similaridade não identifica a origem nem a espécie. Os resultados apoiam revisão especializada e não constituem diagnóstico clínico. Interface Electron 45.2.3 e motor original Linux. REA/Bancada/Geneious não integram este produto. O Gene-In Builder entra apenas como montador opcional, instalado sob demanda.
+**Candidata · ainda não publicada** (`0.2.1`), com motor próprio `2.1.1+desktop.0.2.1`. O instalador final verificável está indisponível. O [guia Começar](../COMECAR.md) descreve o percurso previsto. O Gene-In apoia a análise metagenômica viral. O relatório organiza as sequências candidatas por nível de evidência para revisão humana. Na análise, a recuperação de fragmentos curtos é complementar. Similaridade não identifica a origem nem a espécie. Os resultados apoiam revisão especializada e não constituem diagnóstico clínico. Interface Electron 45.2.3 e motor original Linux. REA/Bancada/Geneious não integram este produto. O Gene-In Builder entra apenas como montador opcional, instalado sob demanda.
 
-Alvo técnico desta candidata: Windows 11 x64, build 22000 ou posterior. Windows 10 e ARM não foram validados e ficam fora da promessa de suporte atual. Essa restrição é uma decisão técnica registrada, não uma afirmação de incompatibilidade universal do WSL com Windows 10.
+Plataforma prevista para esta candidata — Windows 11 x64, build 22000 ou posterior. Windows 10 e ARM não foram validados e estão fora do escopo de suporte atual. Essa restrição é uma decisão técnica registrada, não uma afirmação de incompatibilidade universal do WSL com Windows 10.
+
+## Leitura dos relatórios
+
+O relatório individual identifica a amostra. O relatório de lote reúne os registros por amostra. Ambos requerem revisão humana. O remapeamento e a comparação competitiva (decoy) estão em desenvolvimento. Consulte o [guia de leitura dos resultados](../leitura-dos-resultados.md) e o [contrato de saídas](../contrato-saidas.md).
 
 ## Instalação e uso
 

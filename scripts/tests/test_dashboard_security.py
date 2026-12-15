@@ -323,7 +323,7 @@ class DashboardSecurityTests(unittest.TestCase):
         self.assertNotIn("Validação Científica", html)
         self.assertNotIn("Validação Científica", operational)
         self.assertIn("controles de integridade e rastreabilidade", advanced)
-        self.assertIn("Artefatos validados", (ROOT / "dashboard/js/analytics.js").read_text(encoding="utf-8"))
+        self.assertIn("Integridade dos arquivos verificada", (ROOT / "dashboard/js/analytics.js").read_text(encoding="utf-8"))
 
     def test_evidence_history_uses_canonical_state_once_and_sorts_by_timestamp(self):
         class InspectionService:

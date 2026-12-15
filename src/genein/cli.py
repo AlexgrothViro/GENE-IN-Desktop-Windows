@@ -25,7 +25,7 @@ def version_text() -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m genein",
-        description="Gene-In analysis tools.",
+        description="Gene-In — análise de sequências e revisão de evidências computacionais.",
     )
     parser.add_argument("--version", action="version", version=version_text())
     commands = parser.add_subparsers(dest="command", required=True)
