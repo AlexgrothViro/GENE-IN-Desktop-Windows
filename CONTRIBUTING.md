@@ -2,6 +2,10 @@
 
 Thank you for helping. Gene-In is research software: changes must keep results traceable and must not claim more than was measured.
 
+## Development documentation
+
+[Contributor guide](docs/desenvolvimento/README.md) · [Architecture](docs/desenvolvimento/arquitetura.md) · [Tests](docs/desenvolvimento/guia-de-desenvolvimento.md) · [Editorial and visual conventions](docs/desenvolvimento/ESTILO.md)
+
 ## Reporting problems
 
 - **Bugs and questions:** open a [GitHub issue](https://github.com/AlexgrothViro/GENE-IN-Desktop-Windows/issues). Include the Desktop version, the diagnostic saved with **Salvar diagnóstico**, what you clicked and the run's `execution.json`. Do not attach patient or unpublished data.

@@ -19,7 +19,7 @@ Aplicativo Windows para triagem metagenômica viral que executa o motor embutido
 
 **[Começar no Windows](docs/COMECAR.md)**. Veja o percurso previsto, do instalador ao menu Iniciar, à preparação do ambiente e à abertura do painel.
 
-[Documentação](docs/README.md) · [Estilo visual](docs/ESTILO.md) · [English (fonte Git)](README.en.md)
+[Instalação](docs/COMECAR.md) · [Manual](docs/README.md) · [Resultados](docs/leitura-dos-resultados.md) · [Validação](docs/validacao.md) · [Citação](docs/citacao.md) · [English](README.en.md)
 
 ## Requisitos
 
@@ -42,3 +42,7 @@ Aplicativo Windows para triagem metagenômica viral que executa o motor embutido
 Licença [GNU General Public License v3.0 ou posterior](LICENSE). Consulte os [avisos de terceiros](THIRD_PARTY_NOTICES.md), incluindo a licença MIT do montador opcional.
 
 Cite o Desktop `0.2.1` e o commit registrado no laudo em `build_identity.desktop`. Veja [como citar](docs/citacao.md) e o [CITATION.cff na fonte Git](CITATION.cff).
+
+## Contribuir
+
+As orientações para colaboradores estão em `CONTRIBUTING.md` na raiz do repositório.

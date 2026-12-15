@@ -67,12 +67,6 @@ Para repetir a preparação, clique em Encerrar painel e em Preparar / reparar G
 
 **Liberar espaço** remove somente instalações de dependências que não chegaram ao fim (runtimes/<id>/env.interrupted.*), depois de mostrar o tamanho e pedir confirmação, com o painel encerrado. O tamanho mostrado é um teto: parte dele pode continuar ocupada pelo cache de pacotes, que é mantido. Versões anteriores de código e dependências, amostras, bancos e resultados não são removidos. O arquivo de disco virtual no Windows não diminui automaticamente depois da remoção.
 
-## Desenvolvimento e pacote
-
-Em desktop/: npm ci, npm test, npm run dist. O instalador NSIS é gerado em desktop/dist/ com o recibo CANDIDATO.json, o manifesto ASSETS.json e o arquivo SHA256SUMS.txt para conferência independente do instalador. npm start usa o arquivo preparado por npm run prepare:source.
-
-O arquivo fonte do motor inclui diretórios e arquivos explicitamente enumerados. O `CITATION.cff`, o `CHANGELOG.md` e o `README.en.md` da raiz estão disponíveis na fonte Git, fora do arquivo fonte embutido. Não inclui `.git`, amostras, resultados, ambientes ou registros internos de desenvolvimento. Licença original e avisos de terceiros permanecem na árvore. O pacote baixa as ferramentas de suas fontes configuradas; não inclui bancos biológicos.
-
 ## Alcance da candidata
 
 Esta é uma candidata de engenharia 0.2.1 (`Candidata · ainda não publicada`). A existência de código ou empacotamento não comprova instalação em Windows sem WSL, compatibilidade universal, todos os percursos científicos, equivalência biológica, recuperação de falhas de sistema ou verificação completa de segurança. Qualificação científica e testes de instalação são dimensões distintas; os limites originais do Gene-In continuam vigentes. O aceite desta candidata em máquina virtual Windows ainda está pendente.

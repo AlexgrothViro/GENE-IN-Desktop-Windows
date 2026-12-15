@@ -19,7 +19,7 @@ Windows application that runs the embedded Gene-In engine (`2.1.1+desktop.0.2.1`
 
 **[Get started on Windows (Portuguese)](docs/COMECAR.md)**. The guide describes the intended path from the installer through the Start menu and environment setup to opening the dashboard.
 
-[Português](README.md) · [Documentation](docs/README.md) · [Visual style](docs/ESTILO.md)
+[Português](README.md) · [Documentation](docs/README.md) · [Interpreting results](docs/leitura-dos-resultados.md) · [Scientific limitations](docs/validacao.md)
 
 ## Requirements
 
