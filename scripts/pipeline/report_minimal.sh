@@ -319,13 +319,13 @@ fi
   echo
   echo "Aplicativo 0.2.1 · Motor incorporado 2.1.1+desktop.0.2.1"
   echo
-  echo "> **Interpretação.** Os candidatos requerem revisão humana. A similaridade, por si só, não confirma a presença, a origem ou a espécie. A ausência de candidatos não exclui a presença do alvo."
+  echo "> **Interpretação.** Os candidatos requerem revisão humana. A similaridade, por si só, não estabelece presença, origem ou espécie. A ausência de candidatos não exclui a presença do alvo."
   echo ">"
-  echo "> **Em espera.** Permanecem em revisão a distinção entre cobertura local e genômica, a especificidade em múltiplas regiões e a avaliação de controles com suporte zero."
+  echo "> **Em espera.** Permanecem em revisão a distinção entre cobertura local e genômica, a distinção entre similaridade compartilhada e sinal específico em múltiplas regiões e a avaliação de controles com suporte zero."
   echo ">"
-  echo "> **Em desenvolvimento.** Remapeamento e comparação competitiva (decoy). A indicação de uso desses recursos descreve a execução e não comprova sua validade científica."
+  echo "> **Em desenvolvimento.** Remapeamento e comparação competitiva (decoy). O registro de uso desses recursos descreve a execução. Ainda não há estimativa de desempenho para esta versão em amostras reais."
   echo
-  echo "> Uso em pesquisa e triagem bioinformática. Não é diagnóstico clínico. A confirmação exige evidência independente."
+  echo "> Uso em pesquisa e triagem bioinformática. Não é diagnóstico clínico. A interpretação requer evidência independente."
   echo
   if [[ -n "$SEARCH_PROFILE_SECTION" ]]; then
     echo "$SEARCH_PROFILE_SECTION"
@@ -437,7 +437,7 @@ fi
 
   echo "## Contigs candidatos para revisão humana e exportação em FASTA"
   echo
-  echo "Os contigs abaixo são candidatos de alinhamento no banco selecionado. Esses alinhamentos não confirmam a identidade nem a presença do alvo na amostra."
+  echo "Os contigs abaixo são candidatos de alinhamento no banco selecionado. Esses alinhamentos não estabelecem a identidade nem a presença do alvo na amostra."
   echo "Bitscore, identidade e e-value ranqueiam alinhamentos. Não são probabilidade."
   echo "O conjunto exportado para revisão humana reúne classes internas de compatibilidade. O código interno não é exibido neste texto; a coluna correspondente permanece só na tabela para leitura por programa."
   echo
@@ -524,7 +524,7 @@ PY
     echo
     if [[ $n_reads -gt 0 ]]; then
       echo "> [!NOTE]"
-      echo "> Os alinhamentos das leituras são apresentados separadamente da montagem e não confirmam a origem biológica."
+      echo "> Os alinhamentos das leituras são apresentados separadamente da montagem e não estabelecem a origem biológica."
       echo
       echo "- **Total de leituras recuperadas:** ${n_reads}"
       echo "- **Arquivo de candidatos:** \`${RESCUE_TSV}\`"

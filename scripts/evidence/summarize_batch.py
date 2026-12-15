@@ -66,8 +66,8 @@ def main() -> None:
     lines = [
         "# Gene-In Desktop — Relatório de evidências do lote", "",
         "Aplicativo 0.2.1 · Motor incorporado 2.1.1+desktop.0.2.1", "",
-        "> **Interpretação.** Os candidatos requerem revisão humana. A similaridade, por si só, não confirma a presença, a origem ou a espécie. A ausência de candidatos não exclui a presença do alvo.\n>\n> **Em espera.** Permanecem em revisão a distinção entre cobertura local e genômica, a especificidade em múltiplas regiões e a avaliação de controles com suporte zero.\n>\n> **Em desenvolvimento.** Remapeamento e comparação competitiva (decoy). A indicação de uso desses recursos descreve a execução e não comprova sua validade científica.", "",
-        "**Como ler a tabela**\n\nCada linha corresponde a uma amostra. A legenda descreve códigos possíveis e não indica que tenham ocorrido neste lote. Quando presente, `DETECTED` designa um candidato para revisão. `NOT_EVALUATED` indica que não houve avaliação. `NA` indica um valor indisponível. Apenas um zero medido representa uma contagem nula.", "",
+        "> **Interpretação.** Os candidatos requerem revisão humana. A similaridade, por si só, não estabelece presença, origem ou espécie. A ausência de candidatos não exclui a presença do alvo.\n>\n> **Em espera.** Permanecem em revisão a distinção entre cobertura local e genômica, a distinção entre similaridade compartilhada e sinal específico em múltiplas regiões e a avaliação de controles com suporte zero.\n>\n> **Em desenvolvimento.** Remapeamento e comparação competitiva (decoy). O registro de uso desses recursos descreve a execução. Ainda não há estimativa de desempenho para esta versão em amostras reais.", "",
+        "**Como ler a tabela**\n\nCada linha corresponde a uma amostra. A legenda descreve códigos possíveis e não indica que tenham ocorrido neste lote. `NOT_EVALUATED` indica que não houve avaliação. `NA` indica um valor indisponível. Apenas um zero medido representa uma contagem nula.", "",
         "| Amostra | Resultado da análise | Recuperação | Especificidade no painel | Cobertura | Controle |",
         "|---|---|---|---|---|---|",
     ]
